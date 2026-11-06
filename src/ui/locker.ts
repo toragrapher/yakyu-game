@@ -7,7 +7,7 @@ import {
   benchOf, commitLocker, farmOf, lockerProblem, openLocker, reliefOf, resetToAuto, setLineupPos, swapSlots,
   type LockerState, type Slot,
 } from '../core/locker';
-import { overall } from '../core/ratings';
+import { overall, potentialOverall } from '../core/ratings';
 import { avg, era, holdPoints, ipLabel, ops, rate3 } from '../core/season/stats';
 import type { LineupPos } from '../core/sim/types';
 import type { OffenseTactic, PitchingTactic, Player } from '../core/types';
@@ -74,13 +74,19 @@ function miniAbilities(p: Player): string {
   return `<div class="lk-abil">${items.map(([l, v]) => `<span><i>${l}</i>${rankBadge(v)}</span>`).join('')}</div>`;
 }
 
-/** 小さなカード（1人1行） */
+/**
+ * 小さなカード（1人1行）。名前の横に年齢と将来性（ランクのみ）。
+ * 打順・ローテなどの番号が付く狭いカードは、年齢を2行目に回して名前を見えるようにする
+ */
 function card(p: Player, slot: string, extra = '', draggable = true): string {
   const role = p.mainPos === 'P' ? ROLE_LABEL[p.role!].slice(0, 2) : POS_LABEL[p.mainPos];
+  const narrow = !!extra;
+  const age = `<span class="lk-age">${p.age}歳</span>`;
+  const pot = `<span class="lk-pot">将${rankBadge(potentialOverall(p))}</span>`;
   return `<div class="lk-card ${colorClass(p)} ${selected === slot ? 'lk-sel' : ''} ${p.contract === 'ikusei' ? 'lk-ikusei' : ''}" data-slot="${slot}" ${draggable ? 'data-drag' : ''}>
     ${extra}
-    <div class="lk-main"><div class="lk-name">${esc(p.familyName)}<span class="lk-given">${esc(p.givenName.slice(0, 2))}</span></div>
-    <div class="lk-sub">${role} <b>${Math.round(overall(p))}</b> ${conditionIcon(p)} ${fatigueBar(p)}</div></div>
+    <div class="lk-main"><div class="lk-name"><span class="lk-nm"><span class="lk-fam">${esc(p.familyName)}</span>${narrow ? '' : `<span class="lk-given">${esc(p.givenName.slice(0, 2))}</span>`}</span>${narrow ? '' : age}${pot}</div>
+    <div class="lk-sub">${narrow ? age : role} <b>${Math.round(overall(p))}</b> ${conditionIcon(p)} ${fatigueBar(p)}</div></div>
     ${miniAbilities(p)}
   </div>`;
 }

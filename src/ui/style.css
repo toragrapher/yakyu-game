@@ -127,7 +127,7 @@ details summary { cursor: pointer; padding: 4px 0; }
 .nav button { position: relative; }
 .nav-dot { position: absolute; top: 6px; right: 28%; width: 8px; height: 8px; border-radius: 50%; background: #e0245e; }
 .lk-bar { position: sticky; top: 0; z-index: 5; }
-.lk-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.lk-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
 .lk-head { font-size: 12px; font-weight: 700; margin: 8px 0 4px; }
 .lk-card { display: flex; align-items: center; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 4px 5px; margin-bottom: 4px; min-height: 40px;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: grab; }
@@ -343,3 +343,12 @@ button.bc-go { display: block; width: 100%; margin-top: 12px; padding: 14px 0; f
 .tile-v.ok { color: #4fe08a; }
 .to-btns { display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; }
 .to-btns button { padding: 6px 10px; font-size: 12px; min-height: 0; }
+
+/* ロッカーのカード：名前の横に年齢と将来性（ランクのみ） */
+.lk-name { display: flex; align-items: center; gap: 3px; }
+.lk-nm { display: flex; align-items: baseline; min-width: 0; overflow: hidden; flex-shrink: 1; }
+.lk-fam { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lk-nm .lk-given { min-width: 0; overflow: hidden; text-overflow: clip; white-space: nowrap; }
+.lk-age, .lk-pot { flex-shrink: 0; font-size: 10px; font-weight: 400; color: var(--muted); }
+.lk-sub .lk-age { font-size: 11px; }
+.lk-pot .rank { font-size: 10px; }
