@@ -5,7 +5,8 @@ import {
   FULL_IP_STARTER, FULL_PA, GAIN_AT_PEAK, GAIN_BEFORE_PEAK, GROWTH_NOISE, PEAK_SD, PERF_MAX, PERF_MIN, PLAY_MAX,
   PLAY_MIN, STEADY_FACTOR,
 } from '../../config/growth';
-import { facilityGrowth } from '../facilities';
+import type { AbilityKey } from '../../config/camp';
+import { growthBoost } from '../training';
 import type { Rng } from '../rng';
 import { era, ops } from '../season/stats';
 import type { World } from '../season/types';
@@ -58,10 +59,9 @@ export function applyGrowth(w: World, rng: Rng, players: Player[]): void {
   for (const p of players) {
     const play = playFactor(w, p);
     const perf = perfFactor(w, p);
-    const boost = facilityGrowth(w, p);
-    const apply = (cur: Record<string, number>, cap: Record<string, number>, keys: string[]) => {
+    const apply = (cur: Record<string, number>, cap: Record<string, number>, keys: AbilityKey[]) => {
       for (const k of keys) {
-        const d = abilityDelta(rng, p, k, play, perf, boost);
+        const d = abilityDelta(rng, p, k, play, perf, growthBoost(w, p, k));
         const next = cur[k] + d;
         // 伸びるときは能力上限まで、衰えるときは下限1まで
         cur[k] = Math.round(clamp(d > 0 ? Math.min(next, Math.max(cur[k], cap[k])) : next, 1, 100));

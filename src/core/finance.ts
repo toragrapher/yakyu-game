@@ -7,6 +7,7 @@ import { facilityCost } from './facilities';
 import { estimateGateNet } from './gate';
 import { overall } from './ratings';
 import { standingsTable } from './season/standings';
+import { coachCost } from './training';
 import type { Award, Finance, World } from './season/types';
 
 /** 自球団の支配下・育成の年俸総額（万円） */
@@ -84,6 +85,7 @@ export function annualCosts(w: World): { label: string; amount: number }[] {
   return [
     { label: '球場運営費', amount: stadium },
     { label: '球団施設の運用費', amount: facilityCost(w) },
+    { label: 'コーチの年俸', amount: coachCost(w) },
     { label: '遠征費・事務費', amount: TRAVEL_OFFICE_COST },
   ].filter((x) => x.amount > 0);
 }

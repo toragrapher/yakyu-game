@@ -1,7 +1,7 @@
 // 成長・衰え・引退の設定（提案・仮置き。design.md 4.3）
 
-/** ピーク前の1年の伸び（平均。生成のときの伸びと合わせる） */
-export const GAIN_BEFORE_PEAK = 3.5;
+/** ピーク前の1年の伸びのうち、年度末に伸びる分（平均）。シーズン中の月ごとの伸び（coach.ts）と合わせて約3.5 */
+export const GAIN_BEFORE_PEAK = 2.5;
 /** ピーク中の1年の変化（平均と散らばり） */
 export const GAIN_AT_PEAK = 0;
 export const PEAK_SD = 1.2;

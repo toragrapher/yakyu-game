@@ -280,7 +280,16 @@ function yearSummary(w: World): string {
   const mineRetired = off.retired.filter((r) => r.teamId === w.userTeamId);
   const ledger = (w.finance?.ledger ?? []).filter((x) => x.year === off.year);
   const net = ledger.reduce((s2, x) => s2 + x.amount, 0);
-  return `${awards}
+  // 成長レポート（自球団）：総合の変化の大きい順
+  const diff = (g: { before: number; after: number }) => Math.round(g.after) - Math.round(g.before);
+  const kept = (off.growth ?? []).filter((g) => w.players.some((p) => p.id === g.playerId && p.teamId === w.userTeamId && !p.retired));
+  const gRow = (g: (typeof kept)[number]) => `<tr><td class="tl">${esc(g.name)}</td><td>${Math.round(g.before)} → <b>${Math.round(g.after)}</b></td><td class="${diff(g) > 0 ? 'win' : 'lose'}">${diff(g) > 0 ? '+' : '−'}${Math.abs(diff(g))}</td></tr>`;
+  const ups = kept.filter((g) => diff(g) > 0).sort((a, b) => diff(b) - diff(a)).slice(0, 8);
+  const downs = kept.filter((g) => diff(g) < 0).sort((a, b) => diff(a) - diff(b)).slice(0, 5);
+  const report = kept.length ? `<h2>成長レポート（総合の変化）</h2><div class="card"><table class="box">
+    <tr><th class="tl">伸びた選手</th><th>総合</th><th>変化</th></tr>${ups.map(gRow).join('') || '<tr><td class="tl muted" colspan="3">いません</td></tr>'}
+    <tr><th class="tl">落ちた選手</th><th>総合</th><th>変化</th></tr>${downs.map(gRow).join('') || '<tr><td class="tl muted" colspan="3">いません</td></tr>'}</table></div>` : '';
+  return `${report}${awards}
     ${off.fanLoss?.length ? `<h2>選手の扱いで離れたファン</h2><div class="card small">${off.fanLoss.map((x) => `<div>${esc(x.text)}：コア層 <span class="lose">−${x.lost.toLocaleString()}人</span></div>`).join('')}</div>` : ''}
     <h2>引退</h2><div class="card small">${mineRetired.length ? mineRetired.map((r) => `<div>${esc(r.name)}（${r.age}歳・${esc(r.note)}）</div>`).join('') : '<p class="muted">自球団の引退選手はいません。</p>'}
       <p class="muted">リーグ全体で${off.retired.length}人が引退しました。</p></div>

@@ -1,4 +1,6 @@
 // ペナントの状態（セーブするデータ）
+import type { AbilityKey } from '../../config/camp';
+import type { CoachKind } from '../../config/coach';
 import type { FacilityKey } from '../../config/facilities';
 import type { SeatKey } from '../../config/gate';
 import type { LineupPos } from '../sim/types';
@@ -282,6 +284,8 @@ export interface OffseasonState {
   contracts: Record<number, ContractTalk>;
   /** 自由契約にした選手 */
   released: { name: string; teamId: number }[];
+  /** 自球団の選手の、年度末の総合の変化 */
+  growth?: { playerId: number; name: string; before: number; after: number }[];
   /** AI球団が自由契約にした選手（合同トライアウトの候補になる） */
   cutIds?: number[];
   /** 選手の扱いで離れたコア層のファン */
@@ -294,12 +298,34 @@ export interface Finance {
   ledger: { year: number; label: string; amount: number }[];
 }
 
+/** コーチ */
+export interface Coach {
+  id: number;
+  name: string;
+  kind: CoachKind;
+  /** 育成力（1〜100。画面ではランク） */
+  skill: number;
+  /** 得意な指導分野 */
+  focus: AbilityKey;
+  age: number;
+  salary: number;
+}
+
 /** 自球団の運営（施設など） */
 export interface ClubState {
   /** 施設のレベル（1〜5） */
   facilities: Record<FacilityKey, number>;
   /** 今年のレベルの合計と日数（年度末の成長に、その年の平均レベルを使う） */
   facilityAcc: { days: number; sum: Record<FacilityKey, number> };
+  /** コーチ（空いている枠はなし）と、その年の候補 */
+  coaches?: Partial<Record<CoachKind, Coach>>;
+  coachPool?: Coach[];
+  nextCoachId?: number;
+  /** 強化指定選手と、今年指定していた月数 */
+  focus?: number[];
+  focusMonths?: Record<number, number>;
+  /** 先月の伸び（能力1つにつき1件） */
+  lastMonth?: { month: number; gains: { playerId: number; key: AbilityKey }[] };
 }
 
 export interface World {

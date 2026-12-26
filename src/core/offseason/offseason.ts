@@ -23,6 +23,7 @@ import { computeWish } from './contract';
 import { applyGrowth } from './growth';
 import { availableFunds, settleYear } from '../finance';
 import { resetFacilityYear } from '../facilities';
+import { refreshCoachPool, resetTrainingYear } from '../training';
 import { offer } from './contract';
 import { fanPenalty, yearEndFans } from '../gate';
 
@@ -77,6 +78,7 @@ export function closeYear(w: World): OffseasonState {
   // ドラフトで入ったばかりの選手は、成長も引退もしない
   const draftees = new Set((w.draft?.picks ?? []).map((x) => x.playerId));
   const retired: OffseasonState['retired'] = [];
+  const growth: NonNullable<OffseasonState['growth']> = [];
   withRng(w, (rng) => {
     const players = w.players.filter((p) => p.teamId != null && !p.retired && !draftees.has(p.id));
     const before = new Map(players.map((p) => [p.id, overall(p)]));
@@ -84,7 +86,9 @@ export function closeYear(w: World): OffseasonState {
     for (const p of players) {
       const b = before.get(p.id)!;
       const a = overall(p);
-      p.prevOverall = b;
+      // 成長レポート：前の年の終わりから、今年の終わりまでの変化
+      if (p.teamId === w.userTeamId) growth.push({ playerId: p.id, name: fullName(p), before: p.prevOverall ?? b, after: a });
+      p.prevOverall = a;
       if (shouldRetire(p, b, a)) {
         const st2 = s.stats.first[p.id];
         const note = st2 ? (p.mainPos === 'P' ? `一軍${st2.pitch.g}登板` : `一軍${st2.bat.g}試合`) : '一軍出場なし';
@@ -108,7 +112,8 @@ export function closeYear(w: World): OffseasonState {
       else p.salary = wish;
     }
   }
-  w.offseason = { year: s.year, phase: 'contracts', awards, retired, contracts, released: [] };
+  w.offseason = { year: s.year, phase: 'contracts', awards, retired, contracts, released: [], growth };
+  withRng(w, (rng) => refreshCoachPool(w, rng));
   return w.offseason;
 }
 
@@ -318,6 +323,7 @@ export function startNextSeason(w: World): void {
     w.season = newSeason(rng, w.teams, w.players, w.config, year, prevSettings);
   });
   resetFacilityYear(w);
+  resetTrainingYear(w);
   w.offseason = null;
   w.draft = null;
   ensureDraftCandidates(w);

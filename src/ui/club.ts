@@ -1,4 +1,4 @@
-// 球団の画面：施設・お金
+// 球団の画面：施設・コーチと育成・お金
 import { FACILITIES, FACILITY_MAX, RUNNING_COST, UPGRADE_COST, type FacilityKey } from '../config/facilities';
 import { downgradeFacility, facilityCost, facilityLevel, upgradeFacility } from '../core/facilities';
 import { availableFunds } from '../core/finance';
@@ -6,8 +6,9 @@ import type { World } from '../core/season/types';
 import { app } from './app';
 import { bindMoneyTab, renderMoneyTab } from './contracts';
 import { moneyLabel } from './money';
+import { bindTrainingTab, renderTrainingTab } from './training';
 
-type ClubTab = 'facility' | 'money';
+type ClubTab = 'facility' | 'training' | 'money';
 let tab: ClubTab = 'facility';
 
 /** ほかの画面から、開くタブを指定する */
@@ -43,13 +44,14 @@ function facilityTab(w: World): string {
 
 export function renderClub(el: HTMLElement): void {
   const w = app.world!;
-  const items: [ClubTab, string][] = [['facility', '施設'], ['money', 'お金']];
+  const items: [ClubTab, string][] = [['facility', '施設'], ['training', 'コーチ・育成'], ['money', 'お金']];
   el.innerHTML = `<h1>球団</h1>
     <div class="teamtabs" style="margin-bottom:10px">${items.map(([k, l]) => `<button class="${tab === k ? '' : 'sub'}" data-tab="${k}">${l}</button>`).join('')}</div>
-    ${tab === 'facility' ? facilityTab(w) : renderMoneyTab(w)}`;
+    ${tab === 'facility' ? facilityTab(w) : tab === 'training' ? renderTrainingTab(w) : renderMoneyTab(w)}`;
   const on = (sel: string, fn: (b: HTMLElement) => void) => el.querySelectorAll<HTMLElement>(sel).forEach((b) => b.addEventListener('click', () => fn(b)));
   on('[data-tab]', (b) => { tab = b.dataset.tab as ClubTab; app.refresh(); });
   if (tab === 'money') bindMoneyTab(el, w);
+  if (tab === 'training') bindTrainingTab(el, w);
   const nameOf = (k: string) => FACILITIES.find((f) => f.key === k)!.name;
   on('[data-up]', (b) => {
     const key = b.dataset.up as FacilityKey;

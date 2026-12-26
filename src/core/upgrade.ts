@@ -2,6 +2,7 @@
 import { initClub } from './facilities';
 import { Rng } from './rng';
 import { openYearlyTryout } from './tryout';
+import { initCoaches } from './training';
 import type { World } from './season/types';
 
 export function upgradeWorld(w: World): World {
@@ -12,6 +13,7 @@ export function upgradeWorld(w: World): World {
     w.season.stadiumFrom = st ? st.w + st.l + st.t : 0;
   }
   initClub(w);
+  initCoaches(w);
   // 戦力の整理の途中のセーブ：合同トライアウトを開く
   if (w.offseason?.phase === 'roster' && !w.offseason.firstYear && !w.tryout) {
     const rng = new Rng(0);

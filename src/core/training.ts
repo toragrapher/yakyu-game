@@ -1,0 +1,163 @@
+// コーチと育成：コーチの雇用、伸びの倍率、シーズン中の月ごとの伸び、強化指定選手
+import type { AbilityKey } from '../config/camp';
+import {
+  COACH_CANDIDATES, COACH_DEFS, COACH_EFFECT_FOCUS, COACH_EFFECT_OTHER, COACH_FIRST_SKILL, COACH_SALARY, COACH_SALARY_SCALE,
+  COACH_SKILL_MEAN, COACH_SKILL_SD, COACH_VACANT_SKILL, FOCUS_FULL_MONTHS, FOCUS_MONTHLY, FOCUS_PLAYERS, FOCUS_YEARLY,
+  MONTHLY_GAIN_CHANCE, type CoachKind,
+} from '../config/coach';
+import { PEAK_AGES } from '../config/generate';
+import { facilityGrowth } from './facilities';
+import { fullName } from './labels';
+import { NameRegistry } from './names';
+import { rankOf } from './ratings';
+import { Rng } from './rng';
+import type { Coach, World } from './season/types';
+import type { Player } from './types';
+
+export const ABILITY_NAME: Record<AbilityKey, string> = {
+  contact: '巧打', power: '長打', speed: '走塁', defense: '守備', velocity: '速球', control: '制球', breaking: '変化球', stamina: '体力',
+};
+const BAT_KEYS: AbilityKey[] = ['contact', 'power', 'speed', 'defense'];
+const PITCH_KEYS: AbilityKey[] = ['velocity', 'control', 'breaking', 'stamina'];
+
+export const coachSalary = (skill: number) => Math.round((COACH_SALARY * Math.exp((skill - 50) / COACH_SALARY_SCALE)) / 100) * 100;
+
+function makeCoach(rng: Rng, names: NameRegistry, id: number, kind: CoachKind, skill: number): Coach {
+  const n = names.create(rng);
+  const s = Math.max(20, Math.min(98, Math.round(skill)));
+  return { id, name: `${n.familyName} ${n.givenName}`, kind, skill: s, focus: rng.pick(COACH_DEFS.find((d) => d.kind === kind)!.focus), age: rng.int(38, 64), salary: coachSalary(s) };
+}
+
+/** コーチを用意する（最初の5人と、その年の候補）。試合の乱数には影響しない */
+export function initCoaches(w: World): void {
+  const c = w.club;
+  if (!c || c.coaches) return;
+  const rng = new Rng((w.seed ^ 0xc0ac4) >>> 0);
+  const names = new NameRegistry(w.usedNames);
+  let id = 1;
+  c.coaches = {};
+  for (const d of COACH_DEFS) c.coaches[d.kind] = makeCoach(rng, names, id++, d.kind, rng.int(COACH_FIRST_SKILL[0], COACH_FIRST_SKILL[1]));
+  c.nextCoachId = id;
+  w.usedNames = names.toArray();
+  refreshCoachPool(w, rng);
+}
+
+/** その年のコーチの候補を作り直す（オフシーズンに入るとき） */
+export function refreshCoachPool(w: World, rng: Rng): void {
+  const c = w.club;
+  if (!c) return;
+  const names = new NameRegistry(w.usedNames);
+  c.coachPool = COACH_DEFS.flatMap((d) => Array.from({ length: COACH_CANDIDATES }, () => makeCoach(rng, names, c.nextCoachId = (c.nextCoachId ?? 1) + 1, d.kind, rng.normal(COACH_SKILL_MEAN, COACH_SKILL_SD))));
+  w.usedNames = names.toArray();
+}
+
+/** コーチを替えられるか（ストーブリーグの間だけ） */
+export const canChangeCoach = (w: World) => !!w.offseason;
+
+/** 候補のコーチを雇う（今いるコーチは退任する）。afford は使える資金（万円） */
+export function hireCoach(w: World, id: number, afford: number): string | null {
+  const c = w.club;
+  const next = c?.coachPool?.find((x) => x.id === id);
+  if (!c || !next) return '候補にいないコーチです';
+  if (!canChangeCoach(w)) return 'コーチを替えられるのは、ストーブリーグの間だけです';
+  const more = next.salary - (c.coaches?.[next.kind]?.salary ?? 0);
+  if (more > 0 && more > afford) return '使える資金が足りません（増える年俸の分が必要です）';
+  (c.coaches ??= {})[next.kind] = next;
+  c.coachPool = c.coachPool!.filter((x) => x.id !== id);
+  return null;
+}
+
+/** 退任してもらう（枠は空く） */
+export function fireCoach(w: World, kind: CoachKind): string | null {
+  if (!canChangeCoach(w)) return 'コーチを替えられるのは、ストーブリーグの間だけです';
+  if (w.club?.coaches) delete w.club.coaches[kind];
+  return null;
+}
+
+export const coachCost = (w: World) => Object.values(w.club?.coaches ?? {}).reduce((s, x) => s + x.salary, 0);
+
+/** その選手のその能力を教えるコーチの役割 */
+function kindsFor(p: Player, key: AbilityKey): CoachKind[] {
+  const out: CoachKind[] = [];
+  if (p.mainPos === 'P') {
+    out.push('pitching');
+    if (key === 'control') out.push('battery');
+  } else {
+    out.push(key === 'contact' || key === 'power' ? 'batting' : 'fielding');
+    if (p.mainPos === 'C' && key === 'defense') out.push('battery');
+  }
+  if (p.level === 'farm') out.push('farm');
+  return out;
+}
+
+/** コーチによる伸びの倍率（自球団だけ。ほかの球団は1） */
+export function coachFactor(w: World, p: Player, key: AbilityKey): number {
+  if (p.teamId !== w.userTeamId || !w.club?.coaches) return 1;
+  let f = 1;
+  for (const k of kindsFor(p, key)) {
+    const c = w.club.coaches[k];
+    f += c ? (c.skill - 50) * (c.focus === key ? COACH_EFFECT_FOCUS : COACH_EFFECT_OTHER) : (COACH_VACANT_SKILL - 50) * COACH_EFFECT_OTHER;
+  }
+  return Math.max(0.5, f);
+}
+
+/** 年度末の伸びの倍率（施設・コーチ・強化指定） */
+export function growthBoost(w: World, p: Player, key: AbilityKey): number {
+  if (p.teamId !== w.userTeamId) return 1;
+  const months = w.club?.focusMonths?.[p.id] ?? 0;
+  return facilityGrowth(w, p) * coachFactor(w, p, key) * (1 + FOCUS_YEARLY * Math.min(1, months / FOCUS_FULL_MONTHS));
+}
+
+// ---------- 強化指定選手 ----------
+
+export const isFocus = (w: World, id: number) => !!w.club?.focus?.includes(id);
+
+/** 強化指定に入れる・外す */
+export function toggleFocus(w: World, id: number): string | null {
+  const c = w.club;
+  const p = w.players.find((x) => x.id === id);
+  if (!c || !p || p.teamId !== w.userTeamId || p.retired) return '自球団の選手ではありません';
+  const list = (c.focus ?? []).filter((x) => w.players.some((q) => q.id === x && q.teamId === w.userTeamId && !q.retired));
+  if (list.includes(id)) c.focus = list.filter((x) => x !== id);
+  else if (list.length >= FOCUS_PLAYERS) return `強化指定は${FOCUS_PLAYERS}人までです`;
+  else c.focus = [...list, id];
+  return null;
+}
+
+// ---------- 月ごとの伸び ----------
+
+/** 月が替わったとき：ピーク前の選手の能力が少し伸びる（全球団） */
+export function monthlyTraining(w: World, rng: Rng, date: string): void {
+  const month = Number(date.slice(5, 7)) - 1;
+  const gains: { playerId: number; key: AbilityKey }[] = [];
+  const rankUps: string[] = [];
+  const c = w.club;
+  for (const id of c?.focus ?? []) if (c) (c.focusMonths ??= {})[id] = (c.focusMonths[id] ?? 0) + 1;
+  for (const p of w.players) {
+    if (p.teamId == null || p.retired || p.age >= PEAK_AGES[p.growthType][0]) continue;
+    const mine = p.teamId === w.userTeamId && !!c;
+    const cur = (p.pitch ?? p.bat) as unknown as Record<string, number>;
+    const cap = (p.pitchCap ?? p.batCap) as unknown as Record<string, number>;
+    for (const k of p.pitch ? PITCH_KEYS : BAT_KEYS) {
+      const boost = mine ? facilityGrowth(w, p) * coachFactor(w, p, k) * (isFocus(w, p.id) ? FOCUS_MONTHLY : 1) : 1;
+      if (!rng.chance(Math.min(0.9, MONTHLY_GAIN_CHANCE * boost)) || cur[k] >= cap[k]) continue;
+      const before = rankOf(cur[k]);
+      cur[k]++;
+      if (!mine) continue;
+      gains.push({ playerId: p.id, key: k });
+      if (rankOf(cur[k]) !== before) rankUps.push(`${fullName(p)}の${ABILITY_NAME[k]}が${before}から${rankOf(cur[k])}に上がりました`);
+    }
+  }
+  if (!c) return;
+  c.lastMonth = { month, gains };
+  for (const text of rankUps) w.season.news.unshift({ date, text: `【成長】${text}` });
+}
+
+/** 新しい年：強化指定の月数を空にし、いなくなった選手を外す */
+export function resetTrainingYear(w: World): void {
+  const c = w.club;
+  if (!c) return;
+  c.focusMonths = {};
+  c.lastMonth = undefined;
+  c.focus = (c.focus ?? []).filter((id) => w.players.some((p) => p.id === id && p.teamId === w.userTeamId && !p.retired));
+}
