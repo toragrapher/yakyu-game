@@ -2,6 +2,7 @@
 import { ROTATION_SIZE } from '../../config/league';
 import { FATIGUE } from '../../config/season';
 import { pitcherOverall } from '../ratings';
+import { fitOf, headOf } from '../tactics';
 import { buildGameTeam } from '../sim/lineup';
 import type { GameTeam } from '../sim/types';
 import type { Player, Team } from '../types';
@@ -97,6 +98,12 @@ export function makeGameTeam(w: World, team: Team, level: LevelKey, dh: boolean)
     closer,
     setup,
   });
+  // ヘッドコーチとの相性は一軍だけ。名前は自球団だけ渡す（他球団の内情は出さない）
+  if (level === 'first') {
+    const head = headOf(w, team.id);
+    if (head) gt.fit = fitOf(head, gt.tactics);
+    if (team.id === w.userTeamId) { gt.own = true; if (head) gt.headName = head.name; }
+  }
   // 控えには休ませた野手も入れておく（代打用）
   for (const p of fielders) if (!gt.bench.includes(p) && !gt.lineup.some((s) => s.player === p)) gt.bench.push(p);
   return gt;

@@ -39,6 +39,8 @@ export const AI_PICKUP_GAIN = 1;
 /** コーチ：毎年の追加の候補の数（役割ごと）と、替えるのに必要な育成力の差、1年の費用に使う資金の割合 */
 export const AI_COACH_EXTRA = 6;
 export const AI_COACH_GAIN = 4;
+/** ヘッドコーチを替えるのに必要な、見込みの勝ち数の差 */
+export const AI_HEAD_GAIN = 0.3;
 export const AI_COACH_SHARE = 0.15;
 /** キャンプに使う資金の割合 */
 export const AI_CAMP_SHARE = 0.3;

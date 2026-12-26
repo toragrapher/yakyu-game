@@ -5,6 +5,7 @@ import {
   COACH_SKILL_MEAN, COACH_SKILL_SD, COACH_VACANT_SKILL, FOCUS_FULL_MONTHS, FOCUS_MONTHLY, FOCUS_PLAYERS, FOCUS_YEARLY,
   MONTHLY_GAIN_CHANCE, type CoachKind,
 } from '../config/coach';
+import { HEAD_CANDIDATES, STYLES } from '../config/tactics';
 import { PEAK_AGES } from '../config/generate';
 import { DECLINE_MONTHLY_SHARE, SEASON_MONTH_CHANGES } from '../config/growth';
 import { abilitiesOf } from './abilities';
@@ -28,15 +29,16 @@ export const coachSalary = (skill: number) => Math.round((COACH_SALARY * Math.ex
 export function makeCoach(rng: Rng, names: NameRegistry | null, id: number, kind: CoachKind, skill: number): Coach {
   const n = names?.create(rng) ?? { familyName: '', givenName: '' };
   const s = Math.max(20, Math.min(98, Math.round(skill)));
-  return { id, name: `${n.familyName} ${n.givenName}`, kind, skill: s, focus: rng.pick(COACH_DEFS.find((d) => d.kind === kind)!.focus), age: rng.int(38, 64), salary: coachSalary(s) };
+  return { id, name: `${n.familyName} ${n.givenName}`, kind, skill: s, ...(kind === 'head' ? { style: rng.pick(STYLES) } : { focus: rng.pick(COACH_DEFS.find((d) => d.kind === kind)!.focus) }), age: rng.int(38, 64), salary: coachSalary(s) };
 }
 
-/** コーチを用意する（最初の5人と、その年の候補）。試合の乱数には影響しない */
+/** コーチを用意する（最初の6人と、その年の候補）。試合の乱数には影響しない */
 export function initCoaches(w: World): void {
   const c = w.club;
   if (!c || c.coaches) return;
   const rng = new Rng((w.seed ^ 0xc0ac4) >>> 0);
   const names = new NameRegistry(w.usedNames);
+  w.headReady = true;
   let id = 1;
   c.coaches = {};
   for (const d of COACH_DEFS) c.coaches[d.kind] = makeCoach(rng, names, id++, d.kind, rng.int(COACH_FIRST_SKILL[0], COACH_FIRST_SKILL[1]));
@@ -45,12 +47,29 @@ export function initCoaches(w: World): void {
   refreshCoachPool(w, rng);
 }
 
+/** ヘッドコーチができる前のセーブ：全球団に1人ずつ用意する。自球団は、今の攻撃の方針が得意な人にする */
+export function initHeads(w: World): void {
+  const c = w.club;
+  if (!c?.coaches || w.headReady) return;
+  w.headReady = true;
+  if (c.coaches.head) return;
+  const rng = new Rng((w.seed ^ 0x4ead) >>> 0);
+  const names = new NameRegistry(w.usedNames);
+  const make = (n: NameRegistry | null) => makeCoach(rng, n, n ? (c.nextCoachId = (c.nextCoachId ?? 1) + 1) : 0, 'head', rng.int(COACH_FIRST_SKILL[0], COACH_FIRST_SKILL[1]));
+  c.coaches.head = make(names);
+  const now = w.season.settings[w.userTeamId]?.tactics.offense;
+  if (now && now !== 'normal') c.coaches.head.style = now;
+  if (c.coachPool) c.coachPool.push(...Array.from({ length: HEAD_CANDIDATES }, () => makeCoach(rng, names, c.nextCoachId = (c.nextCoachId ?? 1) + 1, 'head', rng.normal(COACH_SKILL_MEAN, COACH_SKILL_SD))));
+  w.usedNames = names.toArray();
+  for (const x of Object.values(w.clubs ?? {})) if (x.coaches && !x.coaches.head) x.coaches.head = make(null);
+}
+
 /** その年のコーチの候補を作り直す（オフシーズンに入るとき） */
 export function refreshCoachPool(w: World, rng: Rng): void {
   const c = w.club;
   if (!c) return;
   const names = new NameRegistry(w.usedNames);
-  c.coachPool = COACH_DEFS.flatMap((d) => Array.from({ length: COACH_CANDIDATES }, () => makeCoach(rng, names, c.nextCoachId = (c.nextCoachId ?? 1) + 1, d.kind, rng.normal(COACH_SKILL_MEAN, COACH_SKILL_SD))));
+  c.coachPool = COACH_DEFS.flatMap((d) => Array.from({ length: d.kind === 'head' ? HEAD_CANDIDATES : COACH_CANDIDATES }, () => makeCoach(rng, names, c.nextCoachId = (c.nextCoachId ?? 1) + 1, d.kind, rng.normal(COACH_SKILL_MEAN, COACH_SKILL_SD))));
   w.usedNames = names.toArray();
 }
 

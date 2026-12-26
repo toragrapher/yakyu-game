@@ -15,6 +15,7 @@ import { Rng } from '../src/core/rng';
 import { takeSupport } from '../src/core/owner';
 import { foreignCount, foreignReport } from '../src/core/foreign';
 import { answerOffer, tradeValue } from '../src/core/trade';
+import { headOf, matchTactics } from '../src/core/tactics';
 import { emergencyFill, openingShortfall, suggestFree } from '../src/core/tryout';
 import { playDraft } from '../tests/helpers';
 
@@ -85,6 +86,8 @@ const winners: number[] = [];
 const ai: string[] = [];
 const range = (xs: number[], d = 0) => `${Math.min(...xs).toFixed(d)}〜${(xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(d)}〜${Math.max(...xs).toFixed(d)}`;
 for (let y = 0; y < years; y++) {
+  // メインの案内どおり、采配をヘッドコーチの得意な方針に合わせる
+  if (activeMode && headOf(w)?.style) w.season.settings[w.userTeamId].tactics = matchTactics(w.season.settings[w.userTeamId].tactics, headOf(w)!.style!);
   const open = `開幕 残高${oku(w.finance!.balance)} 使える${oku(availableFunds(w))} 年俸${oku(payroll(w))}`;
   let low = Infinity;
   while (!w.season.finished) {

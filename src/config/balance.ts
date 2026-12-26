@@ -76,24 +76,27 @@ export const PLATOON_SAME_SIDE = { hit: -0.06, hr: -0.08, k: 0.08 };
 
 /** 采配方針と相性のよい選手への上乗せ（能力ポイント） */
 export const TACTIC_FIT = {
-  slugging: { threshold: 70, power: 3 }, // 打て打て：長打の高い選手
+  slugging: { threshold: 70, power: 1.5 }, // 打て打て：長打の高い選手
   speed: { threshold: 70, speed: 3 }, // 機動力重視：走塁の高い選手
   small: { threshold: 65, contact: 2 }, // スモール：巧打の高い選手
   defense: { team: 3 }, // 守り勝つ：チームの守備
 };
 
+/** ヘッドコーチとの相性1あたりに、その方針の能力へ足すポイント。1でおよそ年1勝分になるように、各方針9万試合で測って決めた */
+export const TACTIC_COACH = { slugging: 1, speed: 3, small: 2.4, defense: 3.2, quickHook: 2.4, longStart: 1.1 };
+
 /** 盗塁 */
 export const STEAL = {
   minSpeed: 45, // これ未満の走者は走らない
-  attemptBase: 0.075, // 二塁が空いている一塁走者が、1打席の前に走る確率（走塁が基準値のとき）
+  attemptBase: 0.07, // 二塁が空いている一塁走者が、1打席の前に走る確率（走塁が基準値のとき）
   attemptElasticity: 0.5, // 走塁10ごと
   thirdFactor: 0.12, // 三盗は二盗の何倍走るか
   successBase: 0.7,
   successPerSpeed: 0.006, // 走塁1ごとの成功率の増減
   successPerCatcher: -0.004, // 捕手の守備1ごと
-  speedTactic: 1.7, // 機動力重視のときの企図の倍率
+  speedTactic: 1.3, // 機動力重視のときの企図の倍率
   smallTactic: 1.2,
-  sluggingTactic: 0.7,
+  sluggingTactic: 0.85,
 };
 
 /** 送りバント */

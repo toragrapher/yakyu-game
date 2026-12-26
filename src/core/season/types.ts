@@ -2,6 +2,7 @@
 import type { PolicyKey } from '../../config/aiClub';
 import type { AbilityKey } from '../../config/camp';
 import type { CoachKind } from '../../config/coach';
+import type { HeadStyle } from '../../config/tactics';
 import type { RegionKey } from '../../config/scouts';
 import type { StopKey } from '../../config/owner';
 import type { FacilityKey } from '../../config/facilities';
@@ -429,10 +430,12 @@ export interface Coach {
   id: number;
   name: string;
   kind: CoachKind;
-  /** 育成力（1〜100。画面ではランク） */
+  /** 育成力（ヘッドコーチは指導力。1〜100。画面ではランク） */
   skill: number;
-  /** 得意な指導分野 */
-  focus: AbilityKey;
+  /** 得意な指導分野（ヘッドコーチはなし） */
+  focus?: AbilityKey;
+  /** ヘッドコーチの得意な方針 */
+  style?: HeadStyle;
   age: number;
   salary: number;
   /** 元選手なら、選手のときのID・最後の球団・通算の実績 */
@@ -633,6 +636,10 @@ export interface World {
   clubs?: Record<number, AiClub>;
   /** GMの立場（オーナーからの警告と解任） */
   tenure?: TenureState;
+  /** 采配を合わせるかの案内に、返事をしたヘッドコーチのID */
+  headSeen?: number;
+  /** ヘッドコーチを用意したか */
+  headReady?: boolean;
   /** 選手からの相談と約束 */
   requests?: PlayerRequest[];
   /** コーチになる元選手（from は候補に出る年） */

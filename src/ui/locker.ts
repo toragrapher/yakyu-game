@@ -20,6 +20,8 @@ import type { OffenseTactic, PitchingTactic, Player } from '../core/types';
 import { swallowClick } from './longPress';
 import { showPlayer } from './playerPage';
 import { FIT } from '../config/balance';
+import { OFFENSE_NAME, PITCHING_NAME } from '../config/tactics';
+import { fitMark, headCard } from './headCoach';
 import { fitAt, roleFit } from '../core/sim/lineup';
 import { app } from './app';
 import { abilityLine, conditionIcon, esc, fatigueBar, rankBadge } from './common';
@@ -31,8 +33,8 @@ let tab: 'fielders' | 'pitchers' | 'tactics' = 'fielders';
 let selected: string | null = null;
 let message = '';
 
-const OFFENSE: [OffenseTactic, string][] = [['normal', '標準'], ['slugging', '打て打て'], ['speed', '機動力重視'], ['small', 'スモールベースボール'], ['defense', '守り勝つ']];
-const PITCHING: [PitchingTactic, string][] = [['normal', '標準'], ['quickHook', '継投は早め'], ['longStart', '先発引っ張り']];
+const OFFENSE = Object.entries(OFFENSE_NAME) as [OffenseTactic, string][];
+const PITCHING = Object.entries(PITCHING_NAME) as [PitchingTactic, string][];
 const POS_OPTIONS: [LineupPos, string][] = [['C', '捕'], ['1B', '一'], ['2B', '二'], ['3B', '三'], ['SS', '遊'], ['OF', '外'], ['DH', '指']];
 
 function parseSlot(s: string): Slot {
@@ -135,10 +137,10 @@ export function renderLocker(el: HTMLElement): void {
   let body = '';
   if (tab === 'tactics') {
     const st = w.season.settings[w.userTeamId];
-    body = `<div class="card">
-      <label>攻撃の方針<br><select id="off" class="wide">${OFFENSE.map(([v, l]) => `<option value="${v}" ${v === st.tactics.offense ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    body = `${headCard(w)}<div class="card">
+      <label>攻撃の方針<br><select id="off" class="wide">${OFFENSE.map(([v, l]) => `<option value="${v}" ${v === st.tactics.offense ? 'selected' : ''}>${l}${fitMark(w, v)}</option>`).join('')}</select></label>
       <p class="muted small">打て打て：長打の高い選手が力を発揮。機動力重視：盗塁が増え、走塁の高い選手が力を発揮。スモール：送りバントが増え、巧打の高い選手が力を発揮。守り勝つ：チームの守備が上がる。</p>
-      <label>継投の方針<br><select id="pit" class="wide">${PITCHING.map(([v, l]) => `<option value="${v}" ${v === st.tactics.pitching ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label>継投の方針<br><select id="pit" class="wide">${PITCHING.map(([v, l]) => `<option value="${v}" ${v === st.tactics.pitching ? 'selected' : ''}>${l}${fitMark(w, v)}</option>`).join('')}</select></label>
       <p class="muted small">方針はすぐに反映されます（確定は不要です）。</p>
     </div>`;
   } else if (tab === 'fielders') {

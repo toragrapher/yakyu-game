@@ -48,6 +48,7 @@ import { aiCutPayroll, aiInvest, startAiYear, worthKeeping } from '../aiClub';
 import { judgeTenure } from '../gameover';
 import { healOffseason } from '../injury';
 import { resetFacilityYear } from '../facilities';
+import { chooseAiTactics } from '../tactics';
 import { refreshCoachPool, resetTrainingYear } from '../training';
 import { offer } from './contract';
 import { fanPenalty, yearEndFans } from '../gate';
@@ -509,6 +510,7 @@ export function finishCamp(w: World, userSiteId: string | null): string | null {
 /** 開幕：解説者の順位予想と、オーナーの目標 */
 function opening(w: World): void {
   openingRequests(w, w.season.schedule.days[0].date);
+  withRng(w, (rng) => chooseAiTactics(w, rng));
   logOpening(w);
   makePredictions(w);
   setOwnerGoals(w);

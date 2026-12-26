@@ -1,7 +1,7 @@
 // コーチと育成の設定（仮置き。2026-12-26 決定）
 import type { AbilityKey } from './camp';
 
-export type CoachKind = 'batting' | 'pitching' | 'fielding' | 'battery' | 'farm';
+export type CoachKind = 'batting' | 'pitching' | 'fielding' | 'battery' | 'farm' | 'head';
 
 export interface CoachDef {
   kind: CoachKind;
@@ -17,6 +17,8 @@ export const COACH_DEFS: readonly CoachDef[] = [
   { kind: 'fielding', name: '守備走塁コーチ', note: '野手の走塁・守備', focus: ['speed', 'defense'] },
   { kind: 'battery', name: 'バッテリーコーチ', note: '捕手の守備、投手の制球', focus: ['defense', 'control'] },
   { kind: 'farm', name: '二軍コーチ', note: '二軍にいる選手の全能力', focus: ['contact', 'power', 'speed', 'defense', 'velocity', 'control', 'breaking', 'stamina'] },
+  // ヘッドコーチは選手を伸ばさず、采配の方針に効く（得意な方針は tactics.ts）
+  { kind: 'head', name: 'ヘッドコーチ', note: '采配の方針との相性', focus: [] },
 ];
 
 /** 育成力の平均と散らばり（候補）、最初からいるコーチの範囲 */

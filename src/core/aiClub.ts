@@ -1,6 +1,6 @@
 // 他球団の経営：資金・施設・コーチ・年俸のやりくり。自球団と同じ収入と費用で、裏で動く（画面にもお知らせにも出さない）
 import {
-  AI_BUILD_UNTIL, AI_BUILD_YEARLY, AI_COACH_EXTRA, AI_COACH_GAIN, AI_COACH_SHARE, AI_CUT_FLOOR, AI_CUT_MAX, AI_CUT_STEPS, AI_KEEP_AGE, AI_KEEP_ALWAYS, AI_KEEP_OVERALL, AI_DOWNGRADE_AT, AI_FOCUS_AGE, AI_PICKUP_GAIN, AI_SPEND_DOWN, POLICIES, type PolicyKey,
+  AI_BUILD_UNTIL, AI_BUILD_YEARLY, AI_COACH_EXTRA, AI_COACH_GAIN, AI_COACH_SHARE, AI_HEAD_GAIN, AI_CUT_FLOOR, AI_CUT_MAX, AI_CUT_STEPS, AI_KEEP_AGE, AI_KEEP_ALWAYS, AI_KEEP_OVERALL, AI_DOWNGRADE_AT, AI_FOCUS_AGE, AI_PICKUP_GAIN, AI_SPEND_DOWN, POLICIES, type PolicyKey,
 } from '../config/aiClub';
 import { INITIAL_FUNDS } from '../config/budget';
 import { GOAL_BONUS_EXPECTED } from '../config/owner';
@@ -18,6 +18,7 @@ import { salaryFor } from './salary';
 import { startPlan } from './scouts';
 import type { AiClub, World } from './season/types';
 import { TOP, tradeGroup } from './trade';
+import { headWorth } from './tactics';
 import { makeCoach } from './training';
 import { rosterOf, transferPlayers } from './transfer';
 import type { Player } from './types';
@@ -132,7 +133,11 @@ export function aiInvest(w: World, rng: Rng): void {
     for (const { kind } of rng.shuffle([...COACH_DEFS])) {
       const now = c.coaches?.[kind];
       const limit = Math.max(0, availableFunds(w, id)) * AI_COACH_SHARE;
-      const next = pool.filter((x) => x.kind === kind && x.skill >= (now?.skill ?? 0) + AI_COACH_GAIN && x.salary - (now?.salary ?? 0) <= limit).sort((a, b) => b.skill - a.skill)[0];
+      const can = pool.filter((x) => x.kind === kind && x.salary - (now?.salary ?? 0) <= limit);
+      // ヘッドコーチは、選手の顔ぶれに合う方針かどうかも見て選ぶ
+      const worth = headWorth(w, id);
+      const next = kind === 'head' ? can.filter((x) => worth(x) >= worth(now) + AI_HEAD_GAIN).sort((a, b) => worth(b) - worth(a))[0]
+        : can.filter((x) => x.skill >= (now?.skill ?? 0) + AI_COACH_GAIN).sort((a, b) => b.skill - a.skill)[0];
       if (!next) continue;
       (c.coaches ??= {})[kind] = next;
       pool.splice(pool.indexOf(next), 1);

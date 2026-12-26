@@ -12,7 +12,7 @@ import { setOwnerGoals } from './owner';
 import { makePredictions } from './predict';
 import { Rng } from './rng';
 import { openYearlyTryout, topUpCatchers } from './tryout';
-import { initCoaches } from './training';
+import { initCoaches, initHeads } from './training';
 import type { World } from './season/types';
 
 export function upgradeWorld(w: World): World {
@@ -29,6 +29,7 @@ export function upgradeWorld(w: World): World {
   initCoaches(w);
   initScouts(w);
   initAiClubs(w);
+  initHeads(w);
   // 戦力の整理の途中のセーブ：合同トライアウトを開く
   if (w.offseason?.phase === 'roster' && !w.offseason.firstYear && !w.tryout) {
     const rng = new Rng(0);

@@ -21,6 +21,7 @@ import { makePredictions } from '../predict';
 import { checkFeats, initCareer } from '../career';
 import { addGate, awayGoods, computeGate, initFans, updateFans } from '../gate';
 import { initClub, noteFacilityDay, recoveryFactor } from '../facilities';
+import { chooseAiTactics } from '../tactics';
 import { initCoaches, monthlyTraining } from '../training';
 import { coverInjuries, healInjuries, rollInjuries } from '../injury';
 import { aiForeignMonthly } from '../foreign';
@@ -117,6 +118,7 @@ export function createWorld(seed: number, config: LeagueConfig, year: number, us
   initCareer(w);
   if (firstYear) startFirstYearHook?.(w);
   else {
+    chooseAiTactics(w, new Rng((seed ^ 0x7ac7) >>> 0));
     logOpening(w);
     makePredictions(w);
     setOwnerGoals(w);

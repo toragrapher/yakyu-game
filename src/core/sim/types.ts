@@ -22,6 +22,11 @@ export interface GameTeam {
   /** その他の中継ぎ（よい順） */
   bullpen: Player[];
   tactics: Tactics;
+  /** 采配とヘッドコーチの得意な方針の相性（攻撃・継投。プラスなら効果が上がる。1でおよそ年1勝分） */
+  fit?: { offense: number; pitching: number };
+  /** 自球団か（采配のことは、自球団の勝因・敗因にだけ書く）と、ヘッドコーチの名前 */
+  own?: boolean;
+  headName?: string;
 }
 
 export type WindDir = 'none' | 'out' | 'in' | 'cross'; // 無風／追い風（打者に）／向かい風／横風

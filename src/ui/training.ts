@@ -5,6 +5,7 @@ import { availableFunds } from '../core/finance';
 import { fullName } from '../core/labels';
 import { overall, potentialOverall, rankOf } from '../core/ratings';
 import type { Coach, World } from '../core/season/types';
+import { styleName } from '../core/tactics';
 import { ABILITY_NAME, canChangeCoach, coachCost, fireCoach, hireCoach, isFocus, toggleFocus } from '../core/training';
 import type { Player } from '../core/types';
 import { app } from './app';
@@ -19,21 +20,21 @@ let focusShown = 15;
 const coachLine = (c: Coach, w: World) => {
   const t = c.ex && w.teams.find((x) => x.id === c.ex!.team);
   const face = c.ex ? `<div class="co-face">${coachFace(c.ex.playerId, c.age, t)}</div>` : '';
-  return `<div class="co-line">${face}<div><b>${esc(c.name)}</b> <span class="muted small">${c.age}歳</span>${t ? ` <span class="fit good">元${esc(t.shortName)}</span>` : ''}<div class="small">育成力${rankBadge(c.skill)}　得意：${ABILITY_NAME[c.focus]}　年俸${moneyLabel(c.salary)}</div>${c.ex ? `<div class="small muted">${esc(c.ex.line)}</div>` : ''}</div></div>`;
+  return `<div class="co-line">${face}<div><b>${esc(c.name)}</b> <span class="muted small">${c.age}歳</span>${t ? ` <span class="fit good">元${esc(t.shortName)}</span>` : ''}<div class="small">${c.style ? '指導力' : '育成力'}${rankBadge(c.skill)}　得意：${c.style ? styleName(c.style) : c.focus ? ABILITY_NAME[c.focus] : ''}　年俸${moneyLabel(c.salary)}</div>${c.ex ? `<div class="small muted">${esc(c.ex.line)}</div>` : ''}</div></div>`;
 };
 
 export function renderTrainingTab(w: World): string {
   const club = w.club!;
   const change = canChangeCoach(w);
   const byId = (id: number) => w.players.find((p) => p.id === id);
-  const coaches = COACH_DEFS.map((d) => {
+  const coaches = [...COACH_DEFS].sort((a, b) => Number(b.kind === 'head') - Number(a.kind === 'head')).map((d) => {
     const c = club.coaches?.[d.kind];
     const pool = (club.coachPool ?? []).filter((x) => x.kind === d.kind).sort((a, b) => b.skill - a.skill);
     const open = openKind === d.kind;
     return `<div class="card">
       <div class="row" style="justify-content:space-between"><b class="co-kind">${d.name}</b><span class="muted small">${d.note}</span></div>
       <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap"><div>${c ? coachLine(c, w) : '<span class="lose">空いています</span>'}</div>
-        ${change ? `<button class="sub" data-co-open="${d.kind}">${open ? '閉じる' : '替える'}</button>` : ''}</div>
+        ${change ? `<button class="sub" data-co-open="${d.kind}" style="flex:none;white-space:nowrap">${open ? '閉じる' : '替える'}</button>` : ''}</div>
       ${open && change ? `<div class="co-pool">${pool.map((x) => `<div class="prow"><div class="grow">${coachLine(x, w)}</div><button data-co-hire="${x.id}">雇う</button></div>`).join('') || '<p class="muted small">候補がいません</p>'}
         ${c ? `<button class="sub" data-co-fire="${d.kind}" style="width:100%;margin-top:6px">雇わずに退任してもらう</button>` : ''}</div>` : ''}
     </div>`;
@@ -56,7 +57,7 @@ export function renderTrainingTab(w: World): string {
     : '<p class="muted">シーズン中、月が替わるたびに、伸びた選手をここに出します。</p>';
 
   return `<div class="card">
-      <p class="small">コーチの<b>育成力</b>が高いほど、担当する能力が伸びやすくなります。得意な分野は、さらに伸びます。コーチを替えられるのは<b>ストーブリーグの間だけ</b>です。</p>
+      <p class="small">コーチの<b>育成力</b>が高いほど、担当する能力が伸びやすくなります。得意な分野は、さらに伸びます。<b>ヘッドコーチ</b>は選手を伸ばす代わりに、得意な方針と「ロッカー」→「方針」の采配が合うと、試合で選手の力を引き出します。コーチを替えられるのは<b>ストーブリーグの間だけ</b>です。</p>
       <div class="row small" style="justify-content:space-between"><span>コーチの年俸の合計</span><b>年${moneyLabel(coachCost(w))}</b></div>
       ${change ? `<div class="row small" style="justify-content:space-between"><span>使える資金</span><b>${moneyLabel(availableFunds(w))}</b></div>` : ''}
     </div>
@@ -82,7 +83,7 @@ export function bindTrainingTab(el: HTMLElement, w: World): void {
     if (!why) openKind = null;
     done(why);
   });
-  on('[data-co-fire]', (b) => { if (confirm('退任してもらいますか？（枠が空くと、担当する能力が伸びにくくなります）')) done(fireCoach(w, b.dataset.coFire as CoachKind)); });
+  on('[data-co-fire]', (b) => { if (confirm(`退任してもらいますか？（${b.dataset.coFire === 'head' ? '采配との相性がなくなります' : '枠が空くと、担当する能力が伸びにくくなります'}）`)) done(fireCoach(w, b.dataset.coFire as CoachKind)); });
   on('[data-focus]', (b) => done(toggleFocus(w, Number(b.dataset.focus))));
   on('[data-ff]', (b) => { focusFilter = b.dataset.ff as 'P' | 'F'; focusShown = 15; app.refresh(); });
   on('#ff-more', () => { focusShown += 20; app.refresh(); });

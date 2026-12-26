@@ -1,7 +1,7 @@
 // 1試合のシミュレーション（1打席ずつ確率で進める）
 import {
   ADVANCE, BUNT, CONDITION_POINTS, FATIGUE_POINTS, IN_PLAY, ORDER_FIT_SLOTS, ORDER_MISFIT_POINTS,
-  PARK, PITCHES, PITCHING, PIVOT, STEAL, TACTIC_FIT, WEATHER,
+  PARK, PITCHES, PITCHING, PIVOT, STEAL, TACTIC_COACH, TACTIC_FIT, WEATHER,
 } from '../../config/balance';
 import type { Rng } from '../rng';
 import type { FieldPos, Player, Team } from '../types';
@@ -72,7 +72,7 @@ function teamDefense(lineup: LineupSlot[], gt: GameTeam): { defense: number; cat
     if (f.pos === 'C') catcher = d;
   }
   let defense = fielders.length ? sum / fielders.length : PIVOT;
-  if (gt.tactics.offense === 'defense') defense += TACTIC_FIT.defense.team;
+  if (gt.tactics.offense === 'defense') defense += TACTIC_FIT.defense.team + (gt.fit?.offense ?? 0) * TACTIC_COACH.defense;
   return { defense, catcher };
 }
 
@@ -101,14 +101,26 @@ function batterEff(p: Player, slot: number, gt: GameTeam, pos: BatLine['pos'] | 
   if (t === 'slugging' && p.bat.power >= TACTIC_FIT.slugging.threshold) power += TACTIC_FIT.slugging.power;
   if (t === 'speed' && p.bat.speed >= TACTIC_FIT.speed.threshold) speed += TACTIC_FIT.speed.speed;
   if (t === 'small' && p.bat.contact >= TACTIC_FIT.small.threshold) contact += TACTIC_FIT.small.contact;
+  // ヘッドコーチとの相性は、選んだ方針の能力に、出ている全員へ効く
+  const fit = gt.fit?.offense ?? 0;
+  if (t === 'slugging') power += fit * TACTIC_COACH.slugging;
+  if (t === 'speed') speed += fit * TACTIC_COACH.speed;
+  if (t === 'small') contact += fit * TACTIC_COACH.small;
   return { contact, power, speed, bats: p.bats, drop: posDrop(p, pos) };
+}
+
+/** 継投の方針の相性：「継投は早め」は救援に、「先発引っ張り」は先発に効く */
+function pitchingFit(gt: GameTeam, starter: boolean): number {
+  const t = gt.tactics.pitching;
+  return t === 'normal' || (t === 'longStart') !== starter ? 0 : (gt.fit?.pitching ?? 0) * TACTIC_COACH[t];
 }
 
 function pitcherEff(s: Side): PitcherEff {
   const p = s.pitcher;
   const a = p.pitch ?? { velocity: 20, control: 20, breaking: 20, stamina: 20 };
   const over = Math.max(0, s.pLine.pitches - s.limit * PITCHING.fatigueStart);
-  const adj = (p.condition - 3) * CONDITION_POINTS - p.fatigue * FATIGUE_POINTS - over * PITCHING.fatiguePointsPerPitch;
+  const adj = (p.condition - 3) * CONDITION_POINTS - p.fatigue * FATIGUE_POINTS - over * PITCHING.fatiguePointsPerPitch
+    + pitchingFit(s.gt, s.pLine.starter);
   return { velocity: a.velocity + adj, control: a.control + adj, breaking: a.breaking + adj, throws: p.throws, drop: roleDrop(p, s.pLine.starter ? 'SP' : p === s.gt.closer ? 'CL' : 'RP') };
 }
 

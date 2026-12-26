@@ -1,10 +1,48 @@
 // 試合後の「勝因・敗因」の文を作る
-import type { OffenseTactic, Player } from '../types';
+import { OFFENSE_NAME, PITCHING_NAME } from '../../config/tactics';
+import type { Player } from '../types';
 import type { BatLine, GameResult, GameTeam, PitchLine } from './types';
 
-const TACTIC_LABEL: Record<OffenseTactic, string> = {
-  normal: '標準', slugging: '打て打て', speed: '機動力重視', small: 'スモールベースボール', defense: '守り勝つ',
-};
+const ip = (outs: number) => `${Math.floor(outs / 3)}回${outs % 3 ? `${outs % 3}/3` : ''}`;
+
+/** 采配がはまったこと（自球団だけ）。ヘッドコーチの得意な方針なら、その名前も添える */
+function tacticWin(r: GameResult, gt: GameTeam, w: number): string | null {
+  if (!gt.own) return null;
+  const sum = (k: 'hr' | 'sb' | 'sh') => r.batting[w].reduce((s, b) => s + b[k], 0);
+  const by = (fit: number | undefined, name: string) => `${(fit ?? 0) > 0 && gt.headName ? `${gt.headName.split(' ')[0]}ヘッドコーチ得意の` : ''}「${name}」`;
+  const { offense: t, pitching: p } = gt.tactics;
+  const off = by(gt.fit?.offense, OFFENSE_NAME[t]);
+  if (t === 'slugging' && sum('hr') >= 2) return `${off}がはまり${sum('hr')}本塁打`;
+  if (t === 'speed' && sum('sb') >= 2) return `${off}が効き盗塁${sum('sb')}`;
+  if (t === 'small' && sum('sh') >= 2) return `${off}で送りバント${sum('sh')}つを得点につなげた`;
+  if (t === 'defense' && r.errors[w] === 0 && r.score[1 - w] <= 2) return `${off}で無失策・${r.score[1 - w]}失点`;
+  const pit = by(gt.fit?.pitching, PITCHING_NAME[p]);
+  const [st, ...pen] = r.pitching[w];
+  if (p === 'quickHook' && pen.reduce((s, x) => s + x.outs, 0) >= 9 && pen.every((x) => x.r === 0)) return `${pit}がはまり、救援陣が無失点`;
+  if (p === 'longStart' && st.outs >= 21 && st.r <= 3) return `${pit}に先発が${ip(st.outs)}で応えた`;
+  return null;
+}
+
+/** 采配とヘッドコーチが合わず、裏目に出たこと（自球団だけ） */
+function tacticLose(r: GameResult, gt: GameTeam, l: number): string | null {
+  if (!gt.own || !gt.headName) return null;
+  const { offense: t, pitching: p } = gt.tactics;
+  const who = `${gt.headName.split(' ')[0]}ヘッドコーチの得意な方針と合わず`;
+  const sum = (k: 'hr' | 'sb') => r.batting[l].reduce((s, b) => s + b[k], 0);
+  if ((gt.fit?.offense ?? 0) < 0) {
+    if (t === 'slugging' && sum('hr') === 0) return `「${OFFENSE_NAME[t]}」が${who}、本塁打なし`;
+    if (t === 'speed' && sum('sb') === 0) return `「${OFFENSE_NAME[t]}」が${who}、盗塁なし`;
+    if (t === 'small' && r.score[l] <= 2) return `「${OFFENSE_NAME[t]}」が${who}、${r.score[l]}得点`;
+    if (t === 'defense' && r.errors[l] >= 1) return `「${OFFENSE_NAME[t]}」が${who}、失策${r.errors[l]}`;
+  }
+  const [st, ...pen] = r.pitching[l];
+  if ((gt.fit?.pitching ?? 0) < 0) {
+    const pr = pen.reduce((s, x) => s + x.r, 0);
+    if (p === 'quickHook' && pr >= 2) return `「${PITCHING_NAME[p]}」が${who}、救援陣が${pr}失点`;
+    if (p === 'longStart' && st.r >= 4) return `「${PITCHING_NAME[p]}」が${who}、先発が${st.r}失点`;
+  }
+  return null;
+}
 
 function findPlayer(gt: GameTeam, id: number): Player | undefined {
   const all = [...gt.lineup.map((s) => s.player), ...gt.bench, gt.starter, ...gt.setup, ...(gt.closer ? [gt.closer] : []), ...gt.bullpen];
@@ -12,7 +50,6 @@ function findPlayer(gt: GameTeam, id: number): Player | undefined {
 }
 
 const nameOf = (gt: GameTeam, id: number) => findPlayer(gt, id)?.familyName ?? '?';
-const ip = (outs: number) => `${Math.floor(outs / 3)}回${outs % 3 ? `${outs % 3}/3` : ''}`;
 
 /** 打者の活躍度（大まかな点数） */
 function batScore(b: BatLine): number {
@@ -52,14 +89,9 @@ export function makeSummary(r: GameResult, away: GameTeam, home: GameTeam): { wi
   if (wStarter.outs >= 18 && wStarter.r <= 2) reasons.push(`${starterText(wt, wStarter)}の好投`);
   const hero = bestBatter(r.batting[w]);
   if (hero) reasons.push(batText(wt, hero));
-  const wHr = r.batting[w].reduce((s, b) => s + b.hr, 0);
-  const wSb = r.batting[w].reduce((s, b) => s + b.sb, 0);
-  const wSh = r.batting[w].reduce((s, b) => s + b.sh, 0);
-  const t = wt.tactics.offense;
-  if (t === 'slugging' && wHr >= 2) reasons.push(`「${TACTIC_LABEL[t]}」がはまり${wHr}本塁打`);
-  else if (t === 'speed' && wSb >= 2) reasons.push(`「${TACTIC_LABEL[t]}」が効き盗塁${wSb}`);
-  else if (t === 'small' && wSh >= 2) reasons.push(`「${TACTIC_LABEL[t]}」で送りバント${wSh}つを得点につなげた`);
-  else if (t === 'defense' && r.errors[w] === 0 && r.score[l] <= 2) reasons.push(`「${TACTIC_LABEL[t]}」で無失策・${r.score[l]}失点`);
+  const tw = tacticWin(r, wt, w);
+  // 得意な方針がはまったときは、2つ目までに入れて必ず出す
+  if (tw) reasons.splice((wt.fit?.offense ?? 0) > 0 || (wt.fit?.pitching ?? 0) > 0 ? 1 : reasons.length, 0, tw);
   if (r.save) reasons.push(`抑えの${nameOf(wt, r.save)}が逃げ切り`);
   if (reasons.length === 0) reasons.push(`${r.hits[w]}安打で${r.score[w]}点`);
 
@@ -67,6 +99,8 @@ export function makeSummary(r: GameResult, away: GameTeam, home: GameTeam): { wi
   const lose: string[] = [];
   const lStarter = r.pitching[l][0];
   if (lStarter.r >= 4) lose.push(starterText(lt, lStarter));
+  const tl = tacticLose(r, lt, l);
+  if (tl) lose.push(tl);
   if (r.errors[l] >= 2) lose.push(`失策${r.errors[l]}`);
   const lh = r.hits[l];
   if (lh <= 5) lose.push(`打線が${lh}安打に抑えられた`);
