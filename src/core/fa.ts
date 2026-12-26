@@ -3,6 +3,10 @@ import {
   FA_AI_BID, FA_AI_BIDDERS, FA_AI_WANTS_PLAYER, FA_COMPENSATION, FA_DAYS_PER_YEAR, FA_DECLARE, FA_DECLARE_BY_PERSONALITY, FA_HOME_BID, FA_MAX_SIGN, FA_MIN_OVERALL,
   FA_MIN_RATIO, FA_PROTECT, FA_RANK_A, FA_RANK_B, FA_SCORE, FA_STAY_BY_PERSONALITY, FA_STAY_MAX, FA_STAY_PER_ATTACHMENT, FA_YEARS_AGAIN, FA_YEARS_HIGH_SCHOOL, FA_YEARS_OTHERS,
 } from '../config/fa';
+import { AI_FA_YEARS } from '../config/deal';
+import { FA_WEEKLY_SETTLE } from '../config/negotiation';
+import { setDeal } from './deal';
+import { todayOf } from './draft';
 import { POLICIES } from '../config/aiClub';
 import { clubPay } from './clubs';
 import { availableFunds, pay } from './finance';
@@ -43,7 +47,8 @@ export function recordFaInfo(w: World, skip: Set<number>): Record<number, FaInfo
   for (const t of w.teams) {
     const sorted = rosterOf(w, t.id).filter((p) => !p.foreign).sort((a, b) => b.salary - a.salary);
     sorted.forEach((p, i) => {
-      if (skip.has(p.id) || !hasFaRight(p)) return;
+      // 複数年契約の途中は、FAを宣言しない
+      if (skip.has(p.id) || p.deal || !hasFaRight(p)) return;
       out[p.id] = { from: t.id, salary: p.salary, rank: i < FA_RANK_A ? 'A' : i < FA_RANK_B ? 'B' : 'C', again: (p.faCount ?? 0) > 0 };
     });
   }
@@ -75,35 +80,13 @@ export function openFa(w: World, rng: Rng, declared: number[]): void {
     if (rng.chance(FA_DECLARE + (FA_DECLARE_BY_PERSONALITY[p.personality] ?? 0))) list.push({ playerId: p.id, wish: p.salary, status: 'open', to: null, salary: null });
   }
   list.sort((a, b) => overall(pById(w, b.playerId)) - overall(pById(w, a.playerId)));
-  off.fa = { phase: 'bid', list, offers: {}, due: [], log: [] };
+  off.fa = { phase: 'bid', list, due: [], log: [] };
 }
 
 /** 獲得するときに必要なお金：年俸と、払うかもしれない補償金の多いほう */
 export function faCost(w: World, playerId: number, amount: number): number {
   const info = w.offseason!.faInfo![playerId];
   return amount + (info.from === w.userTeamId ? 0 : compensation(info)[0]);
-}
-
-/** 自球団が条件を出す（0 なら取り消し） */
-export function setFaOffer(w: World, playerId: number, amount: number): string | null {
-  const fa = w.offseason?.fa;
-  const x = fa?.list.find((y) => y.playerId === playerId);
-  if (!fa || fa.phase !== 'bid' || !x) return '今は交渉できません';
-  if (amount <= 0) {
-    delete fa.offers[playerId];
-    return null;
-  }
-  const others = Object.entries(fa.offers).filter(([id]) => Number(id) !== playerId);
-  const info = w.offseason!.faInfo!;
-  const outside = [...others.map(([id]) => Number(id)), playerId].filter((id) => info[id].from !== w.userTeamId);
-  if (outside.length > FA_MAX_SIGN) return `他球団の選手に条件を出せるのは、1年に${FA_MAX_SIGN}人までです`;
-  if (amount < x.wish * FA_MIN_RATIO) return `希望額の${FA_MIN_RATIO * 100}%より低い条件では、話を聞いてもらえません`;
-  // 自球団から宣言した選手の年俸は、市場にいる間も年俸総額に入っているので、増える分だけを見る
-  const total = [...others.map(([id, a]) => [Number(id), a] as const), [playerId, amount] as const]
-    .reduce((s, [id, a]) => s + faCost(w, id, a) - (info[id].from === w.userTeamId ? pById(w, id).salary : 0), 0);
-  if (total > availableFunds(w)) return '使える資金が足りません（年俸と補償金の分が必要です）';
-  fa.offers[playerId] = Math.round(amount / 10) * 10;
-  return null;
 }
 
 /** 選手から見た、その球団の点数 */
@@ -137,58 +120,76 @@ export function unprotected(w: World, teamId: number): Player[] {
   return compPool(w, teamId).filter((p) => !keep.has(p.id)).sort((a, b) => tradeValue(b) - tradeValue(a));
 }
 
-const dateOf = (w: World) => w.season.postseason?.date ?? '';
+const dateOf = todayOf;
 function move(w: World, p: Player, to: number): void {
   transferPlayers(w, [{ player: p, to }], dateOf(w));
   tradeState(w).moved.push(p.id);
 }
 
-/** 回答を受ける：全員の行き先を決める */
-export function resolveFa(w: World, rng: Rng): void {
+/**
+ * 1人の行き先を決める。mine は自球団の条件の良さ（希望どおりで1）、mineSalary はその年俸。
+ * 自球団が条件を出していなければ、ほかの球団（元の球団を含む）だけで決まる。決まった球団を返す
+ */
+export function settleFa(w: World, rng: Rng, playerId: number, mine: number | null = null, mineSalary = 0): number | null {
   const off = w.offseason!;
   const fa = off.fa!;
-  if (fa.phase !== 'bid') return;
+  const x = fa.list.find((y) => y.playerId === playerId)!;
   const short = (id: number) => w.teams.find((t) => t.id === id)!.shortName;
-  const signed: Record<number, number> = {};
-  for (const x of fa.list) {
-    const p = pById(w, x.playerId);
-    const info = off.faInfo![p.id];
-    const bids: { teamId: number; amount: number }[] = [];
-    if (fa.offers[p.id]) bids.push({ teamId: w.userTeamId, amount: fa.offers[p.id] });
-    // 元の球団：今の年俸からの上がる分を払えれば、残留の条件を出す
-    const homeBid = x.wish * (FA_HOME_BID[0] + rng.next() * (FA_HOME_BID[1] - FA_HOME_BID[0]));
-    if (info.from !== w.userTeamId && availableFunds(w, info.from) >= homeBid - p.salary) bids.push({ teamId: info.from, amount: homeBid });
-    const want = w.teams
-      .filter((t) => t.id !== w.userTeamId && t.id !== info.from && (signed[t.id] ?? 0) < FA_MAX_SIGN && availableFunds(w, t.id) >= faCost(w, p.id, x.wish * FA_AI_BID[1]))
-      .map((t) => ({ t, v: teamNeed(w, t.id, tradeGroup(p)) + (w.clubs?.[t.id] ? POLICIES[w.clubs[t.id].policy].fa : 0) + rng.normal(0, 0.1) }))
-      .sort((a, b) => b.v - a.v)
-      .slice(0, rng.int(info.from === w.userTeamId ? 1 : 0, FA_AI_BIDDERS));
-    for (const { t } of want) bids.push({ teamId: t.id, amount: x.wish * (FA_AI_BID[0] + rng.next() * (FA_AI_BID[1] - FA_AI_BID[0])) });
-    const best = bids.filter((b) => b.amount >= x.wish * FA_MIN_RATIO).map((b) => ({ ...b, s: score(w, rng, p, info, b.teamId, b.amount / x.wish) })).sort((a, b) => b.s - a.s)[0];
-    p.faDays = (p.faDays ?? 0) >= need(p) ? need(p) - FA_YEARS_AGAIN * FA_DAYS_PER_YEAR : p.faDays;
-    p.faCount = (p.faCount ?? 0) + 1;
-    x.status = 'signed';
-    if (!best) {
-      // どこからも条件が出なかった選手は自由契約（合同トライアウトの候補になる）
-      p.teamId = null;
-      p.retired = true;
-      (off.cutIds ??= []).push(p.id);
-      fa.log.push(`${fullName(p)}は所属先が決まらず、自由契約になりました`);
-      continue;
-    }
-    x.to = best.teamId;
-    x.salary = Math.round(best.amount / 10) * 10;
-    p.salary = x.salary;
-    if (best.teamId === info.from) {
-      fa.log.push(`${fullName(p)}は${short(info.from)}に残留しました`);
-      continue;
-    }
-    signed[best.teamId] = (signed[best.teamId] ?? 0) + 1;
-    move(w, p, best.teamId);
-    fa.log.push(`${fullName(p)}が${short(info.from)}から${short(best.teamId)}へ移籍しました`);
-    if (info.from === w.userTeamId || best.teamId === w.userTeamId) w.season.news.unshift({ date: dateOf(w), text: `【FA】${fullName(p)}が${short(info.from)}から${short(best.teamId)}へ移籍しました` });
-    if (info.rank !== 'C') fa.due.push({ playerId: p.id, from: info.from, to: best.teamId });
+  const signed = (id: number) => fa.list.filter((y) => y.to === id && off.faInfo![y.playerId].from !== id).length;
+  const p = pById(w, x.playerId);
+  const info = off.faInfo![p.id];
+  const bids: { teamId: number; amount: number; ratio: number }[] = [];
+  const bid = (teamId: number, amount: number) => bids.push({ teamId, amount, ratio: amount / x.wish });
+  if (mine != null) bids.push({ teamId: w.userTeamId, amount: mineSalary, ratio: mine });
+  // 元の球団：今の年俸からの上がる分を払えれば、残留の条件を出す
+  const homeBid = x.wish * (FA_HOME_BID[0] + rng.next() * (FA_HOME_BID[1] - FA_HOME_BID[0]));
+  if (info.from !== w.userTeamId && availableFunds(w, info.from) >= homeBid - p.salary) bid(info.from, homeBid);
+  const want = w.teams
+    .filter((t) => t.id !== w.userTeamId && t.id !== info.from && signed(t.id) < FA_MAX_SIGN && availableFunds(w, t.id) >= faCost(w, p.id, x.wish * FA_AI_BID[1]))
+    .map((t) => ({ t, v: teamNeed(w, t.id, tradeGroup(p)) + (w.clubs?.[t.id] ? POLICIES[w.clubs[t.id].policy].fa : 0) + rng.normal(0, 0.1) }))
+    .sort((a, b) => b.v - a.v)
+    .slice(0, rng.int(info.from === w.userTeamId ? 1 : 0, FA_AI_BIDDERS));
+  for (const { t } of want) bid(t.id, x.wish * (FA_AI_BID[0] + rng.next() * (FA_AI_BID[1] - FA_AI_BID[0])));
+  const best = bids.filter((b) => b.ratio >= FA_MIN_RATIO).map((b) => ({ ...b, s: score(w, rng, p, info, b.teamId, b.ratio) })).sort((a, b) => b.s - a.s)[0];
+  p.faDays = (p.faDays ?? 0) >= need(p) ? need(p) - FA_YEARS_AGAIN * FA_DAYS_PER_YEAR : p.faDays;
+  p.faCount = (p.faCount ?? 0) + 1;
+  x.status = 'signed';
+  if (!best) {
+    // どこからも条件が出なかった選手は自由契約（合同トライアウトの候補になる）
+    p.teamId = null;
+    p.retired = true;
+    (off.cutIds ??= []).push(p.id);
+    fa.log.push(`${fullName(p)}は所属先が決まらず、自由契約になりました`);
+    return null;
   }
+  x.to = best.teamId;
+  x.salary = Math.round(best.amount / 10) * 10;
+  p.salary = x.salary;
+  // 他球団も複数年契約を結ぶ（自球団の契約は、交渉の側で決めた年数にする）
+  if (best.teamId !== w.userTeamId) setDeal(w, p, rng.int(...AI_FA_YEARS.find(([age]) => p.age <= age)![1]));
+  if (best.teamId === info.from) {
+    fa.log.push(`${fullName(p)}は${short(info.from)}に残留しました`);
+    return best.teamId;
+  }
+  move(w, p, best.teamId);
+  fa.log.push(`${fullName(p)}が${short(info.from)}から${short(best.teamId)}へ移籍しました`);
+  if (info.from === w.userTeamId || best.teamId === w.userTeamId) w.season.news.unshift({ date: dateOf(w), text: `【FA】${fullName(p)}が${short(info.from)}から${short(best.teamId)}へ移籍しました` });
+  if (info.rank !== 'C') fa.due.push({ playerId: p.id, from: info.from, to: best.teamId });
+  return best.teamId;
+}
+
+/** 1週間ごと：自球団と交渉中でない選手の一部が、行き先を決める */
+export function weeklyFa(w: World, rng: Rng): void {
+  const fa = w.offseason?.fa;
+  if (!fa || fa.phase !== 'bid') return;
+  for (const x of fa.list) if (x.status === 'open' && w.talks?.[x.playerId]?.status !== 'waiting' && rng.chance(FA_WEEKLY_SETTLE)) settleFa(w, rng, x.playerId);
+}
+
+/** FAの期間の終わり：残っている全員の行き先を決め、補償に進む */
+export function resolveFa(w: World, rng: Rng): void {
+  const fa = w.offseason!.fa!;
+  if (fa.phase !== 'bid') return;
+  for (const x of fa.list) if (x.status === 'open') settleFa(w, rng, x.playerId);
   // AI球団どうしの補償は自動
   fa.due = fa.due.filter((d) => {
     if (d.from === w.userTeamId || d.to === w.userTeamId) return true;
@@ -265,5 +266,5 @@ export function submitProtect(w: World): string | null {
 export function faPending(w: World): string | null {
   const fa = w.offseason?.fa;
   if (!fa || fa.phase === 'done' || !userIn(w)) return null;
-  return fa.phase === 'bid' ? 'まだ、選手の回答を受けていません' : 'FAの補償が残っています';
+  return fa.phase === 'bid' ? 'FAの期間が終わっていません' : 'FAの補償が残っています';
 }

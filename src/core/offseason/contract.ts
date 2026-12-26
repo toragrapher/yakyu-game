@@ -2,11 +2,13 @@
 import { MAX_SALARY, MIN_SALARY_IKUSEI, MIN_SALARY_ROSTER } from '../../config/budget';
 import { FA_WISH_PREMIUM } from '../../config/fa';
 import { CONTRACT } from '../../config/contract';
+import { STAY_PER_YEAR, STAY_PROMISE } from '../../config/negotiation';
 import { stayLimit } from '../fa';
+import { termsOnly } from '../negotiation';
 import type { Rng } from '../rng';
 import { salaryFor } from '../salary';
 import { era, holdPoints, ops } from '../season/stats';
-import type { ContractTalk, World } from '../season/types';
+import type { ContractTalk, Terms, World } from '../season/types';
 import type { Player } from '../types';
 
 const round10 = (v: number) => Math.round(v / 10) * 10;
@@ -54,12 +56,15 @@ export function acceptChance(p: Player, offer: number, wish: number): number {
 }
 
 /** 提示する。結果を返す（合意・保留・決裂して退団） */
-export function offer(w: World, rng: Rng, talk: ContractTalk, amount: number, faRight = false): 'agreed' | 'refused' | 'left' {
+export function offer(w: World, rng: Rng, talk: ContractTalk, amount: number, faRight = false, extra?: Omit<Terms, 'salary'>): 'agreed' | 'refused' | 'left' {
   const p = w.players.find((x) => x.id === talk.playerId)!;
   if (talk.status !== 'pending') return talk.status === 'agreed' ? 'agreed' : 'left';
   const amt = Math.max(minOffer(talk.current), round10(amount));
   // FA権を持つ選手は、希望どおりの額でも他球団の評価を聞きたがることがある
-  if (rng.chance(Math.min(acceptChance(p, amt, talk.wish), faRight ? stayLimit(p) : 1))) {
+  // 複数年・契約金・一軍確約を付けると、年俸の見え方も、残ってもよいと思う確率も上がる
+  const value = extra && faRight ? talk.wish * (1 + termsOnly(w, p.id, { ...extra, salary: amt })) : amt;
+  const limit = faRight ? Math.min(0.97, stayLimit(p) + (extra ? (extra.years - 1) * STAY_PER_YEAR + (extra.firstTeam ? STAY_PROMISE : 0) : 0)) : 1;
+  if (rng.chance(Math.min(acceptChance(p, value, talk.wish), limit))) {
     talk.status = 'agreed';
     talk.salary = amt;
     p.salary = amt;

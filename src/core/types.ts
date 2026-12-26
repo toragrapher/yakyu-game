@@ -77,6 +77,8 @@ export interface Player {
   /** FA権の日数の累計（1年に数える上限あり）と、前に年度を締めたときの firstTeamDays */
   faDays?: number;
   faMark?: number;
+  /** 契約：この年まで年俸が変わらない（until）。firstTeam は一軍確約。1年契約で確約もなければ持たない */
+  deal?: { until: number; firstTeam?: boolean };
   /** FA宣言した回数 */
   faCount?: number;
   draftTeamId: number | null; // ドラフトで入団した球団

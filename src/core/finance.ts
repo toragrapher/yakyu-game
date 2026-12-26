@@ -167,7 +167,9 @@ export function pendingCosts(w: World, teamId = w.userTeamId): number {
 export function availableFunds(w: World, teamId = w.userTeamId): number {
   const balance = teamId === w.userTeamId ? w.finance?.balance : w.clubs?.[teamId]?.balance;
   if (balance == null) return Infinity;
-  return Math.min(balance, balance + expectedIncome(w, teamId) - pendingCosts(w, teamId));
+  // 交渉の回答を待っている条件の分は、先に引いておく
+  const hold = teamId === w.userTeamId ? Object.values(w.talks ?? {}).reduce((s, t) => s + (t.status === 'waiting' ? t.hold : 0), 0) : 0;
+  return Math.min(balance, balance + expectedIncome(w, teamId) - pendingCosts(w, teamId)) - hold;
 }
 
 export function canAfford(w: World, cost: number): boolean {

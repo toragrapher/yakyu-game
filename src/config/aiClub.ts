@@ -24,7 +24,7 @@ export const POLICIES: Record<PolicyKey, Policy> = {
 
 /** 年俸を減らすとき：1年に手放す人数の上限と、残す支配下の人数 */
 export const AI_CUT_MAX = 6;
-export const AI_CUT_FLOOR = 62;
+export const AI_CUT_FLOOR = 64;
 /** 手元に余分があるとき、1年に赤字にしてよい割合 */
 export const AI_SPEND_DOWN = 0.35;
 /** 自由契約の選手を獲る人数の上限（1球団・1年）と、今いる主力より上回っていてほしいポイント */

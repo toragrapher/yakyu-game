@@ -1,4 +1,5 @@
 // 古いセーブに、あとから増えた機能の記録を補う（何度呼んでもよい）
+import { phaseFrom } from './calendar';
 import { initAiClubs } from './aiClub';
 import { initScouts } from './scouts';
 import { initClub } from './facilities';
@@ -15,6 +16,9 @@ export function upgradeWorld(w: World): World {
     const st = w.season.standings.first[w.userTeamId];
     w.season.stadiumFrom = st ? st.w + st.l + st.t : 0;
   }
+  // 日付ができる前のセーブ：今の段階の始まりの日にする。出していたFAの条件は、出し直してもらう
+  const off = w.offseason;
+  if (off && !off.date && off.phase !== 'draft') off.date = phaseFrom(off, off.phase);
   initClub(w);
   initCoaches(w);
   initScouts(w);

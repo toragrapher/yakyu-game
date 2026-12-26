@@ -317,13 +317,38 @@ export interface FaInfo {
   again: boolean;
 }
 
+/** 契約の条件（お金は万円） */
+export interface Terms {
+  salary: number;
+  years: number;
+  bonus: number;
+  /** 一軍確約 */
+  firstTeam: boolean;
+}
+
+/** 助っ人・FAとの交渉 */
+export interface Talk {
+  playerId: number;
+  name: string;
+  kind: 'foreign' | 'fa';
+  terms: Terms;
+  sent: string;
+  /** 回答が届く日 */
+  due: string;
+  /** 条件を出した回数 */
+  tries: number;
+  /** 回答待ち・条件しだい・合意・終わり */
+  status: 'waiting' | 'counter' | 'signed' | 'over';
+  message: string;
+  /** 回答を待つ間、使える資金から引いておく額 */
+  hold: number;
+}
+
 /** FA市場 */
 export interface FaState {
   /** 条件を出す → 補償 → 終わり */
   phase: 'bid' | 'comp' | 'done';
   list: { playerId: number; wish: number; status: 'open' | 'signed'; to: number | null; salary: number | null }[];
-  /** 自球団が出している条件（選手ID → 年俸） */
-  offers: Record<number, number>;
   /** 残っている補償 */
   due: { playerId: number; from: number; to: number }[];
   /** 自球団のプロテクト */
@@ -350,6 +375,8 @@ export interface OffseasonState {
   /** 球団設立の年（ドラフト → 戦力の整理 → キャンプ → 開幕。契約更改はない） */
   firstYear?: boolean;
   phase: 'draft' | 'contracts' | 'fa' | 'active' | 'roster' | 'camp';
+  /** 今の日付（ドラフトの間と、古いセーブにはない） */
+  date?: string;
   awards: Award[];
   /** 引退した選手（名前と年齢・成績の要約） */
   retired: { name: string; teamId: number; age: number; note: string }[];
@@ -465,6 +492,10 @@ export interface World {
   clubs?: Record<number, AiClub>;
   /** GMの立場（オーナーからの警告と解任） */
   tenure?: TenureState;
+  /** 助っ人・FAとの交渉（選手ID → 交渉） */
+  talks?: Record<number, Talk>;
+  /** 一軍確約を破った日 */
+  broken?: string[];
   /** トレード */
   trade?: TradeState;
   /** 助っ人外国人の候補（毎年、年度を締めたときに作る。シーズン中の期限まで残る） */

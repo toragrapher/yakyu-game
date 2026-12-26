@@ -1,10 +1,13 @@
 // 一軍メンバーの選び方と、投手の登板間隔（AIと検証ツール用）
 import { FIRST_TEAM_MIN, FIRST_TEAM_PITCHERS, FIRST_TEAM_SIZE, FOREIGN_FIRST_TEAM_LIMIT, ROTATION_SIZE } from '../../config/league';
+import { promised } from '../deal';
 import { batterOverall, pitcherOverall } from '../ratings';
 import type { FieldPos, Player } from '../types';
 
-const pOv = (p: Player) => (p.pitch ? pitcherOverall(p.pitch, p.role ?? 'RP') : 0);
-const fOv = (p: Player) => batterOverall(p.bat, p.mainPos as FieldPos);
+/** 一軍確約のある選手は、必ず選ばれるように先に並べる */
+const first = (p: Player) => (promised(p) ? 1000 : 0);
+const pOv = (p: Player) => (p.pitch ? pitcherOverall(p.pitch, p.role ?? 'RP') : 0) + first(p);
+const fOv = (p: Player) => batterOverall(p.bat, p.mainPos as FieldPos) + first(p);
 
 export interface FirstTeam {
   rotation: Player[];
@@ -25,7 +28,7 @@ export function selectFirstTeam(players: Player[]): FirstTeam {
   const pitchers = roster.filter((p) => p.mainPos === 'P');
   const sps = pitchers.filter((p) => p.role === 'SP').sort((a, b) => pOv(b) - pOv(a));
   const rotation = sps.slice(0, ROTATION_SIZE);
-  const rest = pitchers.filter((p) => !rotation.includes(p)).sort((a, b) => pitcherOverall(b.pitch!, 'RP') - pitcherOverall(a.pitch!, 'RP'));
+  const rest = pitchers.filter((p) => !rotation.includes(p)).sort((a, b) => first(b) + pitcherOverall(b.pitch!, 'RP') - first(a) - pitcherOverall(a.pitch!, 'RP'));
   const relievers = rest.slice(0, FIRST_TEAM_PITCHERS - rotation.length);
 
   const fieldersAll = roster.filter((p) => p.mainPos !== 'P').sort((a, b) => fOv(b) - fOv(a));

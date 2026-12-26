@@ -2,10 +2,11 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { ACTIVE_LIST_MIN } from '../src/config/activeDraft';
 import { FA_DAYS_PER_YEAR, FA_PROTECT } from '../src/config/fa';
 import { activeCandidates, activeChoices, pickActive, submitActiveList, toggleActiveList } from '../src/core/activeDraft';
-import { compensation, hasFaRight, protectCandidates, receiveCompensation, resolveFa, setFaOffer, submitProtect, unprotected } from '../src/core/fa';
+import { compensation, hasFaRight, protectCandidates, receiveCompensation, resolveFa, submitProtect, unprotected } from '../src/core/fa';
 import {
-  autoActive, autoFa, closeYear, finishActive, finishContracts, finishFa, letDeclareFa, makeOffer, voteActiveDraft,
+  answerFa, autoActive, autoFa, closeYear, finishActive, finishContracts, finishFa, letDeclareFa, makeOffer, voteActiveDraft,
 } from '../src/core/offseason/offseason';
+import { sendOffer } from '../src/core/negotiation';
 import { overall } from '../src/core/ratings';
 import { Rng } from '../src/core/rng';
 import { advanceDays, createWorld } from '../src/core/season/advance';
@@ -92,11 +93,13 @@ describe('FA', () => {
       const fa = w.offseason!.fa!;
       const out = fa.list.filter((x) => w.offseason!.faInfo![x.playerId].from !== w.userTeamId);
       if (out.length < 2) continue;
-      expect(setFaOffer(w, out[0].playerId, out[0].wish * 0.5)).not.toBeNull();
-      expect(setFaOffer(w, out[0].playerId, out[0].wish * 2)).toBeNull();
-      expect(setFaOffer(w, out[1].playerId, out[1].wish * 2)).toBeNull();
-      if (out[2]) expect(setFaOffer(w, out[2].playerId, out[2].wish * 2)).toContain('2人まで');
-      resolveFa(w, new Rng(seed));
+      const terms = (x: { wish: number }, k: number) => ({ salary: Math.round(x.wish * k), years: 4, bonus: 0, firstTeam: true });
+      const rng = new Rng(seed);
+      expect(sendOffer(w, rng, out[0].playerId, terms(out[0], 0.5))).not.toBeNull();
+      expect(sendOffer(w, rng, out[0].playerId, terms(out[0], 2))).toBeNull();
+      expect(sendOffer(w, rng, out[1].playerId, terms(out[1], 2))).toBeNull();
+      if (out[2]) expect(sendOffer(w, rng, out[2].playerId, terms(out[2], 2))).toContain('2人まで');
+      answerFa(w);
       const mine = fa.due.filter((d) => d.to === w.userTeamId);
       if (!mine.length) continue;
       got = true;

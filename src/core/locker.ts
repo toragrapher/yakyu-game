@@ -1,5 +1,6 @@
 // ロッカールーム：一軍・二軍の入れ替えと、打順・投手の役割を「仮」に動かし、確定でまとめて反映する
 import { FIRST_TEAM_SIZE, FOREIGN_FIRST_TEAM_LIMIT, ROTATION_SIZE } from '../config/league';
+import { breakPromise, promised } from './deal';
 import { rotationOf } from './season/gameTeam';
 import { lineupProblem } from './season/lineupCheck';
 import { demote, promote } from './season/roster';
@@ -230,10 +231,17 @@ export function lockerProblem(w: World, L: LockerState): string | null {
   return null;
 }
 
+/** 確定すると、一軍確約を破ることになる選手 */
+export function brokenPromises(w: World, L: LockerState): Player[] {
+  const after = new Set(L.first);
+  return w.season.firstTeam[L.teamId].filter((id) => !after.has(id)).map((id) => pById(w, id)).filter(promised);
+}
+
 /** 確定：一軍・二軍の入れ替えと、打順・投手の設定を反映する */
 export function commitLocker(w: World, L: LockerState, date: string): string | null {
   const why = lockerProblem(w, L);
   if (why) return why;
+  for (const p of brokenPromises(w, L)) breakPromise(w, p, date);
   const before = new Set(w.season.firstTeam[L.teamId]);
   const after = new Set(L.first);
   for (const id of before) if (!after.has(id)) demote(w, pById(w, id), date);

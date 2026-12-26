@@ -516,3 +516,15 @@ body.lv-open { overflow: hidden; }
 .lv-long { font-size: 12px; }
 .lv-long td, .lv-long th { min-width: 0; padding: 4px 0; }
 .lv-long td.lv-r { font-size: 17px; }
+
+/* 契約交渉とオフの日付 */
+.ng-wish { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 4px 0; font-size: 12px; }
+.ng-box { margin: 6px 0; padding: 8px; background: rgba(0,0,0,.28); border-left: 3px solid var(--accent); }
+.ng-wait { border-left-color: var(--gold); font-size: 13px; }
+.ng-say { border-left-color: var(--gold); font-size: 13px; }
+.ng-in { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 13px; margin-bottom: 6px; }
+.ng-in select, .ng-in input:not([type=checkbox]) { padding: 6px 8px; }
+.prow .ng-box button { margin-top: 6px; }
+.off-bar .big { font-size: 20px; }
+.dl-note { border-left: 4px solid var(--gold); }
+.prow.ng-row { align-items: flex-start; }

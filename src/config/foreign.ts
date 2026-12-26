@@ -54,5 +54,3 @@ export const AI_FOREIGN_NOISE = 4;
 export const AI_FOREIGN_NEED = 16;
 export const AI_FOREIGN_PRICE = 10000;
 export const AI_FOREIGN_OVERPAID = 1.6;
-/** 他球団が、自球団の「戦力の整理」より先に助っ人を獲る確率（空いている1枠ごと。残りは自球団の後） */
-export const AI_FOREIGN_EARLY = 0.5;

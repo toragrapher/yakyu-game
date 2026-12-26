@@ -148,6 +148,7 @@ export function scoutReport(d: Pick<DraftState, 'scout'>, p: Player, widthK = 1)
 /** 今の日付（シーズン中は次の試合日、ポストシーズン中はその日） */
 export function todayOf(w: World): string {
   const s = w.season;
+  if (w.offseason?.date) return w.offseason.date;
   if (s.postseason) return s.postseason.date;
   return s.schedule.days[Math.min(s.dayIndex, s.schedule.days.length - 1)].date;
 }

@@ -1,6 +1,7 @@
 // 日を飛ばしたあとのまとめ：進む前の控えと、進んだ後を比べて作る
 import { describeChange, snapshotAbilities } from './abilityNews';
 import { todayOf } from './draft';
+import { waitingTalks } from './negotiation';
 import { overall } from './ratings';
 import { standingsTable } from './season/standings';
 import type { MonthMoney, World } from './season/types';
@@ -17,6 +18,10 @@ export interface SkipStart {
   /** 進む前のお知らせの数（増えた分が、その間の出来事） */
   news: number;
   offers: Set<unknown>;
+  /** 進む前に、回答を待っていた交渉 */
+  waiting: Set<number>;
+  /** 進む前の、FAの動きの数 */
+  faLog: number;
 }
 
 const sumMonths = (w: World): MonthMoney => Object.values(w.season.months ?? {}).reduce((a, m) => ({ game: a.game + m.game, salary: a.salary + m.salary, other: a.other + m.other }), { game: 0, salary: 0, other: 0 });
@@ -30,12 +35,16 @@ export function startSkip(w: World): SkipStart {
     year: w.season.year, date: todayOf(w), record: { w: win, l, t }, rank: table(w).findIndex((r) => r.teamId === w.userTeamId) + 1,
     balance: w.finance?.balance ?? 0, months: sumMonths(w), fans: fansOfUser(w), abilities: snapshotAbilities(w),
     news: w.season.news.length, offers: new Set(w.trade?.offers ?? []),
+    waiting: new Set(waitingTalks(w).map((t) => t.playerId)), faLog: w.offseason?.fa?.log.length ?? 0,
   };
 }
 
+/** この間に届いた、交渉の回答 */
+const newReplies = (w: World, s: SkipStart) => Object.values(w.talks ?? {}).filter((t) => s.waiting.has(t.playerId) && t.status !== 'waiting');
+
 /** 進む前にはなかった、返事が必要な出来事があるか */
 export function needsAnswer(w: World, s: SkipStart): boolean {
-  return (w.trade?.offers ?? []).some((o) => !s.offers.has(o));
+  return (w.trade?.offers ?? []).some((o) => !s.offers.has(o)) || newReplies(w, s).length > 0;
 }
 
 export interface SkipSummary {
@@ -50,11 +59,15 @@ export interface SkipSummary {
   fans: number;
   /** まだ返事をしていない打診の数（この間に届いたもの） */
   offers: number;
+  /** 届いた交渉の回答 */
+  replies: { text: string; kind: 'foreign' | 'fa' }[];
   /** 能力が変わった選手（総合の変化の大きい順） */
   ups: string[];
   downs: string[];
   /** そのほかの出来事（新しい順） */
   injuries: string[];
+  /** FAの動き（オフ） */
+  fa: string[];
   moves: string[];
   others: string[];
 }
@@ -81,7 +94,9 @@ export function endSkip(w: World, s: SkipStart): SkipSummary {
     money: { game: m.game - s.months.game, salary: m.salary - s.months.salary, other: m.other - s.months.other },
     fans: fansOfUser(w) - s.fans,
     offers: (w.trade?.offers ?? []).filter((o) => !s.offers.has(o)).length,
+    replies: newReplies(w, s).map((t) => ({ text: `${t.name}：${t.message}`, kind: t.kind })),
     ups: changed.filter((c) => c.up).map((c) => c.text), downs: changed.filter((c) => !c.up).map((c) => c.text),
-    injuries: news.filter(injury), moves: news.filter(move), others: news.filter((t) => !injury(t) && !move(t)),
+    injuries: news.filter(injury), moves: news.filter(move), others: news.filter((t) => !injury(t) && !move(t) && !t.startsWith('【交渉】') && !t.startsWith('【FA】')),
+    fa: w.offseason?.fa?.log.slice(s.faLog) ?? [],
   };
 }

@@ -11,7 +11,9 @@ import { rosterOf } from '../core/transfer';
 import type { Player } from '../core/types';
 import { app } from './app';
 import { abilityLine, esc, rankBadge, teamChip } from './common';
+import { dealLabel } from '../core/deal';
 import { moneyLabel } from './money';
+import { bindOffBar, deadlineNotice, offBar } from './negotiation';
 import { reportAbilities } from './report';
 
 let teamId: number | null = null;
@@ -23,7 +25,7 @@ let group: TradeGroup | 'all' = 'all';
 let planFor: World | null = null;
 
 const posOf = (p: Player) => (p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos]);
-const nameOf = (w: World, ids: number[]) => ids.map((id) => w.players.find((p) => p.id === id)).filter((p): p is Player => !!p).map((p) => `${esc(fullName(p))}（${posOf(p)}・${p.age}歳）`).join('、') || 'まだ選んでいません';
+const nameOf = (w: World, ids: number[]) => ids.map((id) => w.players.find((p) => p.id === id)).filter((p): p is Player => !!p).map((p) => `${esc(fullName(p))}（${posOf(p)}・${p.age}歳${dealLabel(w, p) ? `・${dealLabel(w, p)}` : ''}）`).join('、') || 'まだ選んでいません';
 const cashText = (c: number) => (c > 0 ? `こちらが ${moneyLabel(c)} 払う` : c < 0 ? `相手が ${moneyLabel(-c)} 払う` : '金銭なし');
 
 function reset(): void {
@@ -36,7 +38,7 @@ function row(w: World, p: Player, mine: boolean): string {
   const blocked = tradeBlocked(w, p);
   const on = (mine ? give : get).includes(p.id);
   return `<label class="prow"><input type="checkbox" class="tr-pick" data-tr-pick="${p.id}" ${on ? 'checked' : ''} ${blocked ? 'disabled' : ''}>
-    ${faceOf(p)}<div class="grow"><div><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''}${p.injury ? ` <span class="inj">故障 ${p.injury.days}日</span>` : ''} <span class="muted small">${posOf(p)}｜${p.age}歳｜年俸${moneyLabel(p.salary)}</span></div>
+    ${faceOf(p)}<div class="grow"><div><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''}${p.injury ? ` <span class="inj">故障 ${p.injury.days}日</span>` : ''} <span class="muted small">${posOf(p)}｜${p.age}歳｜年俸${moneyLabel(p.salary)}${dealLabel(w, p) ? `｜${dealLabel(w, p)}` : ''}</span></div>
     ${mine ? `<div class="small">総合 <b>${Math.round(overall(p))}</b>　将来性 ${rankBadge(potentialOverall(p))}</div>` : `<div class="abil">${reportAbilities(rivalReport(w, p))}</div>`}
     ${blocked ? `<div class="muted small">${blocked}</div>` : ''}</div></label>`;
 }
@@ -47,7 +49,7 @@ const salaryDiff = (d: number) => `${d >= 0 ? '+' : '−'}${moneyLabel(Math.abs(
 function offerPlayer(w: World, id: number, mine: boolean): string {
   const p = w.players.find((x) => x.id === id);
   if (!p) return '';
-  return `<div class="prow">${faceOf(p)}<div class="grow"><div><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''} <span class="muted small">${posOf(p)}｜${p.age}歳｜年俸${moneyLabel(p.salary)}${mine ? `｜${p.level === 'first' ? '一軍' : '二軍'}` : ''}</span></div>
+  return `<div class="prow">${faceOf(p)}<div class="grow"><div><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''} <span class="muted small">${posOf(p)}｜${p.age}歳｜年俸${moneyLabel(p.salary)}${dealLabel(w, p) ? `｜${dealLabel(w, p)}` : ''}${mine ? `｜${p.level === 'first' ? '一軍' : '二軍'}` : ''}</span></div>
     <div class="abil">${mine ? `${abilityLine(p)} <span class="ab1">将来性${rankBadge(potentialOverall(p))}</span>` : reportAbilities(rivalReport(w, p))}</div></div></div>`;
 }
 
@@ -63,8 +65,8 @@ export function renderTradeTab(w: World): string {
   list.sort((a, b) => order.get(b.id)! - order.get(a.id)!);
   const pay = (ids: number[]) => ids.reduce((s, id) => s + (w.players.find((p) => p.id === id)?.salary ?? 0), 0);
   const diff = pay(get) - pay(give);
-  return `<div class="card">
-      <p class="small">1回に${TRADE_MAX_PLAYERS}人までどうしと、金銭でトレードします。できるのは、ストーブリーグの「戦力の整理」のときと、シーズン中は<b>7月31日まで</b>です。同じ球団に月3回断られると、翌月まで話を聞いてもらえません。</p>
+  return `${offBar(w)}${deadlineNotice(w)}<div class="card">
+      <p class="small">1回に${TRADE_MAX_PLAYERS}人までどうしと、金銭でトレードします。できるのは、年度を締めてから<b>1月31日まで</b>と、開幕から<b>7月31日まで</b>です。返事はその場で来ます。同じ球団に月3回断られると、翌月まで話を聞いてもらえません。</p>
       <p class="muted small">愛着の強い選手や、在籍の長い生え抜きの選手を出すと、コア層のファンが離れます。</p>
       ${closed ? `<p class="lose small">${closed}</p>` : ''}
     </div>
@@ -91,6 +93,7 @@ export function renderTradeTab(w: World): string {
 }
 
 export function bindTradeTab(el: HTMLElement, w: World): void {
+  bindOffBar(el, w);
   const on = (sel: string, ev: string, fn: (b: HTMLElement) => void) => el.querySelectorAll<HTMLElement>(sel).forEach((b) => b.addEventListener(ev, () => fn(b)));
   on('#tr-team', 'change', (b) => { teamId = Number((b as HTMLSelectElement).value); get = []; app.refresh(); });
   on('[data-tr-side]', 'click', (b) => { side = b.dataset.trSide as typeof side; app.refresh(); });

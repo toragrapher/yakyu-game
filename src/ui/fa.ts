@@ -1,10 +1,14 @@
 // 補強の画面の「契約更改」のタブのうち、FAと現役ドラフトの段階
-import { bindMoneyInputs, moneyInput, readMoney } from './moneyInput';
+import { bindMoneyInputs } from './moneyInput';
+import { bindOffBar, bindTalks, offBar, talkHtml } from './negotiation';
+import { showSkipSummary } from './skipSummary';
+import { waitingTalks } from '../core/negotiation';
+import { endSkip, startSkip } from '../core/skipSummary';
 import { faceOf } from './face';
 import { ACTIVE_LIST_MAX, ACTIVE_LIST_MIN, ACTIVE_MAX_SALARY } from '../config/activeDraft';
 import { FA_MAX_SIGN, FA_PROTECT } from '../config/fa';
 import { activeCandidates, activeChoices, pickActive, submitActiveList, toggleActiveList, votesFor } from '../core/activeDraft';
-import { compensation, protectCandidates, receiveCompensation, setFaOffer, submitProtect, toggleProtect, unprotected } from '../core/fa';
+import { compensation, protectCandidates, receiveCompensation, submitProtect, toggleProtect, unprotected } from '../core/fa';
 import { availableFunds } from '../core/finance';
 import { fullName, POS_LABEL, ROLE_LABEL } from '../core/labels';
 import { answerFa, autoActive, finishActive, finishFa, voteActiveDraft } from '../core/offseason/offseason';
@@ -27,39 +31,33 @@ const ability = (w: World, p: Player) => (p.teamId === w.userTeamId
   : `<div class="abil">${reportAbilities(rivalReport(w, p))}</div>`);
 const logCard = (title: string, log: string[]) => (log.length ? `<h2>${title}</h2><div class="card small">${log.map((l) => `<div>${esc(l)}</div>`).join('')}</div>` : '');
 
-/** 入力中の年俸 */
-const drafts = new Map<number, number>();
-
 function faView(w: World): string {
   const off = w.offseason!;
   const fa = off.fa!;
   if (fa.phase === 'bid') {
-    return `<div class="card">
-        <p><b>FA</b>　宣言した選手 ${fa.list.length}人</p>
-        <p class="small">獲りたい選手に年俸を提示し、最後に「回答を受ける」を押すと、全員の行き先が決まります。他球団の選手に提示できるのは<b>${FA_MAX_SIGN}人まで</b>です。自球団から宣言した選手にも、残留の条件を出せます。</p>
-        <p class="muted small">選手は、金額のほかに、元の球団への思い・地元・チームの強さも考えます。Aランク・Bランクの選手を獲ると、元の球団に補償（金銭、またはプロテクト${FA_PROTECT}人の外から1人＋金銭）が必要です。</p>
+    return `${offBar(w)}<div class="card">
+        <p><b>FA</b>　宣言した選手 ${fa.list.length}人（まだ決まっていない選手 ${fa.list.filter((x) => x.status === 'open').length}人）</p>
+        <p class="small">獲りたい選手に条件を出すと、5〜9日後に回答が届きます。<b>1週間進む</b>ごとに、ほかの選手の行き先も決まっていきます。他球団の選手と交渉できるのは<b>${FA_MAX_SIGN}人まで</b>です。自球団から宣言した選手にも、残留の条件を出せます。</p>
+        <p class="muted small">合意できる条件でも、元の球団への思い・地元・チームの強さで、ほかの球団を選ぶことがあります。Aランク・Bランクの選手を獲ると、元の球団に補償（金銭、またはプロテクト${FA_PROTECT}人の外から1人＋金銭）が必要です。相手の希望は、スカウトルームとデータ分析室のレベルが高いほど、くわしくわかります。</p>
         <p class="small">使える資金：<b>${moneyLabel(availableFunds(w))}</b></p>
-        <div class="row"><button id="fa-go">回答を受ける</button></div>
+        <button class="sub" id="fa-go" style="width:100%">FAを終える（残りの日を進める）</button>
       </div>
-      <div class="card">${fa.list.map((x) => {
+      <div class="card">${fa.list.slice().sort((a, b) => Number(a.status !== 'open') - Number(b.status !== 'open')).map((x) => {
         const p = pById(w, x.playerId);
         const info = off.faInfo![p.id];
-        const offer = fa.offers[p.id];
         const [money, plus] = compensation(info);
-        return `<div class="prow" style="flex-wrap:wrap">${faceOf(p)}<div class="grow">
+        const done = x.status !== 'open';
+        return `<div class="prow ng-row" style="${done ? 'opacity:.6' : ''}">${faceOf(p)}<div class="grow">
             <div>${head(p)}</div><div class="small">${teamChip(teamOf(w, info.from))} <b>${info.rank}ランク</b>${info.rank === 'C' ? '（補償なし）' : `（補償 ${moneyLabel(money)}、または選手1人＋${moneyLabel(plus)}）`}</div>
             ${ability(w, p)}
-            <div class="small">希望 <b>${moneyLabel(x.wish)}</b>${offer ? `　<span class="win">提示中 ${moneyLabel(offer)}</span>` : ''}</div></div>
-          <div class="row" style="width:100%;gap:4px;margin-top:4px">
-            ${moneyInput(`data-fa-in="${p.id}"`, drafts.get(p.id) ?? offer ?? x.wish)}万円
-            <button data-fa-offer="${p.id}">${offer ? '変える' : '提示'}</button>${offer ? `<button class="sub" data-fa-cancel="${p.id}">取り消す</button>` : ''}
-          </div></div>`;
-      }).join('') || '<p class="muted">今年、宣言した選手はいません。</p>'}</div>`;
+            ${done ? `<div class="small">→ ${x.to == null ? '自由契約' : x.to === info.from ? '残留' : `${teamChip(teamOf(w, x.to))}へ`}</div>` : talkHtml(w, p.id, false)}</div></div>`;
+      }).join('') || '<p class="muted">今年、宣言した選手はいません。</p>'}</div>
+      ${logCard('ここまでの動き', fa.log)}`;
   }
   const lost = fa.due.filter((d) => d.from === w.userTeamId);
   const gained = fa.due.filter((d) => d.to === w.userTeamId);
   const protect = new Set(fa.protect ?? []);
-  return `<div class="card"><p><b>FAの結果</b></p>
+  return `${offBar(w)}<div class="card"><p><b>FAの結果</b></p>
       ${fa.phase === 'done' ? '<button id="fa-next" style="width:100%">次へ（現役ドラフト）</button>' : '<p class="small">補償を決めると、次へ進めます。</p>'}</div>
     ${lost.map((d) => {
       const [money, plus] = compensation(off.faInfo![d.playerId]);
@@ -116,18 +114,15 @@ export function bindMarketPhase(el: HTMLElement, w: World): void {
   };
   const name = (id: number) => fullName(pById(w, id));
   bindMoneyInputs(el);
-  on('[data-fa-in]', 'change', (b) => drafts.set(Number(b.dataset.faIn), readMoney((b as HTMLInputElement).value)));
-  on('[data-fa-offer]', 'click', (b) => {
-    const id = Number(b.dataset.faOffer);
-    done(setFaOffer(w, id, readMoney(el.querySelector<HTMLInputElement>(`[data-fa-in="${id}"]`)!.value)));
-  });
-  on('[data-fa-cancel]', 'click', (b) => { drafts.delete(Number(b.dataset.faCancel)); done(setFaOffer(w, Number(b.dataset.faCancel), 0)); });
+  bindTalks(el, w);
+  bindOffBar(el, w);
   on('#fa-go', 'click', () => {
-    const n = Object.keys(w.offseason!.fa!.offers).length;
-    if (!confirm(n ? `${n}人に提示した条件で、選手の回答を受けますか？` : '誰にも条件を出さずに、回答を受けますか？')) return;
+    const n = waitingTalks(w).length;
+    if (!confirm(`FAの期間を最後（12月5日）まで進めますか？${n ? `\n待っている${n}件の回答も届きます。まとまらなかった選手には、もう条件を出せません。` : ''}`)) return;
+    const start = startSkip(w);
     answerFa(w);
-    drafts.clear();
     done(null, true);
+    showSkipSummary(endSkip(w, start));
   });
   on('[data-fa-money]', 'click', (b) => { if (confirm('補償を金銭だけにしますか？')) done(receiveCompensation(w, Number(b.dataset.faMoney), null)); });
   on('[data-fa-take]', 'click', (b) => { if (confirm(`人的補償で${name(Number(b.dataset.faTake))}を獲得しますか？`)) done(receiveCompensation(w, Number(b.dataset.faFor), Number(b.dataset.faTake))); });

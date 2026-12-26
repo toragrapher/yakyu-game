@@ -5,12 +5,14 @@ import { FACILITIES, UPGRADE_COST } from '../src/config/facilities';
 import { facilityLevel, upgradeFacility } from '../src/core/facilities';
 import { availableFunds, payroll } from '../src/core/finance';
 import { autoPick, chooseMethod, finishFounding, startFounding, type MemberMethod } from '../src/core/founding';
-import { autoActive, autoFa, closeYear, finishCamp, finishContracts, finishRoster, makeOffer, releasePlayer, userRosterCount } from '../src/core/offseason/offseason';
+import { autoActive, autoFa, closeYear, finishCamp, finishContracts, finishRoster, makeOffer, passWeek, releasePlayer, userRosterCount } from '../src/core/offseason/offseason';
 import { overall } from '../src/core/ratings';
 import { advanceDays } from '../src/core/season/advance';
 import { runPostseason } from '../src/core/season/postseason';
 import { standingsTable } from '../src/core/season/standings';
-import { foreignBonus, foreignCount, foreignReport, signForeigner } from '../src/core/foreign';
+import { sendOffer, talkOf, waitingTalks, wishView } from '../src/core/negotiation';
+import { Rng } from '../src/core/rng';
+import { foreignCount, foreignReport } from '../src/core/foreign';
 import { answerOffer, tradeValue } from '../src/core/trade';
 import { autoFillTryout } from '../src/core/tryout';
 import { completeFirstYear, playDraft } from '../tests/helpers';
@@ -30,15 +32,23 @@ if (method !== 'omakase') autoPick(f);
 const w = finishFounding(f);
 console.log(`${method}：設立時 残高${oku(w.finance!.balance)}億 使える${oku(availableFunds(w))}億 年俸${oku(payroll(w))}億`);
 
-/** 使える資金の範囲で、報告の真ん中の力が年俸に見合う助っ人を4人まで獲る */
-function signForeigners(): void {
-  for (let i = foreignCount(w, w.userTeamId); i < 4; i++) {
-    const best = (w.foreign?.candidates ?? [])
-      .filter((p) => availableFunds(w) - (p.salary + foreignBonus(p)) >= 20000)
-      .map((p) => { const r = foreignReport(w, p).now; return { p, v: (r[0] + r[1]) / 2 - p.salary / 6000 }; })
-      .sort((a, b) => b.v - a.v)[0];
-    if (!best || signForeigner(w, best.p.id)) break;
-  }
+/** 助っ人と交渉する：画面で見える希望だけを頼りに条件を出し、断られたら上げて出し直す。戦力の整理の間、1週間ずつ進める */
+function negotiateForeigners(): void {
+  const mid = (r: [number, number]) => (r[0] + r[1]) / 2;
+  const rng = new Rng(seed);
+  do {
+    for (const t of Object.values(w.talks ?? {})) {
+      if (t.status === 'counter' && foreignCount(w, w.userTeamId) + waitingTalks(w).length < 4) sendOffer(w, rng, t.playerId, { ...t.terms, salary: Math.round(t.terms.salary * 1.1), years: Math.max(2, t.terms.years), firstTeam: true });
+    }
+    for (let i = foreignCount(w, w.userTeamId) + waitingTalks(w).length; i < 4; i++) {
+      const best = (w.foreign?.candidates ?? []).filter((p) => !talkOf(w, p.id)).map((p) => ({ p, v: wishView(w, p.id) }))
+        .filter(({ v }) => availableFunds(w) - mid(v.salary) * 1.3 >= 20000)
+        .map(({ p, v }) => ({ p, v, s: mid(foreignReport(w, p).now) - mid(v.salary) / 6000 })).sort((a, b) => b.s - a.s)[0];
+      if (!best) break;
+      const salary = Math.round(mid(best.v.salary) * 1.03);
+      if (sendOffer(w, rng, best.p.id, { salary, years: best.v.years ?? 1, bonus: Math.round(best.v.bonus ? mid(best.v.bonus) : salary * 0.2), firstTeam: best.v.firstTeam ?? true })) break;
+    }
+  } while (waitingTalks(w).length && !passWeek(w));
 }
 completeFirstYear(w, 'kagoshima', true);
 /** 主力28人の総合の平均 */
@@ -65,7 +75,7 @@ for (let y = 0; y < years; y++) {
   const rivals = w.teams.filter((t) => t.id !== w.userTeamId);
   gaps.push((power(w.userTeamId) - rivals.reduce((a, t) => a + power(t.id), 0) / rivals.length).toFixed(1));
   winners.push(standingsTable(w, 'first', w.teams.find((t) => t.id === w.userTeamId)!.league)[0].teamId);
-  if (w.clubs) ai.push(`${w.season.year} 残高${range(Object.values(w.clubs).map((c) => c.balance / 10000))} 年俸${range(rivals.map((t) => payroll(w, t.id) / 10000))} 施設${range(Object.values(w.clubs).map((c) => Object.values(c.facilities).reduce((a, b) => a + b, 0) / 8), 1)} 支配下${range(rivals.map((t) => w.players.filter((p) => p.teamId === t.id && !p.retired && p.contract === 'roster').length))} 力${range(rivals.map((t) => power(t.id)), 1)}`);
+  if (w.clubs) ai.push(`${w.season.year} 残高${range(Object.values(w.clubs).map((c) => c.balance / 10000))} 年俸${range(rivals.map((t) => payroll(w, t.id) / 10000))} 施設${range(Object.values(w.clubs).map((c) => Object.values(c.facilities).reduce((a, b) => a + b, 0) / 8), 1)} 助っ人${range(rivals.map((t) => foreignCount(w, t.id)), 1)} 支配下${range(rivals.map((t) => w.players.filter((p) => p.teamId === t.id && !p.retired && p.contract === 'roster').length))} 力${range(rivals.map((t) => power(t.id)), 1)}`);
   runPostseason(w);
   const before = w.finance!.balance;
   playDraft(w, 5, 1, true);
@@ -95,7 +105,7 @@ for (let y = 0; y < years; y++) {
       const val = (ids: number[]) => ids.reduce((s2, id) => s2 + tradeValue(w.players.find((p) => p.id === id)!), 0);
       if (o && val(o.get) - (o.cash / 10000) * 60 > val(o.give)) answerOffer(w, i, true);
     }
-    signForeigners();
+    negotiateForeigners();
   }
   autoFillTryout(w);
   while (userRosterCount(w).roster > 70) {

@@ -16,6 +16,8 @@ import { esc, teamChip } from '../common';
 import { renderGameResult } from '../gameView';
 import { endSkip, needsAnswer, startSkip } from '../../core/skipSummary';
 import { showSkipSummary } from '../skipSummary';
+import { confirmPromises } from '../locker';
+import { bindOffBar, deadlineNotice, offBar } from '../negotiation';
 import { showLiveGame } from '../liveGame';
 import { resetWizard } from '../founding/wizard';
 import { logoSvg } from '../logo';
@@ -162,6 +164,7 @@ function settleLocker(): boolean {
   const L = app.locker;
   if (L?.dirty) {
     if (confirm('ロッカールームに未確定の変更があります。\n確定して進みますか？\n（キャンセルを押すと、変更を捨てるかを聞きます）')) {
+      if (!confirmPromises(w, L)) return false;
       const why = commitLocker(w, L, todayOf(w));
       if (why) {
         alert(`確定できませんでした：${why}\nロッカールームで直してください。`);
@@ -208,7 +211,7 @@ function run(days: number | 'end'): void {
     }
     app.refresh();
     if (!finished) setTimeout(tick, 0);
-    else if (days !== 1) showSkipSummary(endSkip(w, start), stopped ? 'トレードの打診が届いたので、ここで止まりました' : '');
+    else if (days !== 1) showSkipSummary(endSkip(w, start), stopped ? '返事が必要な出来事（トレードの打診・交渉の回答）が届いたので、ここで止まりました' : '');
     else if (played) playLive();
   };
   tick();
@@ -313,12 +316,13 @@ function offseasonPanel(w: World): string {
     return `<p class="small">ドラフト会議が終わりました。<b>年度を締める</b>と、表彰・成長と衰え・引退・決算（年俸の支払いとスポンサー収益）を行います。</p>
       <button id="os-close" style="width:100%">${w.season.year}年度を締める</button>`;
   }
-  if (off.phase === 'contracts') return `<p><b>契約更改</b>：自球団の選手と年俸を交渉します。</p><button id="go-contract" style="width:100%">契約更改へ（補強）</button>`;
-  if (off.phase === 'fa') return `<p><b>FA</b>：宣言した選手に条件を出し、補償を決めます。</p><button id="go-contract" style="width:100%">FAへ（補強）</button>`;
-  if (off.phase === 'active') return `<p><b>現役ドラフト</b>：各球団が選手を出し合い、1人ずつ獲ります。</p><button id="go-contract" style="width:100%">現役ドラフトへ（補強）</button>`;
+  const cal = offBar(w);
+  if (off.phase === 'contracts') return `${cal}<p><b>契約更改</b>：自球団の選手と年俸を交渉します。</p><button id="go-contract" style="width:100%">契約更改へ（補強）</button>`;
+  if (off.phase === 'fa') return `${cal}<p><b>FA</b>：宣言した選手に条件を出し、補償を決めます。</p><button id="go-contract" style="width:100%">FAへ（補強）</button>`;
+  if (off.phase === 'active') return `${cal}<p><b>現役ドラフト</b>：各球団が選手を出し合い、1人ずつ獲ります。</p><button id="go-contract" style="width:100%">現役ドラフトへ（補強）</button>`;
   if (off.phase === 'roster') return w.offseason?.firstYear
-    ? `<p><b>戦力の整理</b>：合同トライアウトで足りない選手を獲り、開幕に必要な人数をそろえます。</p><button id="go-contract" style="width:100%">戦力の整理へ（補強）</button>`
-    : `<p><b>戦力の整理</b>：支配下を70人以内にします（自由契約・育成からの昇格）。合同トライアウトのほか、トレードや助っ人の獲得もこの間にできます。</p><button id="go-contract" style="width:100%">戦力の整理へ（補強）</button>`;
+    ? `${cal}<p><b>戦力の整理</b>：合同トライアウトで足りない選手を獲り、開幕に必要な人数をそろえます。</p><button id="go-contract" style="width:100%">戦力の整理へ（補強）</button>`
+    : `${cal}<p><b>戦力の整理</b>：支配下を70人以内にします（自由契約・育成からの昇格）。合同トライアウトのほか、トレードや助っ人の獲得もこの間にできます。</p><button id="go-contract" style="width:100%">戦力の整理へ（補強）</button>`;
   const funds = availableFunds(w);
   return `<p><b>キャンプ</b>：キャンプ地を選ぶと、全選手の能力が上がります。ランクが高いほど効果が大きく、費用もかかります。</p>
     <p class="small">使える資金：<b>${moneyLabel(funds)}</b></p>
@@ -545,6 +549,7 @@ export function renderHome(el: HTMLElement): void {
 
     ${news.length ? `<div class="bc-ticker"><span class="bc-ticker-label">速報</span><div class="bc-ticker-track"><span>${news.map((n) => `${dateLabel(n.date)}　${esc(n.text)}`).join('　　◆　　')}</span></div></div>` : ''}
 
+    ${deadlineNotice(w)}
     <div class="card bc-next">
       ${w.offseason?.firstYear ? firstYearPanel(w) : next && opp ? matchup : w.season.finished ? postseasonPanel(w, myRow + 1) : ''}
       ${app.busy && !w.season.finished ? `<div class="progress" style="margin-top:10px"><span style="width:${Math.round(app.progress * 100)}%"></span></div><p class="muted">進めています…</p>` : ''}
@@ -606,6 +611,7 @@ export function renderHome(el: HTMLElement): void {
   el.querySelector<HTMLDetailsElement>('#news')?.addEventListener('toggle', (e) => { newsOpen = (e.target as HTMLDetailsElement).open; });
   el.querySelectorAll<HTMLButtonElement>('[data-news]').forEach((b) => b.addEventListener('click', () => { newsFilter = b.dataset.news as NewsFilter; newsShown = 15; app.refresh(); }));
   el.querySelector('#news-more')?.addEventListener('click', () => { newsShown += 30; app.refresh(); });
+  bindOffBar(el, w);
   el.querySelector('#go-draft')?.addEventListener('click', () => { openReinforceTab('draft'); app.screen = 'reinforce'; app.refresh(); });
   el.querySelector('#go-contract')?.addEventListener('click', () => { openReinforceTab('contract'); app.screen = 'reinforce'; app.refresh(); });
   el.querySelector('#os-close')?.addEventListener('click', () => {

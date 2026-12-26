@@ -1,0 +1,276 @@
+// 助っ人・FAとの契約交渉：相手の希望、希望の見え方、条件の提示と回答
+import { DEAL_MAX_YEARS } from '../config/deal';
+import { AI_FA_YEARS } from '../config/deal';
+import { FA_MAX_SIGN, FA_MIN_RATIO } from '../config/fa';
+import { SIGNING_DEADLINE } from '../config/foreign';
+import { ROSTER_LIMIT } from '../config/league';
+import {
+  COUNTER, FA_WISH, FOREIGN_WISH, GIVE_UP, KNOW, KNOW_HIGH, KNOW_MID, MAX_TRIES, PRIORITY_LABEL, REPLY_DAYS, REPLY_NOISE, TERM_WEIGHTS as TW, WISH_WIDTH, type Priority,
+} from '../config/negotiation';
+import { OFF_CALENDAR, OFF_MARKET_END } from '../config/calendar';
+import { phaseDate } from './calendar';
+import { setDeal, trustLoss } from './deal';
+import { todayOf } from './draft';
+import { compensation, settleFa } from './fa';
+import { facilityLevel } from './facilities';
+import { availableFunds, pay } from './finance';
+import { joinForeign, marketClosed } from './foreign';
+import { fullName } from './labels';
+import { moneyLabel } from './money';
+import { Rng } from './rng';
+import { addDays } from './season/dates';
+import { winPct } from './season/standings';
+import type { Talk, Terms, World } from './season/types';
+import { rosterOf } from './transfer';
+import type { Player } from './types';
+
+export type TalkKind = 'foreign' | 'fa' | 'stay';
+export interface Wish extends Terms { priority: Priority }
+
+const team = (w: World) => w.teams.find((t) => t.id === w.userTeamId)!;
+const round10 = (v: number) => Math.round(v / 10) * 10;
+
+/** 交渉の相手（いなければ null）。stay は契約更改での引き留め */
+export function target(w: World, id: number): { p: Player; kind: TalkKind } | null {
+  const f = w.foreign?.candidates.find((x) => x.id === id);
+  if (f) return { p: f, kind: 'foreign' };
+  const off = w.offseason;
+  const p = w.players.find((x) => x.id === id);
+  if (!p || !off) return null;
+  if (off.phase === 'fa' && off.fa?.phase === 'bid' && off.fa.list.some((x) => x.playerId === id && x.status === 'open')) return { p, kind: 'fa' };
+  if (off.phase === 'contracts' && off.faInfo?.[id] && off.contracts[id]) return { p, kind: 'stay' };
+  return null;
+}
+
+/** その選手だけの、いつも同じ乱数（見るたびに希望が変わらないように） */
+const ownRng = (w: World, id: number, salt: number) => new Rng((w.seed ^ Math.imul(id, 2654435761) ^ Math.imul(w.season.year + (w.offseason ? 1 : 0), 40503) ^ salt) >>> 0);
+
+/** 相手の本当の希望 */
+export function wishOf(w: World, id: number): Wish {
+  const { p, kind } = target(w, id)!;
+  const rng = ownRng(w, id, 0x51e5);
+  const between = ([a, b]: [number, number]) => a + rng.next() * (b - a);
+  if (kind === 'foreign') {
+    const salary = round10(p.salary * between(FOREIGN_WISH.salary));
+    return { salary, years: rng.weighted(FOREIGN_WISH.years), bonus: round10(salary * between(FOREIGN_WISH.bonus)), firstTeam: rng.chance(FOREIGN_WISH.promise), priority: rng.weighted(FOREIGN_WISH.priority) };
+  }
+  const base = kind === 'fa' ? w.offseason!.fa!.list.find((x) => x.playerId === id)!.wish : w.offseason!.contracts[id].wish;
+  const salary = round10(base * between(FA_WISH.salary));
+  const years = rng.int(...AI_FA_YEARS.find(([age]) => p.age <= age)![1]);
+  const byPersonality: Partial<Record<string, Priority>> = { money: 'money', ambitious: 'win', local: 'home' };
+  return { salary, years, bonus: round10(salary * between(FA_WISH.bonus)), firstTeam: rng.chance(FA_WISH.promise), priority: byPersonality[p.personality] ?? rng.weighted(FA_WISH.priority) };
+}
+
+/** 相手の希望をどれだけ知っているか（0〜1） */
+export function knowledge(w: World, kind: TalkKind): number {
+  const data = facilityLevel(w, 'data') - 1;
+  const k = kind === 'foreign' ? (w.club?.scouts?.overseas ?? 0) * KNOW.overseasScout + data * KNOW.dataForeign : (facilityLevel(w, 'scout') - 1) * KNOW.scoutRoom + data * KNOW.dataFa;
+  return Math.min(1, kind === 'stay' ? Math.max(KNOW.own, k) : k);
+}
+
+export interface WishView {
+  salary: [number, number];
+  /** わからないものは null */
+  bonus: [number, number] | null;
+  years: number | null;
+  priority: Priority | null;
+  firstTeam: boolean | null;
+  /** 見込みがわかるか */
+  outlook: boolean;
+}
+
+/** 画面に出す、相手の希望（本当の希望を必ず幅に含む） */
+export function wishView(w: World, id: number): WishView {
+  const wish = wishOf(w, id);
+  const k = knowledge(w, target(w, id)!.kind);
+  const width = WISH_WIDTH[0] + (WISH_WIDTH[1] - WISH_WIDTH[0]) * k;
+  const rng = ownRng(w, id, 0x7a31);
+  const range = (v: number): [number, number] => {
+    const at = rng.next();
+    return [Math.floor((v * (1 - 2 * width * at)) / 100) * 100, Math.ceil((v * (1 + 2 * width * (1 - at))) / 100) * 100];
+  };
+  const salary = range(wish.salary);
+  const bonus = range(wish.bonus);
+  const mid = k >= KNOW_MID;
+  const high = k >= KNOW_HIGH;
+  return { salary, bonus: mid ? bonus : null, years: mid ? wish.years : null, priority: mid ? wish.priority : null, firstTeam: high ? wish.firstTeam : null, outlook: high };
+}
+
+/** 条件への満足度を、項目ごとに出す（合計が0以上なら合意できる） */
+function parts(w: World, id: number, t: Terms): Record<'salary' | 'years' | 'bonus' | 'promise' | 'win' | 'home' | 'trust', number> {
+  const { p } = target(w, id)!;
+  const wish = wishOf(w, id);
+  const is = (x: Priority) => wish.priority === x;
+  const gap = t.years - wish.years;
+  const st = w.season.standings.first[w.userTeamId];
+  const pct = st && st.w + st.l > 0 ? winPct(st) : 0.5;
+  return {
+    salary: (t.salary / wish.salary - 1) * (is('money') ? TW.salaryMoney : TW.salary),
+    years: (gap < 0 ? gap * TW.yearShort : Math.min(1, gap) * TW.yearLong) * (is('stability') ? TW.stability : 1),
+    bonus: Math.max(-0.2, Math.min(0.2, ((t.bonus - wish.bonus) / wish.salary) * TW.bonus)),
+    promise: (wish.firstTeam && !t.firstTeam ? -TW.promise : !wish.firstTeam && t.firstTeam ? TW.promiseExtra : 0) * (is('play') ? TW.play : 1),
+    win: (pct - 0.5) * (is('win') ? TW.winBig : TW.win),
+    home: team(w).homePref === p.birthPref ? (is('home') ? TW.homeBig : TW.home) : is('home') ? -TW.homeBig / 2 : 0,
+    trust: -trustLoss(w, todayOf(w)),
+  };
+}
+const sum = (x: Record<string, number>) => Object.values(x).reduce((a, b) => a + b, 0);
+
+/** 満足度（合計）。terms だけなら、球団の強さや地元を除いた、条件だけの分 */
+export const satisfaction = (w: World, id: number, t: Terms) => sum(parts(w, id, t));
+export function termsOnly(w: World, id: number, t: Terms): number {
+  const { win, home, ...rest } = parts(w, id, t);
+  void win;
+  void home;
+  return sum(rest);
+}
+
+/** 今の条件での見込み（知識が高いときだけ画面に出す） */
+export function outlook(w: World, id: number, t: Terms): '高い' | '五分' | '低い' {
+  const s = satisfaction(w, id, t);
+  return s >= REPLY_NOISE ? '高い' : s >= -REPLY_NOISE * 1.5 ? '五分' : '低い';
+}
+
+// ---------- 条件の提示 ----------
+
+/** 交渉の期限（この日までに回答がなければ成立しない） */
+export function talkDeadline(w: World, kind: TalkKind): string {
+  const off = w.offseason;
+  if (!off) return `${w.season.year}-${SIGNING_DEADLINE}`;
+  return kind === 'fa' ? phaseDate(off, OFF_CALENDAR.fa.to) : phaseDate(off, OFF_MARKET_END);
+}
+
+export const talkOf = (w: World, id: number): Talk | undefined => w.talks?.[id];
+export const waitingTalks = (w: World): Talk[] => Object.values(w.talks ?? {}).filter((t) => t.status === 'waiting');
+
+/** 合意したときに必要なお金（使える資金から先に引いておく） */
+export function holdFor(w: World, id: number, t: Terms): number {
+  const { p, kind } = target(w, id)!;
+  if (kind === 'foreign') return t.salary + t.bonus;
+  const info = w.offseason!.faInfo![id];
+  return t.salary + t.bonus + (info.from === w.userTeamId ? -p.salary : compensation(info)[0]);
+}
+
+/** 条件として成り立つか */
+export function termsProblem(w: World, id: number, t: Terms): string | null {
+  const x = target(w, id);
+  if (!x) return 'もう交渉できない選手です';
+  if (!Number.isFinite(t.salary) || t.salary <= 0) return '年俸を入れてください';
+  if (t.years < 1 || t.years > DEAL_MAX_YEARS) return `契約は1〜${DEAL_MAX_YEARS}年です`;
+  if (t.bonus < 0) return '契約金が正しくありません';
+  if (x.kind === 'foreign') {
+    const why = marketClosed(w);
+    if (why) return why;
+    if (!w.offseason && rosterOf(w, w.userTeamId).length >= ROSTER_LIMIT) return `支配下は${ROSTER_LIMIT}人までです`;
+  }
+  if (x.kind === 'fa') {
+    const info = w.offseason!.faInfo!;
+    const fa = w.offseason!.fa!;
+    if (info[id].from !== w.userTeamId) {
+      const got = fa.list.filter((y) => y.to === w.userTeamId && info[y.playerId].from !== w.userTeamId).length;
+      const open = waitingTalks(w).filter((y) => y.kind === 'fa' && y.playerId !== id && info[y.playerId]?.from !== w.userTeamId).length;
+      if (got + open >= FA_MAX_SIGN) return `他球団の選手と交渉できるのは、1年に${FA_MAX_SIGN}人までです`;
+    }
+    const wish = fa.list.find((y) => y.playerId === id)!.wish;
+    if (t.salary < wish * FA_MIN_RATIO) return '条件が低すぎて、話を聞いてもらえません';
+  }
+  return null;
+}
+
+/** 条件を出す。回答は5〜9日後 */
+export function sendOffer(w: World, rng: Rng, id: number, t: Terms): string | null {
+  const x = target(w, id);
+  const old = w.talks?.[id];
+  if (old?.status === 'waiting') return 'この選手は、もう回答待ちです';
+  if (old?.status === 'over') return 'この選手との交渉は終わっています';
+  const why = termsProblem(w, id, t);
+  if (why || !x || x.kind === 'stay') return why ?? 'この選手には、契約更改の画面で条件を出します';
+  const today = todayOf(w);
+  const limit = talkDeadline(w, x.kind);
+  if (addDays(today, REPLY_DAYS[0]) > limit) return `回答に${REPLY_DAYS[0]}日以上かかるので、期限（${Number(limit.slice(5, 7))}月${Number(limit.slice(8))}日）に間に合いません`;
+  const hold = holdFor(w, id, t);
+  if (hold > availableFunds(w)) return x.kind === 'fa' ? '使える資金が足りません（年俸・契約金・補償金の分が必要です）' : '使える資金が足りません（年俸と契約金の分が必要です）';
+  const due = addDays(today, rng.int(REPLY_DAYS[0], REPLY_DAYS[1]));
+  (w.talks ??= {})[id] = { playerId: id, name: fullName(x.p), kind: x.kind, terms: { ...t }, sent: today, due: due > limit ? limit : due, tries: (old?.tries ?? 0) + 1, status: 'waiting', message: '', hold };
+  return null;
+}
+
+/** 回答の前に、条件を取り下げる（出した回数には数えない） */
+export function withdrawOffer(w: World, id: number): void {
+  const t = w.talks?.[id];
+  if (t?.status !== 'waiting') return;
+  if (t.tries <= 1) delete w.talks![id];
+  else {
+    t.tries--;
+    t.status = 'counter';
+    t.message = '条件を取り下げました。';
+  }
+}
+
+/** 「条件しだい」のとき、いちばん足りないものを伝える */
+function complaint(w: World, id: number, t: Terms): string {
+  const x = parts(w, id, t);
+  const worst = (Object.entries(x) as [keyof typeof x, number][]).filter(([k]) => k !== 'win' && k !== 'home' || x[k] < -0.04).sort((a, b) => a[1] - b[1])[0];
+  const text: Record<keyof typeof x, string> = {
+    salary: 'もう少し高い年俸を望んでいます', years: 'もっと長い契約を望んでいます', bonus: '契約金の上積みを望んでいます', promise: '一軍での出番の約束を望んでいます',
+    win: '勝てるチームでプレーしたいと考えています（ほかの条件を良くすれば、考え直すかもしれません）', home: '地元に近い球団を望んでいます（ほかの条件を良くすれば、考え直すかもしれません）', trust: '前に約束を破ったことを気にしています（ほかの条件を良くすれば、考え直すかもしれません）',
+  };
+  return text[worst[0]];
+}
+
+/** 結果を記録して、お知らせに出す */
+function close(w: World, t: Talk, status: Talk['status'], message: string, date: string): void {
+  t.status = status;
+  t.message = message;
+  t.hold = 0;
+  w.season.news.unshift({ date, text: `【交渉】${t.name}：${message}` });
+}
+
+/** 合意：入団させて、契約金を払う */
+function sign(w: World, t: Talk, p: Player, date: string): void {
+  if (t.kind === 'foreign') joinForeign(w, p, w.userTeamId);
+  p.salary = t.terms.salary;
+  setDeal(w, p, t.terms.years, t.terms.firstTeam);
+  if (t.terms.bonus) pay(w, `契約金（${t.name}）`, -t.terms.bonus);
+  const promise = t.terms.firstTeam ? '・一軍確約' : '';
+  close(w, t, 'signed', `合意しました（年俸${moneyLabel(t.terms.salary)}・${t.terms.years}年${promise}）`, date);
+}
+
+/** その日までに来ている回答を処理する（毎日呼んでよい） */
+export function processTalks(w: World, rng: Rng, date: string): void {
+  for (const t of waitingTalks(w).filter((x) => x.due <= date).sort((a, b) => a.due.localeCompare(b.due))) {
+    const x = target(w, t.playerId);
+    if (!x) {
+      close(w, t, 'over', 'ほかの球団に決まりました', t.due);
+      continue;
+    }
+    const s = satisfaction(w, t.playerId, t.terms) + rng.normal(0, REPLY_NOISE);
+    if (s >= 0) {
+      if (x.kind === 'foreign' && !w.offseason && rosterOf(w, w.userTeamId).length >= ROSTER_LIMIT) {
+        close(w, t, 'over', `合意しましたが、支配下が${ROSTER_LIMIT}人いっぱいで登録できませんでした`, t.due);
+        continue;
+      }
+      if (x.kind === 'fa') {
+        // ほかの球団の条件と比べて、行き先を決める
+        const to = settleFa(w, rng, t.playerId, 1 + termsOnly(w, t.playerId, t.terms), t.terms.salary);
+        if (to !== w.userTeamId) {
+          close(w, t, 'over', to == null ? '合意できませんでした' : `${w.teams.find((y) => y.id === to)!.name}を選びました`, t.due);
+          continue;
+        }
+      }
+      sign(w, t, x.p, t.due);
+    } else if (s < GIVE_UP) close(w, t, 'over', '条件がかけ離れているとして、交渉を打ち切られました', t.due);
+    else if (t.tries >= MAX_TRIES) close(w, t, 'over', `${MAX_TRIES}回の話し合いでまとまらず、交渉が終わりました`, t.due);
+    else {
+      const more = complaint(w, t.playerId, t.terms);
+      close(w, t, 'counter', s >= COUNTER ? `条件しだいです。${more}` : `今の条件では難しいとのことです。${more}`, t.due);
+    }
+  }
+}
+
+/** 待っている回答をすべて打ち切る（段階を終えるとき） */
+export function dropTalks(w: World, date: string): void {
+  for (const t of waitingTalks(w)) close(w, t, 'over', '期限までに合意できず、交渉が終わりました', date);
+}
+
+export const priorityText = (p: Priority) => PRIORITY_LABEL[p];

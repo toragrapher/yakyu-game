@@ -1,4 +1,5 @@
 // ペナントの進行（日送り）
+import { processTalks } from '../negotiation';
 import { initAiClubs } from '../aiClub';
 import { clubPay } from '../clubs';
 import { initScouts } from '../scouts';
@@ -22,7 +23,9 @@ import { generateAiTeams } from '../generate/team';
 import { ensureDraftCandidates } from '../draft';
 import { initFinance } from '../finance';
 import type { LeagueConfig, Player, Team } from '../types';
-import { daysBetween, monthOf } from './dates';
+import { DEADLINE_NOTICE } from '../../config/calendar';
+import { SIGNING_DEADLINE } from '../../config/foreign';
+import { addDays, daysBetween, monthOf } from './dates';
 import { selectFirstTeam } from './firstTeam';
 import { makeGameTeam } from './gameTeam';
 import { reviewRoster } from './roster';
@@ -269,11 +272,16 @@ export function advanceDay(w: World, keepResult = false): DayOutcome | null {
   const prev = s.dayIndex > 0 ? s.schedule.days[s.dayIndex - 1].date : null;
   passDays(w, rng, prev ? daysBetween(prev, day.date) : 0, day.date);
   payMonthlySalary(w, day.date);
+  processTalks(w, rng, day.date);
   if (prev && monthOf(prev) !== monthOf(day.date)) {
     monthlyTraining(w, rng, day.date);
     aiForeignMonthly(w, rng, day.date);
     monthlyTradeOffers(w, rng);
   }
+
+  // 助っ人の交渉とトレードの期限が近づいたら知らせる
+  const notice = addDays(`${s.year}-${SIGNING_DEADLINE}`, -DEADLINE_NOTICE);
+  if (prev && prev < notice && day.date >= notice && w.finance) s.news.unshift({ date: day.date, text: `【期限】助っ人の交渉とトレードは7月31日までです（あと${daysBetween(day.date, `${s.year}-${SIGNING_DEADLINE}`)}日）` });
 
   // 入れ替えの見直し（AI球団と、自動にしている自球団）
   for (const t of w.teams) {

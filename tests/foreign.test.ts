@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FOREIGN_FIRST_TEAM_LIMIT, ROSTER_LIMIT } from '../src/config/league';
-import { foreignBonus, foreignCount, marketClosed, refreshForeignPool, signForeigner } from '../src/core/foreign';
+import { processTalks, sendOffer } from '../src/core/negotiation';
+import { foreignCount, marketClosed, refreshForeignPool } from '../src/core/foreign';
 import { openLocker, lockerProblem } from '../src/core/locker';
 import { Rng } from '../src/core/rng';
 import { advanceDay, createWorld } from '../src/core/season/advance';
@@ -23,23 +24,30 @@ describe('助っ人外国人', () => {
     expect(marketClosed(w)).not.toBeNull();
   });
 
-  it('獲得すると契約金をその場で払い、支配下に入る。資金や枠が足りないと断られる', () => {
+  it('合意すると契約金をその場で払い、支配下に入る。資金や枠が足りないと条件を出せない', () => {
     const w = createWorld(4, cfg(), 2027);
     refreshForeignPool(w, new Rng(1));
     const p = w.foreign!.candidates[0];
+    const terms = { salary: p.salary * 2, years: 3, bonus: p.salary, firstTeam: true };
+    const rng = new Rng(1);
     w.finance!.balance = -1e7;
-    expect(signForeigner(w, p.id)).toContain('資金');
+    expect(sendOffer(w, rng, p.id, terms)).toContain('資金');
     w.finance!.balance = 1e7;
     const mine = () => w.players.filter((x) => x.teamId === w.userTeamId && x.contract === 'roster' && !x.retired);
     const cut = mine().filter((x) => x.level !== 'first');
+    while (mine().length < ROSTER_LIMIT) { const q = w.players.find((x) => x.teamId === 2 && x.contract === 'roster')!; q.teamId = w.userTeamId; }
+    expect(sendOffer(w, rng, p.id, terms)).toContain('70人');
     while (mine().length >= ROSTER_LIMIT) cut.pop()!.teamId = null;
-    const before = w.finance!.balance;
     const n = foreignCount(w, w.userTeamId);
-    expect(signForeigner(w, p.id)).toBeNull();
-    expect(w.finance!.balance).toBe(before - foreignBonus(p));
+    expect(sendOffer(w, rng, p.id, terms)).toBeNull();
+    const before = w.finance!.balance;
+    processTalks(w, rng, '2027-05-01');
+    expect(w.talks![p.id].status).toBe('signed');
+    expect(w.finance!.balance).toBe(before - terms.bonus);
+    expect(p.salary).toBe(terms.salary);
     expect(foreignCount(w, w.userTeamId)).toBe(n + 1);
     expect(w.foreign!.candidates.some((x) => x.id === p.id)).toBe(false);
-    expect(signForeigner(w, p.id)).not.toBeNull();
+    expect(sendOffer(w, rng, p.id, terms)).not.toBeNull();
   });
 
   it('ロッカーで助っ人を5人一軍に入れると、確定できない', () => {

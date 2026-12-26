@@ -74,7 +74,7 @@ export function aiCutPayroll(w: World, teamId: number): void {
     if (need <= 0 || roster.length <= AI_CUT_FLOOR) return;
     const rank = new Map<number, number>();
     for (const g of ['SP', 'RP', 'C', 'IF', 'OF'] as const) roster.filter((p) => tradeGroup(p) === g).sort((a, b) => overall(b) - overall(a)).forEach((p, k) => rank.set(p.id, k));
-    const worst = roster.filter((p) => !rookies.has(p.id) && !(p.mainPos === 'C' && rank.get(p.id)! < 3)).map((p) => {
+    const worst = roster.filter((p) => !rookies.has(p.id) && !p.deal && !(p.mainPos === 'C' && rank.get(p.id)! < 3)).map((p) => {
       const main = rank.get(p.id)! < TOP[tradeGroup(p)];
       // 主力は相場より高い分だけ、控えは年俸の全部を無駄と見る
       return { p, waste: main ? p.salary - salaryFor(p) : p.salary - 1500 };

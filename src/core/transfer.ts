@@ -2,6 +2,7 @@
 import { FOREIGN_FIRST_TEAM_LIMIT, ROSTER_LIMIT } from '../config/league';
 import { TRANSFER_ATTACHMENT } from '../config/trade';
 import { registerJoin } from './finance';
+import { promised } from './deal';
 import { overall } from './ratings';
 import { foreignOnFirst, rosterValue } from './season/roster';
 import type { World } from './season/types';
@@ -23,7 +24,7 @@ export function pickReplacement(w: World, teamId: number, down: Player, date: st
   const cands = same.length ? same : down.mainPos === 'C' ? [] : free;
   // 二軍に落としてから日の浅い選手は、ほかにいないときだけ上げる
   const ready = cands.filter((p) => !(w.season.recallAfter[p.id] && date < w.season.recallAfter[p.id]));
-  return (ready.length ? ready : cands).sort((a, b) => rosterValue(w, b) - rosterValue(w, a))[0];
+  return (ready.length ? ready : cands).sort((a, b) => Number(promised(b)) - Number(promised(a)) || rosterValue(w, b) - rosterValue(w, a))[0];
 }
 
 /** 選手を移籍させる（複数をまとめて。シーズン中は一軍の穴も埋める） */
@@ -48,9 +49,11 @@ export function transferPlayers(w: World, moves: { player: Player; to: number }[
 
 /** AI球団の支配下が上限を超えていたら、総合の低い順に外す（一軍と捕手、keep の選手は残す） */
 export function aiTrimRoster(w: World, teamId: number, keep: Player[] = []): void {
+  // 戦力の整理の前は、70人を超えていてもよい
+  if (w.offseason && ['contracts', 'fa', 'active'].includes(w.offseason.phase)) return;
   const over = rosterOf(w, teamId).length - ROSTER_LIMIT;
   if (over <= 0) return;
-  const out = rosterOf(w, teamId).filter((p) => p.level !== 'first' && p.mainPos !== 'C' && !p.foreign && !keep.includes(p)).sort((a, b) => overall(a) - overall(b)).slice(0, over);
+  const out = rosterOf(w, teamId).filter((p) => p.level !== 'first' && p.mainPos !== 'C' && !p.foreign && !p.deal && !keep.includes(p)).sort((a, b) => overall(a) - overall(b)).slice(0, over);
   for (const p of out) {
     p.teamId = null;
     p.retired = true;

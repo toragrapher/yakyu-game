@@ -1,15 +1,19 @@
 // 助っ人外国人：候補の用意、能力の報告、獲得（自球団・AI球団）
 import {
-  AI_FOREIGN_EARLY, AI_FOREIGN_KEEP, AI_FOREIGN_MIDSEASON, AI_FOREIGN_NEED, AI_FOREIGN_OVERPAID, AI_FOREIGN_PRICE, AI_FOREIGN_NOISE, AI_FOREIGN_TARGET, FOREIGN_AGE, FOREIGN_BONUS_RATE, FOREIGN_CAP_SD, FOREIGN_CAP_SHIFT, FOREIGN_EVAL_NOISE,
+  AI_FOREIGN_KEEP, AI_FOREIGN_MIDSEASON, AI_FOREIGN_NEED, AI_FOREIGN_OVERPAID, AI_FOREIGN_PRICE, AI_FOREIGN_NOISE, AI_FOREIGN_TARGET, FOREIGN_AGE, FOREIGN_BONUS_RATE, FOREIGN_CAP_SD, FOREIGN_CAP_SHIFT, FOREIGN_EVAL_NOISE,
   FOREIGN_POOL, FOREIGN_POSITIONS, FOREIGN_WIDTH, SIGNING_DEADLINE,
 } from '../config/foreign';
-import { ROSTER_LIMIT } from '../config/league';
+import { OFF_MARKET_END } from '../config/calendar';
+import { AI_FOREIGN_TWO_YEARS } from '../config/deal';
+import { AI_FOREIGN_WEEKLY } from '../config/negotiation';
+import { phaseDate } from './calendar';
+import { setDeal } from './deal';
+import { daysBetween } from './season/dates';
 import { scoutReport, todayOf, type ScoutReport } from './draft';
 import { clubPay } from './clubs';
 import { dataWidthFactor } from './facilities';
-import { availableFunds, pay, registerJoin } from './finance';
+import { availableFunds, registerJoin } from './finance';
 import { generatePlayer } from './generate/player';
-import { fullName } from './labels';
 import { NameRegistry } from './names';
 import { overall } from './ratings';
 import type { Rng } from './rng';
@@ -54,33 +58,26 @@ export const foreignBonus = (p: Player) => Math.round((p.salary * FOREIGN_BONUS_
 
 /** 補強（助っ人・トレード）ができる時期か。できないときは理由 */
 export function marketClosed(w: World): string | null {
-  if (w.offseason) return w.offseason.phase === 'roster' ? null : 'ストーブリーグの「戦力の整理」のときに行えます';
-  if (w.season.postseason || w.season.finished) return 'シーズンが終わったので、次はストーブリーグの「戦力の整理」のときに行えます';
-  return todayOf(w).slice(5) > SIGNING_DEADLINE ? '今年の期限（7月31日）を過ぎました。次はストーブリーグに行えます' : null;
+  const off = w.offseason;
+  if (off) return off.phase === 'camp' ? '今年の1月31日の期限を過ぎました。次は開幕してから行えます' : off.phase === 'draft' ? 'ドラフト会議が終わってから行えます' : null;
+  if (w.season.postseason || w.season.finished) return 'シーズンが終わったので、次は年度を締めてから（1月31日まで）行えます';
+  return todayOf(w).slice(5) > SIGNING_DEADLINE ? '今年の期限（7月31日）を過ぎました。次は年度を締めてから行えます' : null;
+}
+
+/** 今の期限までの残り日数（閉まっていれば null） */
+export function daysToDeadline(w: World): number | null {
+  if (marketClosed(w)) return null;
+  const off = w.offseason;
+  return daysBetween(todayOf(w), off ? phaseDate(off, OFF_MARKET_END) : `${w.season.year}-${SIGNING_DEADLINE}`);
 }
 
 /** 入団させる（契約金は呼ぶ側で払う） */
-function join(w: World, p: Player, teamId: number): void {
+export function joinForeign(w: World, p: Player, teamId: number): void {
   p.teamId = teamId;
   p.level = 'farm';
   w.players.push(p);
   registerJoin(w, p.id, teamId);
   w.foreign!.candidates = w.foreign!.candidates.filter((x) => x.id !== p.id);
-}
-
-/** 自球団が獲得する */
-export function signForeigner(w: World, id: number): string | null {
-  const why = marketClosed(w);
-  if (why) return why;
-  const p = w.foreign?.candidates.find((x) => x.id === id);
-  if (!p) return '候補にいない選手です';
-  if (rosterOf(w, w.userTeamId).length >= ROSTER_LIMIT) return `支配下は${ROSTER_LIMIT}人までです`;
-  const bonus = foreignBonus(p);
-  if (availableFunds(w) < bonus + p.salary) return '使える資金が足りません（契約金と年俸の分が必要です）';
-  join(w, p, w.userTeamId);
-  pay(w, `契約金（${fullName(p)}）`, -bonus);
-  w.season.news.unshift({ date: todayOf(w), text: `${fullName(p)}（${p.birthPref}）を獲得しました` });
-  return null;
 }
 
 /** 他球団が助っ人を1人獲る：契約金と年俸を払える中から、足りないポジションを重く見て選ぶ */
@@ -97,17 +94,26 @@ function aiSign(w: World, rng: Rng, teamId: number): boolean {
     return { p, seen, v: seen + (teamNeed(w, teamId, tradeGroup(p)) - 1) * AI_FOREIGN_NEED - p.salary / AI_FOREIGN_PRICE };
   }).filter((x) => x.seen >= AI_FOREIGN_KEEP).sort((a, b) => b.v - a.v)[0];
   if (!best) return false;
-  join(w, best.p, teamId);
+  joinForeign(w, best.p, teamId);
+  setDeal(w, best.p, rng.chance(AI_FOREIGN_TWO_YEARS) ? 2 : 1);
   clubPay(w, teamId, 'market', -foreignBonus(best.p));
   // 枠を超えたら、総合のいちばん低い選手を外す
   aiTrimRoster(w, teamId);
   return true;
 }
 
-/** 他球団の補強（ストーブリーグ）：目標の人数まで。early なら自球団と並行して動く分（1枠ごとに決まった確率で先に獲る） */
-export function aiForeignOffseason(w: World, rng: Rng, early = false): void {
+/** 他球団の補強（オフの1週間ごと）：空いている枠を、少しずつ埋める */
+export function aiForeignWeekly(w: World, rng: Rng): void {
+  if (!w.foreign) return;
   for (const t of rng.shuffle(w.teams.filter((x) => x.id !== w.userTeamId))) {
-    for (let i = foreignCount(w, t.id); i < AI_FOREIGN_TARGET; i++) if ((!early || rng.chance(AI_FOREIGN_EARLY)) && !aiSign(w, rng, t.id)) break;
+    for (let i = foreignCount(w, t.id); i < AI_FOREIGN_TARGET; i++) if (rng.chance(AI_FOREIGN_WEEKLY) && !aiSign(w, rng, t.id)) break;
+  }
+}
+
+/** 他球団の補強（オフの最後）：目標の人数まで */
+export function aiForeignOffseason(w: World, rng: Rng): void {
+  for (const t of rng.shuffle(w.teams.filter((x) => x.id !== w.userTeamId))) {
+    for (let i = foreignCount(w, t.id); i < AI_FOREIGN_TARGET; i++) if (!aiSign(w, rng, t.id)) break;
   }
 }
 
@@ -119,4 +125,4 @@ export function aiForeignMonthly(w: World, rng: Rng, date: string): void {
 }
 
 /** 他球団が手放す助っ人か（総合が低いか、力に対して年俸が高すぎる） */
-export const aiDropsForeigner = (p: Player) => !!p.foreign && (overall(p) < AI_FOREIGN_KEEP || p.salary > foreignSalary(overall(p)) * AI_FOREIGN_OVERPAID);
+export const aiDropsForeigner = (p: Player) => !!p.foreign && !p.deal && (overall(p) < AI_FOREIGN_KEEP || p.salary > foreignSalary(overall(p)) * AI_FOREIGN_OVERPAID);

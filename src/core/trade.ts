@@ -5,6 +5,8 @@ import {
   TRADE_NEED_PER_POINT, TRADE_NEED_RANGE, TRADE_OFFER_MAX_CASH, TRADE_OFFER_MONTHLY, TRADE_OFFER_OFFSEASON, TRADE_PIVOT, TRADE_POINTS_PER_OKU, TRADE_REFUSALS_PER_MONTH,
   TRADE_SCALE, TRADE_SLOT_COST, TRADE_YOUTH,
 } from '../config/trade';
+import { DEAL_TRADE_WEIGHT } from '../config/deal';
+import { nextYear } from './deal';
 import { scoutReport, todayOf, type ScoutReport } from './draft';
 import { clubPay } from './clubs';
 import { dataWidthFactor } from './facilities';
@@ -36,13 +38,15 @@ export function rivalReport(w: World, p: Player): ScoutReport {
 }
 
 /** 選手の価値（点）：今の力、若ければ将来性、年齢、年俸の割高・割安 */
-export function tradeValue(p: Player): number {
+export function tradeValue(p: Player, year?: number): number {
   const youth = TRADE_YOUTH.find(([age]) => p.age <= age)?.[1] ?? 0;
   const eff = overall(p) * (1 - youth) + potentialOverall(p) * youth;
   const base = 100 * Math.exp((eff - TRADE_PIVOT) / TRADE_SCALE) * TRADE_AGE.find(([age]) => p.age <= age)![1] * (p.foreign ? TRADE_FOREIGN_FACTOR : 1);
   // 相場より高い年俸は重荷。安ければ少しだけ得
   const over = ((p.salary - salaryFor(p)) / 10000) * TRADE_POINTS_PER_OKU;
-  return base - (over > 0 ? over : Math.max(over * 0.5, -base * 0.3));
+  // 割高な複数年契約は、残りが長いほど重い
+  const long = p.deal && year ? 1 + DEAL_TRADE_WEIGHT * Math.max(0, p.deal.until - year) : 1;
+  return base - (over > 0 ? over * long : Math.max(over * 0.5, -base * 0.3));
 }
 
 /** 球団のポジションの強さ（上位の平均） */
@@ -62,6 +66,11 @@ export function teamNeed(w: World, teamId: number, g: TradeGroup): number {
 export function tradeBlocked(w: World, p: Player): string | null {
   if (p.contract !== 'roster') return '育成選手は出せません';
   if (p.proYears === 0) return '入団1年目の選手は出せません';
+  const off = w.offseason;
+  if (off?.phase === 'contracts' && off.contracts[p.id]?.status === 'pending') return '契約更改が終わっていません';
+  if (off?.phase === 'contracts' && off.faInfo?.[p.id]) return 'FA権を持ち、去就が決まっていません';
+  if (off?.phase === 'fa' && off.fa?.list.some((x) => x.playerId === p.id && x.status === 'open')) return 'FAを宣言しています';
+  if (off?.phase === 'active' && off.active && off.active.phase !== 'done' && Object.values(off.active.lists).some((ids) => ids.includes(p.id))) return '現役ドラフトの対象です';
   if (w.trade?.moved.includes(p.id)) return '今年移籍してきた選手は出せません';
   return null;
 }
@@ -100,8 +109,8 @@ export function aiJudge(w: World, plan: TradePlan): string | null {
   const cost = give.reduce((s, p) => s + p.salary, 0) - get.reduce((s, p) => s + p.salary, 0) - plan.cash;
   if (cost > 0 && cost > Math.max(0, availableFunds(w, plan.teamId))) return '年俸の負担が増えすぎるので、応じられません';
   const cash = (plan.cash / 10000) * TRADE_POINTS_PER_OKU;
-  const income = give.reduce((s, p) => s + tradeValue(p) * (tradeValue(p) > 0 ? teamNeed(w, plan.teamId, tradeGroup(p)) : 1) - TRADE_SLOT_COST, 0) + cash;
-  const outgo = get.reduce((s, p) => s + Math.max(5, tradeValue(p)), 0);
+  const income = give.reduce((s, p) => s + tradeValue(p, nextYear(w)) * (tradeValue(p, nextYear(w)) > 0 ? teamNeed(w, plan.teamId, tradeGroup(p)) : 1) - TRADE_SLOT_COST, 0) + cash;
+  const outgo = get.reduce((s, p) => s + Math.max(5, tradeValue(p, nextYear(w))), 0);
   const core = rosterOf(w, plan.teamId).sort((a, b) => overall(b) - overall(a)).slice(0, TRADE_CORE_PLAYERS);
   const star = get.find((p) => core.includes(p));
   const ratio = income / outgo;
@@ -136,7 +145,7 @@ export function tradeProblem(w: World, plan: TradePlan): string | null {
   if (Math.abs(plan.cash) > TRADE_MAX_CASH) return '金銭が上限を超えています';
   const thin = tooThin(w, w.userTeamId, give, get);
   if (thin) return `${thin}の人数が足りなくなります`;
-  if (get.length > give.length && rosterOf(w, w.userTeamId).length - give.length + get.length > ROSTER_LIMIT) return `支配下が${ROSTER_LIMIT}人を超えます`;
+  if ((!w.offseason || w.offseason.phase === 'roster') && get.length > give.length && rosterOf(w, w.userTeamId).length - give.length + get.length > ROSTER_LIMIT) return `支配下が${ROSTER_LIMIT}人を超えます`;
   const cost = plan.cash + get.reduce((s, p) => s + p.salary, 0) - give.reduce((s, p) => s + p.salary, 0);
   if (cost > 0 && cost > availableFunds(w)) return '使える資金が足りません（金銭と、増える年俸の分が必要です）';
   return null;

@@ -1,10 +1,15 @@
 // ロッカールーム：野手・投手の一軍（左）と二軍（右）を並べ、長押しで動かすか、押して選んで入れ替える。
 // 入れ替えは仮の状態で、「確定」を押すまで反映しない。「リセット」で最後に確定した状態に戻す。
 import { faceOf } from './face';
+import { PROMISE_FINE } from '../config/deal';
+import { dealLabel } from '../core/deal';
+import type { World } from '../core/season/types';
+import { moneyLabel } from './money';
 import { FIRST_TEAM_SIZE } from '../config/league';
 import { todayOf } from '../core/draft';
 import { fullName, POS_LABEL, ROLE_LABEL } from '../core/labels';
 import {
+  brokenPromises,
   benchOf, commitLocker, farmOf, lockerProblem, openLocker, reliefOf, resetToAuto, setLineupPos, swapSlots,
   type LockerState, type Slot,
 } from '../core/locker';
@@ -96,6 +101,14 @@ function emptySlot(slot: string, label: string): string {
   return `<div class="lk-card lk-empty ${selected === slot ? 'lk-sel' : ''}" data-slot="${slot}"><div class="lk-main muted small">${label}</div></div>`;
 }
 
+/** 一軍確約を破ることになるなら、代償を伝えて確かめる。進めてよければ true */
+export function confirmPromises(w: World, L: LockerState): boolean {
+  const ps = brokenPromises(w, L);
+  if (!ps.length) return true;
+  const fine = ps.reduce((s, p) => s + Math.round((p.salary * PROMISE_FINE) / 10) * 10, 0);
+  return confirm(`${ps.map(fullName).join('、')}とは、一軍に置く約束（一軍確約）をしています。\n二軍に落とすと、違約金 ${moneyLabel(fine)}を払い、愛着が大きく下がります。この1年は、ほかの選手との交渉でも信用が下がります。\nそれでも確定しますか？`);
+}
+
 function dropArea(slot: string, label: string): string {
   return `<div class="lk-area ${selected === slot ? 'lk-sel' : ''}" data-slot="${slot}">${label}</div>`;
 }
@@ -171,7 +184,7 @@ export function renderLocker(el: HTMLElement): void {
     const id = slot.k === 'lineup' ? L.lineup[slot.i].playerId : slot.k === 'rot' ? L.rotation[slot.i] : slot.k === 'setup' ? L.setup[slot.i] : slot.k === 'closer' ? L.closer : 'id' in slot ? slot.id : null;
     if (id != null) {
       const p = pp(id);
-      detail = `<div class="card small lk-detail"><div class="face-row">${faceOf(p, 88)}<div class="grow"><b>${esc(fullName(p))}</b> ${p.age}歳 ${p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos]}<div class="abil">${abilityLine(p)}</div><div>${statShort(p) || '<span class="muted">一軍の成績なし</span>'}</div>${p.injury ? `<div class="lose">${esc(p.injury.name)}で離脱中（復帰まで約${p.injury.days}日）</div>` : ''}</div></div><div class="muted">入れ替える相手を押すか、長押しして重ねてください。</div></div>`;
+      detail = `<div class="card small lk-detail"><div class="face-row">${faceOf(p, 88)}<div class="grow"><b>${esc(fullName(p))}</b> ${p.age}歳 ${p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos]}${dealLabel(w, p) ? `<div class="small">契約：<b>${dealLabel(w, p)}</b></div>` : ''}<div class="abil">${abilityLine(p)}</div><div>${statShort(p) || '<span class="muted">一軍の成績なし</span>'}</div>${p.injury ? `<div class="lose">${esc(p.injury.name)}で離脱中（復帰まで約${p.injury.days}日）</div>` : ''}</div></div><div class="muted">入れ替える相手を押すか、長押しして重ねてください。</div></div>`;
     }
   }
 
@@ -205,6 +218,7 @@ export function renderLocker(el: HTMLElement): void {
   el.querySelector('#auto-roster')?.addEventListener('change', (e) => { st.autoRoster = (e.target as HTMLInputElement).checked; after(); });
   el.querySelectorAll<HTMLSelectElement>('[data-pos]').forEach((s) => s.addEventListener('change', () => { setLineupPos(L, Number(s.dataset.pos), s.value as LineupPos); after(); }));
   el.querySelector('#lk-commit')?.addEventListener('click', () => {
+    if (!confirmPromises(w, L)) return;
     const why = commitLocker(w, L, todayOf(w));
     message = why ?? '';
     if (!why) {

@@ -1,5 +1,6 @@
 // 現役ドラフト：各球団が2人以上を出し、必ず1人を獲って、1人は出る
 import { ACTIVE_AUTO_AGE, ACTIVE_LIST_MAX, ACTIVE_LIST_MIN, ACTIVE_MAX_SALARY, ACTIVE_MIN_YEARS } from '../config/activeDraft';
+import { todayOf } from './draft';
 import { hasFaRight } from './fa';
 import { fullName } from './labels';
 import type { Rng } from './rng';
@@ -14,7 +15,7 @@ import type { Player } from './types';
 export function activeCandidates(w: World, teamId: number): Player[] {
   const rookies = new Set((w.draft?.picks ?? []).map((x) => x.playerId));
   const moved = new Set(w.trade?.moved ?? []);
-  const base = rosterOf(w, teamId).filter((p) => !p.foreign && !rookies.has(p.id) && !moved.has(p.id));
+  const base = rosterOf(w, teamId).filter((p) => !p.foreign && !p.deal && !rookies.has(p.id) && !moved.has(p.id));
   const ok = base.filter((p) => p.salary < ACTIVE_MAX_SALARY && p.proYears >= ACTIVE_MIN_YEARS && !hasFaRight(p));
   // 対象が足りない球団は、年俸の安い順に条件をゆるめる
   if (ok.length >= ACTIVE_LIST_MIN) return ok;
@@ -108,7 +109,7 @@ function doPick(w: World, playerId: number): void {
   a.turn = a.picks.some((x) => x.teamId === from) ? nextByVotes(w, a) : from;
   if (a.turn != null) return;
   a.phase = 'done';
-  const date = w.season.postseason?.date ?? '';
+  const date = todayOf(w);
   transferPlayers(w, a.picks.map((x) => ({ player: pById(w, x.playerId), to: x.teamId })), date);
   tradeState(w).moved.push(...a.picks.map((x) => x.playerId));
   const got = a.picks.find((x) => x.teamId === w.userTeamId);
