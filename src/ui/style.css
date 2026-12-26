@@ -605,4 +605,9 @@ table.pr-table tr td.pr-hit { background: rgba(79,214,122,.28) !important; }
 .st-row { display: flex; gap: 10px; align-items: center; padding: 7px 0; font-size: 14px; }
 .st-row input { width: 20px; height: 20px; flex: none; }
 .mo-mvp .mo-title { font-size: 28px; }
-.tb-good { color: #4fe08a; }
+.tb-gauge { position: relative; width: 72px; height: 10px; margin: 4px 0 3px; background: rgba(255,255,255,.14); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); transform: skewX(-14deg); overflow: hidden; }
+.tb-gauge i { display: block; height: 100%; background: linear-gradient(90deg, #d99a00, var(--gold)); }
+.tb-gauge.high i { background: linear-gradient(90deg, #1f9d55, #4fe08a); }
+.tb-gauge.low i { background: linear-gradient(90deg, #b3202c, #ff7a7a); }
+/* 真ん中の目盛り */
+.tb-gauge::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: rgba(255,255,255,.45); }

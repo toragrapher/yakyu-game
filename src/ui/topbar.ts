@@ -35,6 +35,6 @@ export function renderTopbar(): void {
   bar.classList.toggle('tb-warn', w.finance.balance < 0);
   bar.setAttribute('aria-label', 'お金の画面を開く');
   bar.innerHTML = cell('使える資金', moneyShort(funds), funds < 0 ? 'tb-minus' : '') + cell('順位', rank)
-    + cell('オーナーの信頼', trust == null ? '－' : trustWord(trust), trust == null ? '' : trust >= TRUST_HIGH ? 'tb-good' : trust <= TRUST_LOW ? 'tb-minus' : '')
+    + (trust == null ? cell('オーナーの信頼', '－') : `<span class="tb-c"><small>オーナーの信頼</small><span class="tb-gauge ${trust >= TRUST_HIGH ? 'high' : trust <= TRUST_LOW ? 'low' : ''}" role="img" aria-label="${trustWord(trust)}"><i style="width:${trust}%"></i></span></span>`)
     + cell('年俸', moneyShort(payroll(w)));
 }
