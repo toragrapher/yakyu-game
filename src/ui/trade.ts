@@ -1,4 +1,5 @@
 // 補強の画面の「トレード」のタブ
+import { compareSeen } from '../core/candidateSort';
 import { faceOf } from './face';
 import { TRADE_CASH_STEP, TRADE_MAX_CASH, TRADE_MAX_PLAYERS } from '../config/trade';
 import { availableFunds } from '../core/finance';
@@ -61,9 +62,9 @@ export function renderTradeTab(w: World): string {
   const closed = marketClosed(w);
   const offers = w.trade?.offers ?? [];
   const list = rosterOf(w, side === 'give' ? w.userTeamId : teamId).filter((p) => group === 'all' || tradeGroup(p) === group);
-  // 相手の選手は、本当の総合ではなく報告の幅の真ん中で並べる
-  const order = new Map(list.map((p) => [p.id, side === 'give' ? overall(p) : rivalReport(w, p).now.reduce((a, b) => a + b, 0)]));
-  list.sort((a, b) => order.get(b.id)! - order.get(a.id)!);
+  // 自球団は総合の高い順。相手の選手は、本当の総合ではなく画面のランクの幅で並べる
+  const reps = side === 'give' ? null : new Map(list.map((p) => [p.id, rivalReport(w, p)]));
+  list.sort((a, b) => (reps ? compareSeen(reps.get(a.id)!, reps.get(b.id)!) : overall(b) - overall(a)));
   const pay = (ids: number[]) => ids.reduce((s, id) => s + (w.players.find((p) => p.id === id)?.salary ?? 0), 0);
   const diff = pay(get) - pay(give);
   return `${offBar(w)}${deadlineNotice(w)}<div class="card">

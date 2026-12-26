@@ -130,7 +130,9 @@ export function renderLocker(el: HTMLElement): void {
   const w = app.world!;
   const L = locker();
   const pp = (id: number) => w.players.find((p) => p.id === id)!;
-  const farm = farmOf(w, L).map(pp);
+  // 二軍と控えは、総合の高い順に並べる
+  const strong = (a: Player, b: Player) => overall(b) - overall(a) || a.age - b.age;
+  const farm = farmOf(w, L).map(pp).sort(strong);
   const firstPs = L.first.map(pp);
   const problem = lockerProblem(w, L);
 
@@ -144,7 +146,7 @@ export function renderLocker(el: HTMLElement): void {
       <p class="muted small">方針はすぐに反映されます（確定は不要です）。</p>
     </div>`;
   } else if (tab === 'fielders') {
-    const bench = benchOf(w, L).map(pp);
+    const bench = benchOf(w, L).map(pp).sort(strong);
     const farmF = farm.filter((p) => p.mainPos !== 'P');
     body = `<div class="lk-cols">
       <div>
@@ -167,7 +169,7 @@ export function renderLocker(el: HTMLElement): void {
       </div>
     </div>`;
   } else {
-    const relief = reliefOf(w, L).map(pp);
+    const relief = reliefOf(w, L).map(pp).sort(strong);
     const farmP = farm.filter((p) => p.mainPos === 'P');
     body = `<div class="lk-cols">
       <div>

@@ -1,6 +1,7 @@
 // 補強の「自由契約交渉」：候補の一覧、1人ずつの交渉、まとめて条件を出す
 import { BULK_CUTS } from '../config/freeAgents';
 import { OPENING_MIN, ROSTER_LIMIT } from '../config/league';
+import { compareSeen } from '../core/candidateSort';
 import { availableFunds } from '../core/finance';
 import { freeIkuseiChance, interest, lastSalary } from '../core/freeAgents';
 import { fullName, POS_LABEL, ROLE_LABEL } from '../core/labels';
@@ -9,7 +10,7 @@ import { userRosterCount } from '../core/offseason/offseason';
 import { Rng } from '../core/rng';
 import type { World } from '../core/season/types';
 import { rivalReport } from '../core/trade';
-import { emergencyFill, lastCall, openingCounts, openingShortfall, suggestFree, tryoutCandidates, tryoutSigned, tryoutValue } from '../core/tryout';
+import { emergencyFill, lastCall, openingCounts, openingShortfall, suggestFree, tryoutCandidates, tryoutSigned } from '../core/tryout';
 import type { Player } from '../core/types';
 import { app } from './app';
 import { esc } from './common';
@@ -33,6 +34,8 @@ let chosenFor: World | null = null;
 const posOf = (p: Player) => (p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos]);
 const groupOf = (p: Player) => (p.mainPos === 'P' || p.mainPos === 'C' || p.mainPos === 'OF' ? p.mainPos : 'IF');
 const mid = ([a, b]: [number, number]) => (a + b) / 2;
+/** 交渉している途中か（終わった交渉は含めない） */
+const inTalk = (w: World, p: Player) => { const s = talkOf(w, p.id)?.status; return s === 'waiting' || s === 'counter'; };
 /** まとめて条件を出せる選手か */
 const pickable = (w: World, p: Player) => { const s = talkOf(w, p.id)?.status; return s == null || s === 'counter'; };
 
@@ -40,8 +43,8 @@ export function renderFreeTab(w: World): string {
   if (chosenFor !== w) { chosen.clear(); chosenFor = w; }
   const all = tryoutCandidates(w);
   for (const id of [...chosen]) if (!all.some((p) => p.id === id && pickable(w, p))) chosen.delete(id);
-  const rows = all.filter((p) => filter === 'all' || (filter === 'talk' ? !!talkOf(w, p.id) : groupOf(p) === filter)).map((p) => ({ p, now: tryoutValue(w, p).now, wish: mid(wishView(w, p.id).salary), n: interest(w, p) }));
-  rows.sort((a, b) => (sort === 'cheap' ? a.wish - b.wish : sort === 'quiet' ? a.n - b.n || b.now - a.now : sort === 'age' ? a.p.age - b.p.age : b.now - a.now));
+  const rows = all.filter((p) => filter === 'all' || (filter === 'talk' ? inTalk(w, p) : groupOf(p) === filter)).map((p) => ({ p, rep: rivalReport(w, p), wish: mid(wishView(w, p.id).salary), n: interest(w, p) }));
+  rows.sort((a, b) => (sort === 'cheap' ? a.wish - b.wish : sort === 'quiet' ? a.n - b.n : sort === 'age' ? a.p.age - b.p.age : 0) || compareSeen(a.rep, b.rep));
   const counts = openingCounts(w);
   const short = openingShortfall(w).length > 0;
   const signed = tryoutSigned(w);
@@ -63,13 +66,14 @@ export function renderFreeTab(w: World): string {
       <p class="small">年俸の合計 <b>${moneyLabel(total)}</b>（1年契約・契約金なし）</p>
       <div class="row"><button id="fr-bulk" ${chosen.size ? '' : 'disabled'}>この条件を出す</button><button class="sub" id="fr-clear" ${chosen.size ? '' : 'disabled'}>選び直す</button></div></div>`}
     ${seg('filter', filter, [['all', '全員'], ['P', '投'], ['C', '捕'], ['IF', '内'], ['OF', '外'], ['talk', '交渉中']])}
-    ${seg('sort', sort, [['now', '力の順'], ['cheap', '安い順'], ['quiet', '関心少なめ'], ['age', '若い順']])}
-    <div class="card">${rows.slice(0, shown).map(({ p, n }) => {
+    ${seg('sort', sort, [['now', '能力順'], ['cheap', '安い順'], ['quiet', '関心少なめ'], ['age', '若い順']])}
+    <p class="muted small">能力順は「即」のランク、安い順は希望額で並べます。同じ選手どうしは、能力の高い順です。</p>
+    <div class="card">${rows.slice(0, shown).map(({ p, n, rep }) => {
       const can = !last && pickable(w, p);
       const ch = freeIkuseiChance(w, p);
       return `<div class="prow ng-row">${last ? '' : `<input type="checkbox" class="tr-pick" data-fr-pick="${p.id}" aria-label="${esc(fullName(p))}を選ぶ" ${chosen.has(p.id) ? 'checked' : ''} ${can ? '' : 'disabled'}>`}${faceOf(p)}<div class="grow">
         <div><b>${esc(fullName(p))}</b> <span class="muted small">${posOf(p)}｜${p.age}歳｜今年の年俸${moneyLabel(lastSalary(w, p))}</span></div>
-        <div class="abil">${reportAbilities(rivalReport(w, p))}</div>
+        <div class="abil">${reportAbilities(rep)}</div>
         <div><span class="fit ${n ? 'bad' : 'good'}">${n ? `${n}球団が関心` : 'ほかの球団の関心なし'}</span>${fitHtml(w, p)}${ch >= 0.5 ? '<span class="fit">育成でも受けそう</span>' : ''}</div>
         ${talkHtml(w, p.id, last)}</div></div>`;
     }).join('') || '<p class="muted">該当する選手はいません</p>'}

@@ -23,6 +23,7 @@ import { rosterSummary } from './rosterSummary';
 import { runDraftShow } from './draftShow';
 import { syncFirstYear } from '../core/offseason/offseason';
 import { bindContractTab, renderContractTab } from './contracts';
+import { compareSeen } from '../core/candidateSort';
 import { availableFunds } from '../core/finance';
 import { moneyLabel } from './money';
 import { esc, teamChip } from './common';
@@ -156,13 +157,10 @@ function renderDraft(el: HTMLElement, w: World, tabs: string): void {
     const g = p.mainPos === 'P' ? 'P' : p.mainPos === 'C' ? 'C' : p.mainPos === 'OF' ? 'OF' : 'IF';
     return g === pos;
   });
-  const mid = (r: [number, number]) => (r[0] + r[1]) / 2;
-  list.sort((a, b) => {
-    if (sortKey === 'age') return a.age - b.age;
-    const ra = scoutReport(d, a, widthFactor(w, a));
-    const rb = scoutReport(d, b, widthFactor(w, b));
-    return sortKey === 'now' ? mid(rb.now) - mid(ra.now) : mid(rb.pot) - mid(ra.pot);
-  });
+  // 画面のランクの幅で並べる。同じなら、もう一方（将来性か即戦力）の高い順、最後は若い順
+  const reps = new Map(list.map((p) => [p.id, scoutReport(d, p, widthFactor(w, p))]));
+  const keys = sortKey === 'now' ? ['now', 'pot'] as const : ['pot', 'now'] as const;
+  list.sort((a, b) => (sortKey === 'age' ? a.age - b.age : 0) || compareSeen(reps.get(a.id)!, reps.get(b.id)!, keys) || a.age - b.age);
   const seg = <T extends string>(name: string, cur: T, items: [T, string][]) =>
     `<div class="seg">${items.map(([k, l]) => `<button class="${cur === k ? 'on' : ''}" data-${name}="${k}">${l}</button>`).join('')}</div>`;
 

@@ -1,4 +1,5 @@
 // 補強の画面の「契約更改」のタブのうち、FAと現役ドラフトの段階
+import { compareSeen } from '../core/candidateSort';
 import { fitHtml } from './playerPage';
 import { bindMoneyInputs } from './moneyInput';
 import { bindOffBar, bindTalks, offBar, talkHtml } from './negotiation';
@@ -31,6 +32,8 @@ const head = (p: Player) => `<b>${esc(fullName(p))}</b> <span class="muted small
 const ability = (w: World, p: Player) => (p.teamId === w.userTeamId
   ? `<div class="small">総合 <b>${Math.round(overall(p))}</b>　将来性 ${rankBadge(potentialOverall(p))}</div>`
   : `<div class="abil">${reportAbilities(rivalReport(w, p))}</div>`);
+/** 他球団の選手は、本当の能力ではなく画面のランクの幅で並べる */
+const seenOrder = (w: World) => (a: Player, b: Player) => compareSeen(rivalReport(w, a), rivalReport(w, b));
 const logCard = (title: string, log: string[]) => (log.length ? `<h2>${title}</h2><div class="card small">${log.map((l) => `<div>${esc(l)}</div>`).join('')}</div>` : '');
 
 function faView(w: World): string {
@@ -44,7 +47,7 @@ function faView(w: World): string {
         <p class="small">使える資金：<b>${moneyLabel(availableFunds(w))}</b></p>
         <button class="sub" id="fa-go" style="width:100%">FAを終える（残りの日を進める）</button>
       </div>
-      <div class="card">${fa.list.slice().sort((a, b) => Number(a.status !== 'open') - Number(b.status !== 'open')).map((x) => {
+      <div class="card">${fa.list.slice().sort((a, b) => Number(a.status !== 'open') - Number(b.status !== 'open') || off.faInfo![a.playerId].rank.localeCompare(off.faInfo![b.playerId].rank) || seenOrder(w)(pById(w, a.playerId), pById(w, b.playerId))).map((x) => {
         const p = pById(w, x.playerId);
         const info = off.faInfo![p.id];
         const [money, plus] = compensation(info);
@@ -67,7 +70,7 @@ function faView(w: World): string {
         <p class="small">${teamChip(teamOf(w, d.to))} から受け取る補償を選んでください。</p>
         <button data-fa-money="${d.playerId}" style="width:100%">金銭だけ（${moneyLabel(money)}）</button>
         <p class="small" style="margin-top:8px">または、プロテクトされていない選手を1人＋${moneyLabel(plus)}</p>
-        ${unprotected(w, d.to).map((p) => `<div class="prow">${faceOf(p)}<div class="grow">${head(p)}${ability(w, p)}</div><button class="sub" data-fa-take="${p.id}" data-fa-for="${d.playerId}">選ぶ</button></div>`).join('')}</div>`;
+        ${unprotected(w, d.to).sort(seenOrder(w)).map((p) => `<div class="prow">${faceOf(p)}<div class="grow">${head(p)}${ability(w, p)}</div><button class="sub" data-fa-take="${p.id}" data-fa-for="${d.playerId}">選ぶ</button></div>`).join('')}</div>`;
     }).join('')}
     ${gained.length ? `<h2>プロテクトする選手（${protect.size}/${Math.min(FA_PROTECT, protectCandidates(w).length)}人）</h2><div class="card">
       <p class="small">${gained.map((d) => esc(fullName(pById(w, d.playerId)))).join('、')}の補償として、チェックのない選手から1人取られることがあります。よければこのまま決めてください。</p>
@@ -94,12 +97,12 @@ function activeView(w: World): string {
   if (a.phase === 'vote') {
     return `<div class="card"><p><b>現役ドラフト</b>　いちばん欲しい選手に投票してください</p>
         <p class="small">出した選手が票を多く集めた球団から、指名できます。次は、選手を取られた球団の番です。</p></div>
-      ${w.teams.filter((t) => t.id !== me).map((t) => `<div class="card">${a.lists[t.id].map((id) => row(pById(w, id), 'ad-vote', '投票')).join('')}</div>`).join('')}`;
+      ${w.teams.filter((t) => t.id !== me).map((t) => `<div class="card">${a.lists[t.id].map((id) => pById(w, id)).sort(seenOrder(w)).map((p) => row(p, 'ad-vote', '投票')).join('')}</div>`).join('')}`;
   }
   const log = a.picks.map((x) => `${teamOf(w, x.teamId)!.shortName}：${fullName(pById(w, x.playerId))}（${teamOf(w, x.from)!.shortName}から）`);
   if (a.phase === 'pick') {
     return `<div class="card"><p><b>現役ドラフト</b>　自球団の番です。獲る選手を指名してください</p><p class="small">自球団が集めた票：${votesFor(a, me)}票</p></div>
-      <div class="card">${activeChoices(w).map((p) => row(p, 'ad-pick', '指名')).join('')}</div>${logCard('指名の経過', log)}`;
+      <div class="card">${activeChoices(w).slice().sort(seenOrder(w)).map((p) => row(p, 'ad-pick', '指名')).join('')}</div>${logCard('指名の経過', log)}`;
   }
   return `<div class="card"><p><b>現役ドラフトの結果</b></p><button id="ad-next" style="width:100%">次へ（戦力の整理）</button></div>${logCard('指名の結果', log)}`;
 }

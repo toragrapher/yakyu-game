@@ -1,4 +1,5 @@
 // 球団設立の画面：①リーグ設定 → ②球団（名前・本拠地・球場・ロゴ） → ③初期メンバー → ④確認
+import { secondKeysFor, sortCandidates, sortKeysFor, type SortKey } from '../../core/candidateSort';
 import { faceOf } from '../face';
 import {
   INITIAL_MEMBERS, ROOKIE_RIVAL_MAX, ROOKIE_RIVALS_PER_PICK, SHORT_NAME_MAX,
@@ -13,7 +14,7 @@ import {
   type Founding, type MemberMethod, type NewTeamInput,
 } from '../../core/founding';
 import { playerTag } from '../../core/labels';
-import { overall, potentialOverall } from '../../core/ratings';
+import { overall } from '../../core/ratings';
 import type { LeagueConfig, Logo, Player, Stadium } from '../../core/types';
 import { app } from '../app';
 import { abilityLine, esc, teamChip } from '../common';
@@ -36,35 +37,22 @@ interface WizardState {
   sortKey: SortKey;
   /** true＝高い順（年齢は上の順）、false＝低い順 */
   desc: boolean;
-  /** 第2条件（1つ目が同じ値のときに使う） */
+  /** 第2条件（1つ目が、画面に出ているランクや数字で同じときに使う） */
   sortKey2: SortKey | 'none';
   desc2: boolean;
   /** 総合評価がこの値以上の選手だけ出す（0＝指定なし） */
   minOverall: number;
 }
 
-type SortKey = 'value' | 'now' | 'pot' | 'age' | 'contact' | 'power' | 'speed' | 'defense' | 'velocity' | 'control' | 'breaking' | 'stamina';
-
 const SORTS: [SortKey, string][] = [
   ['value', 'おすすめ'], ['now', '総合（今の力）'], ['pot', '将（将来性）'], ['age', '年齢'],
   ['contact', '巧打'], ['power', '長打'], ['speed', '走塁'], ['defense', '守備'],
   ['velocity', '速球'], ['control', '制球'], ['breaking', '変化球'], ['stamina', '体力'],
 ];
-const BAT_KEYS: SortKey[] = ['contact', 'power', 'speed', 'defense'];
-const PITCH_KEYS: SortKey[] = ['velocity', 'control', 'breaking', 'stamina'];
-
-/** 並び順の値。対象外（野手の能力で並べたときの投手など）は null */
-function sortValue(p: Player, key: SortKey): number | null {
-  switch (key) {
-    case 'value': return Math.max(overall(p), potentialOverall(p) - 8);
-    case 'now': return overall(p);
-    case 'pot': return potentialOverall(p);
-    case 'age': return p.age;
-    default:
-      if (BAT_KEYS.includes(key)) return p.mainPos === 'P' ? null : p.bat[key as keyof Player['bat']];
-      if (PITCH_KEYS.includes(key)) return p.pitch ? p.pitch[key as keyof NonNullable<Player['pitch']>] : null;
-      return null;
-  }
+/** 絞り込みや第1条件に合わなくなった並び順を、選べるものに戻す */
+function fixSort(): void {
+  if (!sortKeysFor(ws.filter).includes(ws.sortKey)) { ws.sortKey = 'now'; ws.desc = true; }
+  if (ws.sortKey2 !== 'none' && !secondKeysFor(ws.filter, ws.sortKey).includes(ws.sortKey2)) ws.sortKey2 = 'none';
 }
 
 function initial(): WizardState {
@@ -265,20 +253,10 @@ function stepPick(): string {
     if (ws.filter === 'veteran') return !isRookieCandidate(f, p);
     return groupOf(p) === ws.filter;
   });
-  // 並べ替え：第1条件 → 第2条件 → おすすめ順。対象外の選手は、向きに関係なく下へ
-  const cmp = (a: Player, b: Player, key: SortKey, desc: boolean) => {
-    const va = sortValue(a, key);
-    const vb = sortValue(b, key);
-    if (va == null || vb == null) return va == null && vb == null ? 0 : va == null ? 1 : -1;
-    // 総合評価などは小数なので、表示と同じ整数で比べる（同じ数字なら第2条件へ）
-    const ra = Math.round(va);
-    const rb = Math.round(vb);
-    return desc ? rb - ra : ra - rb;
-  };
-  list = list.sort((a, b) =>
-    cmp(a, b, ws.sortKey, ws.desc)
-    || (ws.sortKey2 !== 'none' ? cmp(a, b, ws.sortKey2, ws.desc2) : 0)
-    || sortValue(b, 'value')! - sortValue(a, 'value')!);
+  list = sortCandidates(list, { key: ws.sortKey, desc: ws.desc }, ws.sortKey2 === 'none' ? null : { key: ws.sortKey2, desc: ws.desc2 });
+  const seconds = secondKeysFor(ws.filter, ws.sortKey);
+  const firsts = sortKeysFor(ws.filter);
+  const nameOf = (key: SortKey) => SORTS.find(([k]) => k === key)![1];
   const rookies = f.picks.filter((id) => isRookieCandidate(f, f.players.find((p) => p.id === id)!)).length;
   const counter = f.method === 'expansion'
     ? `指名 ${f.picks.length}/${INITIAL_MEMBERS}人（1球団${expansionMaxPerTeam(f)}人まで）`
@@ -289,13 +267,14 @@ function stepPick(): string {
       <div class="row"><button class="sub" id="pk-auto">おまかせで${INITIAL_MEMBERS}人まで選ぶ</button><button id="wz-next" ${f.picks.length === INITIAL_MEMBERS ? '' : 'disabled'}>確認へ</button></div></div>
     ${f.method === 'tryout' ? rivalCard(f) : ''}
     <div class="row" style="margin-bottom:8px">
-      <label>並び順 <select id="pk-sort">${SORTS.map(([k, l]) => opt(k, l, ws.sortKey)).join('')}</select></label>
+      <label>並び順 <select id="pk-sort">${SORTS.filter(([k]) => firsts.includes(k)).map(([k, l]) => opt(k, l, ws.sortKey)).join('')}</select></label>
       <div class="seg" style="margin:0;flex:1"><button class="${ws.desc ? 'on' : ''}" data-desc="1">${ws.sortKey === 'age' ? '年上から' : '高い順'}</button><button class="${ws.desc ? '' : 'on'}" data-desc="0">${ws.sortKey === 'age' ? '若い順' : '低い順'}</button></div>
     </div>
     <div class="row" style="margin-bottom:8px">
-      <label>第2条件 <select id="pk-sort2">${opt<string>('none', 'なし', ws.sortKey2)}${SORTS.filter(([k]) => k !== ws.sortKey).map(([k, l]) => opt<string>(k, l, ws.sortKey2)).join('')}</select></label>
+      <label>第2条件 <select id="pk-sort2" ${seconds.length ? '' : 'disabled'}>${opt<string>('none', 'なし', ws.sortKey2)}${SORTS.filter(([k]) => seconds.includes(k)).map(([k, l]) => opt<string>(k, l, ws.sortKey2)).join('')}</select></label>
       ${ws.sortKey2 !== 'none' ? `<div class="seg" style="margin:0;flex:1"><button class="${ws.desc2 ? 'on' : ''}" data-desc2="1">${ws.sortKey2 === 'age' ? '年上から' : '高い順'}</button><button class="${ws.desc2 ? '' : 'on'}" data-desc2="0">${ws.sortKey2 === 'age' ? '若い順' : '低い順'}</button></div>` : ''}
     </div>
+    <p class="muted small" style="margin:0 0 8px">${!seconds.length ? '第2条件は、並び順を「おすすめ」以外にすると使えます。' : ws.sortKey2 === 'none' ? `${nameOf(ws.sortKey)}が同じ選手どうしの並びを、第2条件で決められます。` : `${nameOf(ws.sortKey)}が同じ${ws.sortKey === 'now' || ws.sortKey === 'age' ? '数字' : 'ランク'}の選手どうしは、${nameOf(ws.sortKey2)}の${ws.sortKey2 === 'age' ? (ws.desc2 ? '年上から' : '若い順') : ws.desc2 ? '高い順' : '低い順'}に並びます。`}</p>
     <div class="row" style="margin-bottom:8px">
       <label>絞り込み 総合 <select id="pk-min">${[0, 40, 50, 60, 70].map((n) => opt(n, n === 0 ? '指定なし' : `${n}以上`, ws.minOverall)).join('')}</select></label>
       <span class="muted small">${list.length}人</span>
@@ -430,13 +409,13 @@ export function renderWizard(el: HTMLElement): void {
       app.refresh();
     }));
     el.querySelectorAll<HTMLButtonElement>('[data-unpick]').forEach((b) => b.addEventListener('click', () => { unpick(f, Number(b.dataset.unpick)); app.refresh(); }));
-    el.querySelectorAll<HTMLButtonElement>('[data-filter]').forEach((b) => b.addEventListener('click', () => { ws.filter = b.dataset.filter as WizardState['filter']; ws.shown = 40; app.refresh(); }));
+    el.querySelectorAll<HTMLButtonElement>('[data-filter]').forEach((b) => b.addEventListener('click', () => { ws.filter = b.dataset.filter as WizardState['filter']; fixSort(); ws.shown = 40; app.refresh(); }));
     $('pk-more')?.addEventListener('click', () => { ws.shown += 40; app.refresh(); });
     $('pk-sort')!.addEventListener('change', (e) => {
       ws.sortKey = (e.target as HTMLSelectElement).value as SortKey;
       // 年齢は若い順、それ以外は高い順から
       ws.desc = ws.sortKey !== 'age';
-      if (ws.sortKey2 === ws.sortKey) ws.sortKey2 = 'none';
+      fixSort();
       ws.shown = 40;
       app.refresh();
     });

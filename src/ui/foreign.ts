@@ -1,6 +1,7 @@
 // 補強の画面の「助っ人外国人」のタブ
 import { faceOf } from './face';
 import { FOREIGN_FIRST_TEAM_LIMIT } from '../config/league';
+import { compareSeen } from '../core/candidateSort';
 import { availableFunds } from '../core/finance';
 import { foreignCount, foreignReport, marketClosed } from '../core/foreign';
 import { fullName, POS_LABEL, ROLE_LABEL } from '../core/labels';
@@ -27,7 +28,7 @@ export function renderForeignTab(w: World): string {
   const mid = (r: [number, number]) => r[0] + r[1];
   // 交渉中の選手は上に出す
   const waiting = (id: number) => (talkOf(w, id) && talkOf(w, id)!.status !== 'over' ? 1 : 0);
-  cands.sort((a, b) => waiting(b.p.id) - waiting(a.p.id) || (sort === 'cheap' ? mid(wishView(w, a.p.id).salary) - mid(wishView(w, b.p.id).salary) : sort === 'age' ? a.p.age - b.p.age : mid(b.rep.now) - mid(a.rep.now)));
+  cands.sort((a, b) => waiting(b.p.id) - waiting(a.p.id) || (sort === 'cheap' ? mid(wishView(w, a.p.id).salary) - mid(wishView(w, b.p.id).salary) : sort === 'age' ? a.p.age - b.p.age : 0) || compareSeen(a.rep, b.rep));
   const seg = <T extends string>(name: string, cur: T, items: [T, string][]) =>
     `<div class="seg">${items.map(([k, l]) => `<button class="${cur === k ? 'on' : ''}" data-${name}="${k}">${l}</button>`).join('')}</div>`;
   return `${offBar(w)}${deadlineNotice(w)}<div class="card">
