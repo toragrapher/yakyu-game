@@ -1,6 +1,6 @@
 // ファンと観客動員、ホームゲームの収支（design.md 7.2・7.3）
 import {
-  CORE_ATTEND_RATE, CORE_LOSS, CORE_PRICE_ELASTICITY, CORE_WIN, FAN_PENALTY, FORM_BASE, FORM_PER_STREAK, FORM_PER_WINPCT,
+  AWAY_GOODS_PER_FAN, CORE_ATTEND_RATE, CORE_LOSS, CORE_PRICE_ELASTICITY, CORE_WIN, FAN_PENALTY, FORM_BASE, FORM_PER_STREAK, FORM_PER_WINPCT,
   GAME_COST, GOODS_FOOD_PER_FAN, INITIAL_CORE_FANS, INITIAL_FAN_SD, INITIAL_LIGHT_FANS, LIGHT_ATTEND_RATE, LIGHT_LOSS,
   LIGHT_PRICE_ELASTICITY, LIGHT_STREAK, LIGHT_RECOVERY, LIGHT_TO_CORE, LIGHT_WIN, CORE_DECAY, SEATS, VISITOR_RATE, WEEKDAY_FACTOR,
   WEEKEND_FACTOR, type SeatKey,
@@ -101,6 +101,18 @@ export function estimateGateNet(w: World, teamId: number): number {
     ticket += n * prices[s.key];
   }
   return Math.round((ticket + people * GOODS_FOOD_PER_FAN * goodsFactor(w, teamId)) / 10000) - GAME_COST;
+}
+
+/** ビジターの試合のグッズ収入（万円）：ビジター席に来た自球団のファンの分 */
+export function awayGoods(fans: number): number {
+  return Math.round((fans * AWAY_GOODS_PER_FAN) / 10000);
+}
+
+/** ビジターの試合1試合のグッズ収入の見込み */
+export function estimateAwayGoods(w: World, teamId: number): number {
+  const f = fansOf(w, teamId);
+  const cap = SEATS.find((s) => s.key === 'OV')!.capacity;
+  return awayGoods(Math.min(cap, (f.core + f.light) * VISITOR_RATE * ((WEEKEND_FACTOR + WEEKDAY_FACTOR) / 2)));
 }
 
 /** シーズンの合計に足す */

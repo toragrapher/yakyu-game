@@ -1,4 +1,5 @@
 // ポストシーズン：リーグ内の勝ち上がり（下位から順に上位と対戦）→ 両リーグの勝者による優勝決定シリーズ
+import { payMonthlySalary } from '../finance';
 import { LEAGUE_NAMES } from '../../config/league';
 import {
   CHAMPIONSHIP, CHAMPIONSHIP_HOME_PATTERN, DAYS_BEFORE_POSTSEASON, DAYS_BETWEEN_STAGES, EARLY_STAGE,
@@ -139,6 +140,7 @@ export function advancePostseasonDay(w: World): PostDayOutcome | null {
   const nextStart = active.map((x) => x.startDate).sort()[0];
   const date = nextStart > addDays(ps.date, 1) ? nextStart : addDays(ps.date, 1);
   passDays(w, rng, daysBetween(ps.date, date), date);
+  payMonthlySalary(w, date);
   for (const id of ps.seeds.flat()) coverInjuries(w, id, date);
   ps.date = date;
 
@@ -155,7 +157,7 @@ export function advancePostseasonDay(w: World): PostDayOutcome | null {
     const ga = makeGameTeam(w, away, 'first', dh);
     const gh = makeGameTeam(w, home, 'first', dh);
     if (!ga || !gh) continue;
-    const r = simulateGame(rng, ga, gh, { dh, month: monthOf(date), night: true });
+    const r = simulateGame(rng, ga, gh, { dh, month: monthOf(date), night: true, record: away.id === w.userTeamId || home.id === w.userTeamId });
     applyGameLoad(w, r, date, players);
     afterFirstTeamGame(w, r, date, 'ポストシーズン ');
     const winnerId = r.tie ? null : r.score[1] > r.score[0] ? home.id : away.id;

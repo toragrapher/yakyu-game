@@ -477,7 +477,7 @@ function finishDraft(w: World): void {
     p.salary = pk.salary;
     p.level = 'farm';
     w.players.push(p);
-    // シーズン後の入団なので、その年の年俸は日割りで0（翌年から全額）
+    // シーズン後の入団なので、その年の年俸は0（翌年から全額）
     registerJoin(w, p.id, pk.teamId);
   }
   const mine = d.picks.filter((x) => x.teamId === w.userTeamId);

@@ -8,7 +8,7 @@ import type { FieldPos, Player, Team } from '../types';
 import { defenseAt } from './lineup';
 import { resolvePA, type BatterEff, type ParkEff, type PitcherEff } from './pa';
 import { makeSummary } from './summary';
-import type { BatLine, GameOptions, GameResult, GameTeam, LineupSlot, PitchLine, Weather } from './types';
+import type { BatLine, GameOptions, GameResult, GameTeam, LineupSlot, PitchLine, PlayEvent, PlayKind, Weather } from './types';
 import { makeWeather } from './weather';
 
 /** 塁上の走者 */
@@ -140,6 +140,20 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
   let inning = 1;
   let tie = false;
 
+  /** 試合速報用の記録（乱数は使わないので、結果には影響しない） */
+  const plays: PlayEvent[] | undefined = opts.record ? [] : undefined;
+  let half: 0 | 1 = 0;
+  let outs = 0;
+  let bases: (Runner | null)[] = [null, null, null];
+  const note = (kind: PlayKind, player?: Player) => {
+    if (!plays) return;
+    const off = sides[half];
+    plays.push({
+      inning, half, kind, player: (player ?? off.lineup[off.idx].player).id, pitcher: sides[1 - half].pitcher.id, outs,
+      bases: [bases[0]?.player.id ?? null, bases[1]?.player.id ?? null, bases[2]?.player.id ?? null], score: [sides[0].runs, sides[1].runs],
+    });
+  };
+
   // ---- 継投 ----
   const availableRelievers = (s: Side) => {
     const all = [...s.gt.setup, ...(s.gt.closer ? [s.gt.closer] : []), ...s.gt.bullpen];
@@ -174,6 +188,7 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
     // DHなしなら、投手（または代打）の打順に新しい投手が入る
     const slot = s.lineup.findIndex((x) => x.pos === 'P' || x.pos === 'PH');
     if (slot >= 0 && !opts.dh) s.lineup[slot] = { player: next, pos: 'P' };
+    note('pitcher');
   };
 
   /** 守備側の投手を代えるか判断する */
@@ -219,11 +234,13 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
     const off = sides[offIdx];
     const def = sides[offIdx === 0 ? 1 : 0];
     off.line.push(0);
+    half = offIdx;
+    outs = 0;
+    bases = [null, null, null];
+    note('half');
     considerChange(def, off, true);
-    let outs = 0;
     /** 失策がなければ取れていたアウトの数。アウト数との合計が3以上になった後の得点は自責点にしない */
     let errorOuts = 0;
-    const bases: (Runner | null)[] = [null, null, null];
     const walkoff = () => offIdx === 1 && inning >= 9 && off.runs > def.runs;
     inningUnearned = false;
     const addOut = (n = 1) => {
@@ -251,9 +268,11 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
             if (rng.chance(succ)) {
               bases[stealer + 1] = r;
               r.line.sb++;
+              note('SB', r.player);
             } else {
               r.line.cs++;
               addOut();
+              note('CS', r.player);
               if (outs >= 3) break;
             }
           }
@@ -271,6 +290,7 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
             slot = { player: ph, pos: 'PH' };
             off.lineup[off.idx] = slot;
             off.needPitcherChange = true;
+            note('ph', ph);
           }
         }
       }
@@ -305,6 +325,7 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
           addOut();
           if (bases[1]) { bases[2] = bases[1]; bases[1] = null; }
           if (bases[0]) { bases[1] = bases[0]; bases[0] = null; }
+          note('SH', batter);
         } else {
           bl.ab++;
           addOut();
@@ -312,6 +333,7 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
           if (bases[1]) bases[1] = null;
           else bases[0] = null;
           bases[0] = runnerOf();
+          note('BF', batter);
         }
         continue;
       }
@@ -322,6 +344,7 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
       const spdAdj = (r: Runner) => (r.player.bat.speed - PIVOT) * ADVANCE.perSpeed;
       const twoOut = outs === 2 ? 0.15 : 0;
 
+      let what: PlayKind = res === 'OUT' ? 'GO' : res;
       switch (res) {
         case 'K':
           bl.ab++; bl.k++; pl.k++;
@@ -385,6 +408,7 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
           const errP = IN_PLAY.error * Math.exp((IN_PLAY.errorElasticity * (def.defense - PIVOT)) / 10);
           if (rng.chance(errP)) {
             // 失策：打者は一塁へ、走者は1つずつ進む（打点なし）
+            what = 'E';
             def.errors++;
             errorOuts++;
             if (outs + errorOuts >= 3) inningUnearned = true;
@@ -397,6 +421,7 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
           if (ground) {
             const dpP = clampP(IN_PLAY.doublePlay + IN_PLAY.doublePlayPerSpeed * (be.speed - PIVOT) + IN_PLAY.doublePlayPerDefense * (def.defense - PIVOT));
             if (bases[0] && outs < 2 && rng.chance(dpP)) {
+              what = 'GDP';
               bl.gidp++;
               bases[0] = null;
               addOut(2);
@@ -418,10 +443,12 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
             if (r2 && !bases[2] && (force2 || rng.chance(IN_PLAY.advanceOnOut))) { bases[2] = r2; bases[1] = null; }
             if (r1) bases[1] = r1;
           } else {
+            what = 'FO';
             const outsBefore = outs;
             addOut();
             if (outs >= 3) break;
             if (bases[2] && outsBefore < 2 && rng.chance(IN_PLAY.sacFly)) {
+              what = 'SF';
               bl.ab--; bl.sf++;
               score(off, def, offIdx, bases[2], bl);
               bases[2] = null;
@@ -431,6 +458,7 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
           break;
         }
       }
+      note(what, batter);
       if (walkoff()) return;
     }
   };
@@ -499,6 +527,7 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
     winReasons: [],
     loseReasons: [],
   };
+  if (plays) result.plays = plays;
   const sm = makeSummary(result, away, home);
   result.winReasons = sm.win;
   result.loseReasons = sm.lose;

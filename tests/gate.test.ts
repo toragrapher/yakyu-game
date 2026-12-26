@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SEATS } from '../src/config/gate';
-import { proratedPayroll, registerJoin } from '../src/core/finance';
+import { registerJoin, remainingPayroll } from '../src/core/finance';
 import { canChangePrices, computeGate, fanPenalty, updateFans } from '../src/core/gate';
 import { Rng } from '../src/core/rng';
 import { advanceDay, advanceDays, createWorld } from '../src/core/season/advance';
@@ -87,20 +87,44 @@ describe('観客とお金', () => {
     expect(canChangePrices(w)).toBe(false);
   });
 
-  it('年俸の日割り：ずっといた選手は全額、途中加入は試合数の割合', () => {
+  it('年俸の月払い：ずっといた選手は全額、途中加入は残りの月の分、シーズン後の入団は0', () => {
     const w = createWorld(5, cfg(), 2027);
+    const mine = () => w.players.filter((p) => p.teamId === w.userTeamId && !p.retired);
+    const full = mine().reduce((s, p) => s + p.salary, 0);
+    expect(remainingPayroll(w)).toBe(full);
+    // 毎月同じ額を払う
+    const days = w.season.schedule.days;
+    advanceDays(w, days.findIndex((d) => d.date >= '2027-07-01') + 1);
+    expect(w.season.paidMonths).toBe(3);
+    const m = w.season.months!;
+    expect(m[4].salary).toBe(m[6].salary);
+    expect(Math.abs(m[4].salary + full / 7)).toBeLessThanOrEqual(1);
+    // 途中で入った選手は、入った月の分から
+    const [a, b] = mine();
+    const before = remainingPayroll(w);
+    registerJoin(w, a.id, w.userTeamId);
+    expect(remainingPayroll(w)).toBe(before);
     advanceDays(w, 99999);
-    const full = w.players.filter((p) => p.teamId === w.userTeamId).reduce((s, p) => s + p.salary, 0);
-    expect(proratedPayroll(w)).toBe(full);
-    // 1人を「途中で入った」ことにする（シーズンの半分を消化した時点）
-    const p = w.players.find((x) => x.teamId === w.userTeamId)!;
-    const total = w.season.schedule.games;
-    w.season.joinedAt = { [p.id]: Math.floor(total / 2) };
-    const expected = full - p.salary + (p.salary * (total - Math.floor(total / 2))) / total;
-    expect(Math.abs(proratedPayroll(w) - expected)).toBeLessThanOrEqual(1);
-    // シーズン後に入った選手（ドラフトなど）はその年は0
-    registerJoin(w, p.id, w.userTeamId);
-    expect(Math.abs(proratedPayroll(w) - (full - p.salary))).toBeLessThanOrEqual(1);
+    registerJoin(w, b.id, w.userTeamId);
+    expect(Math.abs(remainingPayroll(w) - ((full - b.salary) * (7 - w.season.paidMonths!)) / 7)).toBeLessThanOrEqual(1);
+    // 残高は、年俸を払った分も合わせて記録と一致する
+    expect(w.finance!.balance).toBe(w.finance!.ledger.reduce((s, x) => s + x.amount, 0));
+    expect(Object.values(w.season.months!).reduce((s, x) => s + x.game + x.salary + x.other, 0)).toBe(w.finance!.balance - 150000);
+  });
+
+  it('試合ごとの精算：ビジターはグッズだけ、ホームは入場料とグッズから運営費を引く', () => {
+    const w = createWorld(7, cfg(), 2027);
+    const before = w.finance!.balance;
+    advanceDays(w, 20);
+    const list = w.season.gameMoney!;
+    const away = list.filter((g) => !g.home);
+    expect(away.length).toBeGreaterThan(0);
+    for (const g of away) {
+      expect(g.ticket + g.cost).toBe(0);
+      expect(g.goods).toBeGreaterThan(0);
+      expect(g.goods).toBeLessThan(200);
+    }
+    expect(w.finance!.balance - before).toBe(list.reduce((s, g) => s + g.ticket + g.goods - g.cost, 0));
   });
 
   it('在籍の長い選手の自由契約や若手の育成落ちで、コア層が離れる', () => {

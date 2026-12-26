@@ -59,6 +59,27 @@ export interface GateResult {
   net: number;
 }
 
+/** 自球団の1試合の精算（お金は万円）。ビジターは、応援に来たファンのグッズ収入だけ */
+export interface GameMoney {
+  date: string;
+  opponentId: number;
+  home: boolean;
+  /** ポストシーズンの試合 */
+  post?: boolean;
+  /** 観客（ビジターは、応援に来た自球団のファン） */
+  fans: number;
+  ticket: number;
+  goods: number;
+  cost: number;
+}
+
+/** 1か月の収支（万円。支払いはマイナス） */
+export interface MonthMoney {
+  game: number;
+  salary: number;
+  other: number;
+}
+
 /** 1シーズンのホームゲームの合計 */
 export interface GateTotals {
   games: number;
@@ -90,6 +111,8 @@ export interface GameLog {
   weather: string;
   /** ホームゲームなら観客と収支 */
   gate?: GateResult;
+  /** この試合の精算 */
+  money?: GameMoney;
   /** この試合でのファンの増減（コア＋ライト） */
   fanDelta?: number;
 }
@@ -170,9 +193,17 @@ export interface SeasonState {
   gate?: Record<number, GateTotals>;
   /** 連勝（プラス）・連敗（マイナス）。球団ごと */
   streak?: Record<number, number>;
-  /** シーズン途中で入団した選手が、入団したときにその球団が消化していた試合数（年俸の日割り用） */
+  /** 自球団の1試合ごとの精算（古い順） */
+  gameMoney?: GameMoney[];
+  /** 月ごとの収支（2＝開幕前、12＝年度を締めた後） */
+  months?: Record<number, MonthMoney>;
+  /** 年俸を払い終えた月の数（4月分から） */
+  paidMonths?: number;
+  /** 途中で入った選手の年俸を、何か月目の分から払うか */
+  payFrom?: Record<number, number>;
+  /** シーズン途中で入団した選手が、入団したときにその球団が消化していた試合数 */
   joinedAt?: Record<number, number>;
-  /** シーズン途中で自球団を出た選手に、期末に払う年俸（在籍した試合数の日割り。万円） */
+  /** 月払いになる前のセーブだけ：途中で自球団を出た選手に、期末に払う年俸（万円） */
   leftPay?: number;
   /** 球場運営費を年額で払い始めたときの消化試合数（古いセーブの途中の年だけ。それまでは試合ごとの費用に含まれていた） */
   stadiumFrom?: number;

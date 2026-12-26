@@ -8,13 +8,13 @@ import { makeSchedule } from '../schedule/schedule';
 import { simulateGame } from '../sim/game';
 import { summaryFor } from '../sim/summary';
 import type { GameResult, GameTeam } from '../sim/types';
-import { addGate, computeGate, initFans, updateFans } from '../gate';
+import { addGate, awayGoods, computeGate, initFans, updateFans } from '../gate';
 import { initClub, noteFacilityDay, recoveryFactor } from '../facilities';
 import { initCoaches, monthlyTraining } from '../training';
 import { coverInjuries, healInjuries, rollInjuries } from '../injury';
 import { aiForeignMonthly } from '../foreign';
 import { monthlyTradeOffers } from '../trade';
-import { payAccum } from '../finance';
+import { payAccum, payMonthlySalary } from '../finance';
 import { weatherLabel } from '../sim/weather';
 import { generateAiTeams } from '../generate/team';
 import { ensureDraftCandidates } from '../draft';
@@ -25,7 +25,7 @@ import { selectFirstTeam } from './firstTeam';
 import { makeGameTeam } from './gameTeam';
 import { reviewRoster } from './roster';
 import { addBat, addPitch, emptySeason } from './stats';
-import type { GameLog, GateResult, LevelKey, SeasonState, Standing, TeamSettings, World } from './types';
+import type { GameLog, GameMoney, GateResult, LevelKey, SeasonState, Standing, TeamSettings, World } from './types';
 
 export const defaultSettings = (): TeamSettings => ({
   lineup: null,
@@ -219,15 +219,27 @@ export function afterFirstTeamGame(w: World, r: GameResult, date: string, label 
   const gate = computeGate(w, gateRng(w, date, r.homeId), r.homeId, r.awayId, date);
   addGate(w, r.homeId, gate);
   if (r.homeId === w.userTeamId) {
-    payAccum(w, `${label}入場料収入`, gate.ticket);
-    payAccum(w, `${label}グッズ・飲食収入`, gate.goods);
-    payAccum(w, `${label}試合運営コスト`, -gate.cost);
+    payAccum(w, `${label}入場料収入`, gate.ticket, 'game', monthOf(date));
+    payAccum(w, `${label}グッズ・飲食収入`, gate.goods, 'game', monthOf(date));
+    payAccum(w, `${label}試合運営コスト`, -gate.cost, 'game', monthOf(date));
+  }
+  // 自球団の試合の精算を残す（ビジターは、応援に来たファンのグッズ収入だけ）
+  let money: GameMoney | undefined;
+  if (r.homeId === w.userTeamId || r.awayId === w.userTeamId) {
+    const home = r.homeId === w.userTeamId;
+    money = home
+      ? { date, opponentId: r.awayId, home, fans: gate.attendance, ticket: gate.ticket, goods: gate.goods, cost: gate.cost }
+      : { date, opponentId: r.homeId, home, fans: gate.seats.OV, ticket: 0, goods: awayGoods(gate.seats.OV), cost: 0 };
+    if (label) money.post = true;
+    if (!home) payAccum(w, `${label}ビジターのグッズ収入`, money.goods, 'game', monthOf(date));
+    (w.season.gameMoney ??= []).push(money);
   }
   // 自球団の試合の記録に、観客と収支、ファンの増減を付ける
   const log = w.season.recentGames[0];
   if ((r.awayId === w.userTeamId || r.homeId === w.userTeamId) && log && log.date === date && log.level === 'first' && !label) {
     const side: 0 | 1 = r.awayId === w.userTeamId ? 0 : 1;
     log.fanDelta = fanDelta[side];
+    log.money = money;
     if (side === 1) log.gate = gate;
   }
   return { gate, fanDelta };
@@ -250,6 +262,7 @@ export function advanceDay(w: World, keepResult = false): DayOutcome | null {
 
   const prev = s.dayIndex > 0 ? s.schedule.days[s.dayIndex - 1].date : null;
   passDays(w, rng, prev ? daysBetween(prev, day.date) : 0, day.date);
+  payMonthlySalary(w, day.date);
   if (prev && monthOf(prev) !== monthOf(day.date)) {
     monthlyTraining(w, rng, day.date);
     aiForeignMonthly(w, rng, day.date);
@@ -282,10 +295,11 @@ export function advanceDay(w: World, keepResult = false): DayOutcome | null {
       const ga = makeGameTeam(w, away, level, dh);
       const gh = makeGameTeam(w, home, level, dh);
       if (!ga || !gh) continue;
-      const r = simulateGame(rng, ga, gh, { dh, month: monthOf(day.date), night: level === 'first' });
+      const record = level === 'first' && keepResult && (g.awayId === w.userTeamId || g.homeId === w.userTeamId);
+      const r = simulateGame(rng, ga, gh, { dh, month: monthOf(day.date), night: level === 'first', record });
       recordGame(w, level, r, day.date, players);
       if (level === 'first') afterFirstTeamGame(w, r, day.date);
-      if (level === 'first' && keepResult && (g.awayId === w.userTeamId || g.homeId === w.userTeamId)) userGame = { result: r, level, away: ga, home: gh };
+      if (record) userGame = { result: r, level, away: ga, home: gh };
     }
   }
 

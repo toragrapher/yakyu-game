@@ -44,6 +44,8 @@ export const VISITOR_RATE = 0.004;
 
 /** グッズ・飲食：観客1人あたり（円） */
 export const GOODS_FOOD_PER_FAN = 1000;
+/** ビジターの試合：応援に来た自球団のファン1人あたりのグッズ収入（円）。入場料と試合運営コストはない */
+export const AWAY_GOODS_PER_FAN = 400;
 /** 試合運営コスト：1試合（万円）。警備・スタッフ・清掃など（球場運営費は年額で別にかかる：budget.ts） */
 export const GAME_COST = 2500;
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { INITIAL_FUNDS, SPONSOR_BASE, STADIUM_COST } from '../src/config/budget';
 import { RUNNING_COST, UPGRADE_COST } from '../src/config/facilities';
 import { downgradeFacility, facilityCost, facilityGrowth, facilityLevel, noteFacilityDay, upgradeFacility } from '../src/core/facilities';
-import { annualCosts, availableFunds, expectedIncome, proratedPayroll, registerLeave } from '../src/core/finance';
+import { annualCosts, availableFunds, expectedIncome, payMonthlySalary, payroll, remainingPayroll } from '../src/core/finance';
 import { advanceDays, createWorld } from '../src/core/season/advance';
 import { upgradeWorld } from '../src/core/upgrade';
 
@@ -30,14 +30,19 @@ describe('お金の土台', () => {
     expect(expectedIncome(w)).toBe(SPONSOR_BASE);
   });
 
-  it('途中で出た選手の、在籍した分の年俸も期末に払う', () => {
+  it('月払いになる前のセーブ：過ぎた月の分をまとめて払い、途中で出た選手の分も年度末に払う', () => {
     const w = createWorld(3, cfg(), 2027);
-    advanceDays(w, 60);
-    const before = proratedPayroll(w);
-    const p = w.players.find((x) => x.teamId === w.userTeamId)!;
-    registerLeave(w, p.id);
-    p.teamId = w.teams.find((t) => t.id !== w.userTeamId)!.id;
-    expect(Math.abs(proratedPayroll(w) - before)).toBeLessThanOrEqual(1);
+    advanceDays(w, 75);
+    const full = payroll(w);
+    const before = w.finance!.balance;
+    const paid = w.season.paidMonths!;
+    expect(paid).toBeGreaterThan(0);
+    // 前の版の形にする（年俸をまだ1円も払っていない）
+    for (const k of ['paidMonths', 'months', 'gameMoney', 'payFrom'] as const) delete w.season[k];
+    w.season.leftPay = 1000;
+    expect(Math.abs(remainingPayroll(w) - full - 1000)).toBeLessThanOrEqual(1);
+    payMonthlySalary(w, w.season.schedule.days[w.season.dayIndex].date);
+    expect(Math.abs(before - w.finance!.balance - (full * paid) / 7)).toBeLessThanOrEqual(paid);
   });
 
   it('古いセーブの途中の年は、球場運営費を残りの試合の分だけ払う', () => {

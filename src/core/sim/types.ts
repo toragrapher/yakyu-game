@@ -77,6 +77,26 @@ export interface PitchLine {
   decision: 'W' | 'L' | 'S' | 'H' | null;
 }
 
+/**
+ * 試合速報の1つの出来事。half＝回の始まり、pitcher＝投手交代、ph＝代打、SB/CS＝盗塁の成功/失敗、
+ * SH/BF＝送りバントの成功/失敗、S/D/T/HR＝安打、E＝失策、GO/FO＝ゴロ/フライのアウト、GDP＝併殺、SF＝犠牲フライ
+ */
+export type PlayKind = 'half' | 'pitcher' | 'ph' | 'SB' | 'CS' | 'SH' | 'BF' | 'K' | 'BB' | 'HBP' | 'S' | 'D' | 'T' | 'HR' | 'E' | 'GO' | 'FO' | 'GDP' | 'SF';
+
+export interface PlayEvent {
+  inning: number;
+  /** 攻撃側（0＝表・ビジター、1＝裏・ホーム） */
+  half: 0 | 1;
+  kind: PlayKind;
+  /** 打者・走者・代打（回の始まりと投手交代では、次の打者） */
+  player: number;
+  pitcher: number;
+  /** この出来事の後のアウト・塁の走者・スコア */
+  outs: number;
+  bases: [number | null, number | null, number | null];
+  score: [number, number];
+}
+
 export interface GameResult {
   awayId: number;
   homeId: number;
@@ -98,6 +118,8 @@ export interface GameResult {
   winReasons: string[];
   /** 負けたチーム自身の敗因 */
   loseReasons: string[];
+  /** 試合速報用の記録（記録するよう頼んだときだけ。セーブしない） */
+  plays?: PlayEvent[];
 }
 
 export interface GameOptions {
@@ -105,4 +127,6 @@ export interface GameOptions {
   /** 月（3〜10）。気温に使う */
   month: number;
   night: boolean;
+  /** 試合速報用に、1つずつの出来事を記録する（試合の結果には影響しない） */
+  record?: boolean;
 }

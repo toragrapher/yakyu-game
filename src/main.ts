@@ -7,6 +7,7 @@ import { renderLocker } from './ui/locker';
 import { renderHome } from './ui/pennant/home';
 import { renderRecords } from './ui/records';
 import { renderClub } from './ui/club';
+import { renderTopbar } from './ui/topbar';
 import { renderReinforce } from './ui/reinforce';
 import './ui/style.css';
 import { scheduleSave } from './save/autosave';
@@ -67,6 +68,7 @@ function refresh(): void {
   const changed = lastScreen !== app.screen;
   lastScreen = app.screen;
   const y = window.scrollY;
+  renderTopbar();
   if (app.screen !== 'locker') detachDnd();
   if (app.screen === 'home') renderHome(screen);
   else if (app.screen === 'records') renderRecords(screen);

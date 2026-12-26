@@ -6,7 +6,7 @@ import { levelPlayers } from '../../core/season/gameTeam';
 import { rankOfTeam, standingsTable } from '../../core/season/standings';
 import { era } from '../../core/season/stats';
 import { firstTeamLogs, probableStarter, streak, teamLeaders } from '../../core/season/teamSummary';
-import type { GateResult, World } from '../../core/season/types';
+import type { GameMoney, GateResult, World } from '../../core/season/types';
 import { fullName } from '../../core/labels';
 import { TIRED_NOTICE } from '../../config/season';
 import { teamSchedule } from '../../core/schedule/schedule';
@@ -14,6 +14,7 @@ import type { LeagueConfig, Player } from '../../core/types';
 import { app, DEV_MODE } from '../app';
 import { esc, teamChip } from '../common';
 import { renderGameResult } from '../gameView';
+import { showLiveGame } from '../liveGame';
 import { resetWizard } from '../founding/wizard';
 import { logoSvg } from '../logo';
 import { activeSeries, advancePostseasonDay, startPostseason } from '../../core/season/postseason';
@@ -119,10 +120,34 @@ function renderStart(el: HTMLElement): void {
   });
 }
 
-/** 1日進める（自球団の一軍の試合は詳しい結果を残す） */
-function stepOneDay(): void {
+/** 直近の自球団の試合を、試合速報で流す（結果はもう決まって保存されているので、途中で閉じてもよい） */
+function playLive(): void {
+  const w = app.world!;
+  const lg = app.lastGame;
+  if (!lg) return;
+  const m = w.season.gameMoney?.at(-1);
+  const log = lg.label ? null : firstTeamLogs(w)[0];
+  const money = log?.gate ? gateBox(log.gate) : m ? moneyBox(m) : '';
+  showLiveGame({ ...lg, userTeamId: w.userTeamId, after: money });
+}
+
+/** 試合の精算の表示（席種の内訳がないとき） */
+function moneyBox(m: GameMoney): string {
+  if (!m.home) return awayBox(m);
+  const net = m.ticket + m.goods - m.cost;
+  return `<div class="bc-gate"><div class="bc-gate-grid">
+      <div><span class="bc-k">観客</span><b>${m.fans.toLocaleString()}<small>人</small></b></div>
+      <div><span class="bc-k">入場料</span><b>+${moneyLabel(m.ticket)}</b></div>
+      <div><span class="bc-k">グッズ・飲食</span><b>+${moneyLabel(m.goods)}</b></div>
+      <div><span class="bc-k">試合運営</span><b>−${moneyLabel(m.cost)}</b></div>
+    </div><div class="bc-net">この試合の純損益 <b class="${net >= 0 ? 'win' : 'lose'}">${net >= 0 ? '+' : ''}${moneyLabel(net)}</b></div></div>`;
+}
+
+/** 1日進める（自球団の一軍の試合は詳しい結果を残す）。自球団の試合があれば true */
+function stepOneDay(): boolean {
   const out = advanceDay(app.world!, true);
   if (out?.userGame) app.lastGame = { result: out.userGame.result, away: out.userGame.away, home: out.userGame.home };
+  return !!out?.userGame;
 }
 
 /**
@@ -155,13 +180,14 @@ function run(days: number | 'end'): void {
   if (!settleLocker()) return;
   const startDate = currentDate(w);
   app.busy = true;
+  let played = false;
   const total = days === 'end' ? w.season.schedule.days.length - w.season.dayIndex : days;
   let done = 0;
   const tick = () => {
     const until = performance.now() + 30;
     while (performance.now() < until && !w.season.finished) {
       if (days !== 'end' && daysBetween(startDate, currentDate(w)) >= days) break;
-      stepOneDay();
+      played = stepOneDay();
       done++;
     }
     app.progress = days === 'end' ? done / Math.max(1, total) : 0;
@@ -172,6 +198,7 @@ function run(days: number | 'end'): void {
     }
     app.refresh();
     if (!finished) setTimeout(tick, 0);
+    else if (days === 1 && played) playLive();
   };
   tick();
 }
@@ -198,8 +225,9 @@ function runPost(mode: 'day' | 'end'): void {
     return out;
   };
   if (mode === 'day') {
-    step();
+    const out = step();
     app.refresh();
+    if (out?.userGame) playLive();
     return;
   }
   app.busy = true;
@@ -239,6 +267,18 @@ function gateBox(g: GateResult): string {
     </div>
     <div class="muted small">${seats}</div>
     <div class="bc-net">この試合の純損益 <b class="${g.net >= 0 ? 'win' : 'lose'}">${g.net >= 0 ? '+' : ''}${moneyLabel(g.net)}</b></div>
+  </div>`;
+}
+
+/** ビジターの試合の精算（応援に来たファンのグッズ収入だけ） */
+export function awayBox(m: GameMoney): string {
+  return `<div class="bc-gate">
+    <div class="bc-gate-grid">
+      <div><span class="bc-k">応援に来たファン</span><b>${m.fans.toLocaleString()}<small>人</small></b></div>
+      <div><span class="bc-k">グッズ</span><b>+${moneyLabel(m.goods)}</b></div>
+    </div>
+    <div class="muted small">ビジターの試合は、入場料と試合運営費がありません（相手球団の分です）。</div>
+    <div class="bc-net">この試合の純損益 <b class="win">+${moneyLabel(m.goods)}</b></div>
   </div>`;
 }
 
@@ -443,7 +483,7 @@ export function renderHome(el: HTMLElement): void {
       <div class="muted small" style="margin-top:4px">${esc(homeT.stadium.name)}${lastLog.home ? '' : '（相手の本拠地）'}　${[lastLog.win ? `勝 ${esc(lastLog.win)}` : '', lastLog.loss ? `負 ${esc(lastLog.loss)}` : '', lastLog.save ? `S ${esc(lastLog.save)}` : ''].filter(Boolean).join('　')}</div>
       ${lastLog.summary.map((t) => `<div class="bc-telop ${lastLog.result === 'W' ? 'good' : lastLog.result === 'L' ? 'bad' : ''}">${esc(t)}</div>`).join('')}
       ${lastLog.fanDelta != null ? `<div class="small" style="margin-top:6px">ファン <b class="${lastLog.fanDelta >= 0 ? 'win' : 'lose'}">${lastLog.fanDelta >= 0 ? '+' : ''}${lastLog.fanDelta.toLocaleString()}人</b></div>` : ''}
-      ${lastLog.gate ? gateBox(lastLog.gate) : !lastLog.home ? '<p class="small muted" style="margin-top:6px">ビジターの試合なので、入場料・グッズ・飲食の収入は相手球団に入ります（自球団の収支はありません）。</p>' : ''}
+      ${lastLog.gate ? gateBox(lastLog.gate) : lastLog.money ? awayBox(lastLog.money) : ''}
       ${lg && lg.result.awayId + lg.result.homeId === me.id + lastLog.opponentId ? `<details><summary class="small">スコアと成績を見る</summary>${renderGameResult(lg.result, lg.away, lg.home, me.id)}</details>` : ''}
     </div>`;
   }
@@ -458,7 +498,7 @@ export function renderHome(el: HTMLElement): void {
         <div class="bc-stat"><span class="bc-k">勝敗</span><span class="bc-v">${st.w}-${st.l}${st.t ? `<small>(${st.t})</small>` : ''}</span><span class="bc-s">勝率${pct}</span></div>
         <div class="bc-stat"><span class="bc-k">${sk ? (sk.kind === 'W' ? '連勝' : '連敗') : '連勝・連敗'}</span><span class="bc-v ${sk?.kind === 'W' ? 'hot' : ''}">${sk ? sk.count : 'なし'}</span><span class="bc-s">二軍${rankOfTeam(w, 'farm', me.id)}位</span></div>
       </div>
-      ${w.finance ? `<div class="bc-money"><span>資金 <b>${moneyLabel(w.finance.balance)}</b></span>${w.fans?.[me.id] ? `<span>ファン <b>${((w.fans[me.id].core + w.fans[me.id].light) / 10000).toFixed(1)}万人</b></span>` : ''}</div>` : ''}
+      ${w.finance ? `<div class="bc-money">${w.fans?.[me.id] ? `<span>ファン <b>${((w.fans[me.id].core + w.fans[me.id].light) / 10000).toFixed(1)}万人</b></span>` : ''}</div>` : ''}
       ${last10.length ? `<div class="last10">${last10.slice().reverse().map((g) => `<span class="m-${g.result}">${mark(g.result)}</span>`).join('')}<span class="bc-s">最近${last10.length}試合 ${last10.filter((g) => g.result === 'W').length}勝${last10.filter((g) => g.result === 'L').length}敗${last10.some((g) => g.result === 'T') ? `(${last10.filter((g) => g.result === 'T').length})` : ''}</span></div>` : ''}
     </div>
 
@@ -483,7 +523,7 @@ export function renderHome(el: HTMLElement): void {
       <p class="muted small">開幕前だけ変えられます。</p>
     </div>` : ''}
 
-    ${w.season.postseason && lg?.label ? `<h2>直近の試合（${esc(lg.label.replace(/^.+リーグ /, ''))}）</h2>${renderGameResult(lg.result, lg.away, lg.home, me.id)}` : ''}
+    ${w.season.postseason && lg?.label ? `<h2>直近の試合（${esc(lg.label.replace(/^.+リーグ /, ''))}）</h2>${renderGameResult(lg.result, lg.away, lg.home, me.id)}${w.season.gameMoney?.at(-1)?.post ? `<div class="card">${moneyBox(w.season.gameMoney.at(-1)!)}</div>` : ''}` : ''}
 
     ${lastCard}
 

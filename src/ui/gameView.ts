@@ -12,20 +12,24 @@ function allPlayers(gt: GameTeam): Player[] {
   return [...gt.lineup.map((s) => s.player), ...gt.bench, gt.starter, ...gt.setup, ...(gt.closer ? [gt.closer] : []), ...gt.bullpen];
 }
 
-/** userTeamId を渡すと、その球団から見た勝因（勝ち）・敗因（負け）だけを出す */
-export function renderGameResult(r: GameResult, away: GameTeam, home: GameTeam, userTeamId: number | null = null): string {
-  const gts = [away, home];
+/** 試合に出る選手の名前（同じ試合に同じ姓の選手がいるときは、名前の1文字目まで出す） */
+export function gameNames(away: GameTeam, home: GameTeam): (id: number | null) => string {
   const byId = new Map<number, Player>();
-  for (const gt of gts) for (const p of allPlayers(gt)) byId.set(p.id, p);
-  // 同じ試合に同じ姓の選手がいるときは、名前まで出す
+  for (const gt of [away, home]) for (const p of allPlayers(gt)) byId.set(p.id, p);
   const famCount = new Map<string, number>();
   for (const p of byId.values()) famCount.set(p.familyName, (famCount.get(p.familyName) ?? 0) + 1);
-  const name = (id: number | null) => {
+  return (id) => {
     if (id == null) return '';
     const p = byId.get(id);
     if (!p) return '?';
     return esc((famCount.get(p.familyName) ?? 0) > 1 ? `${p.familyName}${p.givenName.slice(0, 1)}` : p.familyName);
   };
+}
+
+/** userTeamId を渡すと、その球団から見た勝因（勝ち）・敗因（負け）だけを出す */
+export function renderGameResult(r: GameResult, away: GameTeam, home: GameTeam, userTeamId: number | null = null): string {
+  const gts = [away, home];
+  const name = gameNames(away, home);
   const innings = r.line[0].length;
 
   const head = Array.from({ length: innings }, (_, i) => `<th>${i + 1}</th>`).join('');

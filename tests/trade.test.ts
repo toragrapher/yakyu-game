@@ -36,7 +36,7 @@ describe('トレード', () => {
     expect(aiJudge(w, { teamId: 2, give: weak.map((p) => p.id), get: [star.id], cash: 30000 })).not.toBeNull();
   });
 
-  it('成立すると所属が入れ替わり、一軍の人数と支配下の上限が保たれ、年俸は日割りになる', () => {
+  it('成立すると所属が入れ替わり、一軍の人数と支配下の上限が保たれ、年俸は入った月の分から払う', () => {
     const w = make(3);
     advanceDays(w, 60);
     const give = best(w, w.userTeamId).filter((p) => p.level === 'first' && !p.injury)[0];
@@ -51,8 +51,7 @@ describe('トレード', () => {
       expect(w.season.firstTeam[id].every((x) => w.players.find((p) => p.id === x)!.teamId === id)).toBe(true);
       expect(rosterOf(w, id).length).toBeLessThanOrEqual(ROSTER_LIMIT);
     }
-    expect(w.season.leftPay).toBeGreaterThan(0);
-    expect(w.season.joinedAt![get.id]).toBeGreaterThan(0);
+    expect(w.season.payFrom![get.id]).toBeGreaterThan(0);
     expect(tradeBlocked(w, get)).toContain('今年移籍');
     advanceDays(w, 99999);
     expect(w.season.finished).toBe(true);

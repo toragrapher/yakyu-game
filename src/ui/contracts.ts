@@ -1,7 +1,7 @@
 // 補強画面の「契約更改」と「お金」のタブ
 import { CONTRACT } from '../config/contract';
 import { OPENING_MIN, ROSTER_LIMIT } from '../config/league';
-import { annualCosts, availableFunds, expectedIncome, proratedPayroll, payroll } from '../core/finance';
+import { annualCosts, availableFunds, expectedIncome, OFF_SEASON, BEFORE_OPENING, payroll, remainingPayroll } from '../core/finance';
 import { fullName, POS_LABEL, ROLE_LABEL } from '../core/labels';
 import { minOffer } from '../core/offseason/contract';
 import { bindMarketPhase, renderMarketPhase } from './fa';
@@ -15,7 +15,7 @@ import type { Player } from '../core/types';
 import { app } from './app';
 import { abilityLine, esc } from './common';
 import { autoFillTryout, openingCounts, signTryout, tryoutCandidates, tryoutOpen, unsignTryout } from '../core/tryout';
-import { moneyLabel } from './money';
+import { moneyLabel, moneyShort } from './money';
 
 /** 提示額の入力（選手ごと。画面を描き直しても残す） */
 const offers = new Map<number, number>();
@@ -83,6 +83,35 @@ function gateSection(w: World): string {
     </div>`;
 }
 
+const signed = (v: number) => (v === 0 ? '<span class="muted">-</span>' : `<span class="${v < 0 ? 'lose' : v > 0 ? 'win' : 'muted'}">${v > 0 ? '+' : ''}${moneyShort(v)}</span>`);
+
+/** 月ごとの収支（今年） */
+function monthSection(w: World): string {
+  const ms = Object.entries(w.season.months ?? {}).map(([m, x]) => ({ m: Number(m), ...x })).sort((a, b) => a.m - b.m);
+  if (!ms.length) return '';
+  const name = (m: number) => (m === BEFORE_OPENING ? '開幕前' : m === OFF_SEASON ? '年度末' : `${m}月`);
+  const row = (label: string, x: { game: number; salary: number; other: number }) => `<tr><td class="tl">${label}</td><td>${signed(x.game)}</td><td>${signed(x.salary)}</td><td>${signed(x.other)}</td><td><b>${signed(x.game + x.salary + x.other)}</b></td></tr>`;
+  const total = ms.reduce((a, x) => ({ game: a.game + x.game, salary: a.salary + x.salary, other: a.other + x.other }), { game: 0, salary: 0, other: 0 });
+  return `<h2>${w.season.year}年 月ごとの収支</h2><div class="card"><table class="box">
+    <tr><th class="tl">月</th><th>試合</th><th>年俸</th><th>そのほか</th><th>合計</th></tr>
+    ${ms.map((x) => row(name(x.m), x)).join('')}${row('計', total)}</table>
+    <p class="muted small">年俸は「何月分」の月に入れています。</p></div>`;
+}
+
+let allGames = false;
+/** 試合ごとの精算（今年。新しい順） */
+function gameMoneySection(w: World): string {
+  const list = (w.season.gameMoney ?? []).slice().reverse();
+  if (!list.length) return '';
+  const shown = allGames ? list : list.slice(0, 10);
+  return `<h2>試合ごとの精算</h2><div class="card"><table class="box gm-table">
+    <tr><th class="tl">試合</th><th>入場料</th><th>グッズ</th><th>運営</th><th>損益</th></tr>
+    ${shown.map((g) => `<tr><td class="tl">${Number(g.date.slice(5, 7))}/${Number(g.date.slice(8))} <span class="muted small">${g.home ? '本' : 'ビ'}${g.post ? '・PS' : ''}</span> ${esc(w.teams.find((t) => t.id === g.opponentId)?.shortName ?? '')}</td>
+      <td>${g.home ? moneyShort(g.ticket) : '-'}</td><td>${moneyShort(g.goods)}</td><td>${g.home ? `−${moneyShort(g.cost)}` : '-'}</td><td><b>${signed(g.ticket + g.goods - g.cost)}</b></td></tr>`).join('')}</table>
+    <p class="muted small">本＝ホーム、ビ＝ビジター（応援に来たファンのグッズ収入だけ）、PS＝ポストシーズン。グッズはホームでは飲食を含みます。</p>
+    ${list.length > 10 ? `<button class="sub" id="gm-all" style="width:100%">${allGames ? '最近の10試合だけ見る' : `すべて見る（${list.length}試合）`}</button>` : ''}</div>`;
+}
+
 export function renderMoneyTab(w: World): string {
   const f = w.finance;
   if (!f) return '<div class="card"><p class="muted">お金の記録がありません。</p></div>';
@@ -92,12 +121,14 @@ export function renderMoneyTab(w: World): string {
       <div class="row" style="justify-content:space-between"><span>残高</span><b class="big">${moneyLabel(f.balance)}</b></div>
       <table class="box" style="margin-top:6px">
         <tr><td class="tl">これから入る見込みの収入</td><td class="win">+${moneyLabel(expectedIncome(w))}</td></tr>
-        <tr><td class="tl">選手の年俸</td><td class="lose">−${moneyLabel(w.offseason ? payroll(w) : proratedPayroll(w, true))}</td></tr>
+        <tr><td class="tl">選手の年俸${w.offseason ? '' : '（まだ払っていない月の分）'}</td><td class="lose">−${moneyLabel(w.offseason ? payroll(w) : remainingPayroll(w))}</td></tr>
         ${annualCosts(w).map((x) => `<tr><td class="tl">${x.label}</td><td class="lose">−${moneyLabel(x.amount)}</td></tr>`).join('')}
       </table>
       <div class="row" style="justify-content:space-between;margin-top:6px"><span>使える資金</span><b class="${availableFunds(w) < 0 ? 'lose' : ''}">${moneyLabel(availableFunds(w))}</b></div>
-      <p class="muted small">使える資金は、残高に見込みの収入を足し、これから払う年俸と費用を引いた額です（残高は超えません）。見込みの収入は、残りのホームゲームの黒字を控えめに見た額と、スポンサーの基本額です。年俸と費用は年度を締めるときに払い、契約金・工事費・キャンプの費用はそのときに払います。</p>
+      <p class="muted small">使える資金は、残高に見込みの収入を足し、これから払う年俸と費用を引いた額です（残高は超えません）。見込みの収入は、残りの試合の収支を控えめに見た額と、スポンサーの基本額です。<b>選手の年俸は4〜10月分の7回に分けて</b>、翌月に入ったときに払います（10月分は年度を締めるとき）。コーチ・スカウトの年俸と、球場・施設の費用は年度を締めるときに、契約金・工事費・キャンプの費用はそのときに払います。</p>
     </div>
+    ${monthSection(w)}
+    ${gameMoneySection(w)}
     ${gateSection(w)}
     ${years.map((y) => {
       const items = f.ledger.filter((x) => x.year === y);
@@ -258,6 +289,7 @@ export function bindContractTab(el: HTMLElement, w: World): void {
 }
 
 export function bindMoneyTab(el: HTMLElement, w: World): void {
+  el.querySelector('#gm-all')?.addEventListener('click', () => { allGames = !allGames; app.refresh(); });
   el.querySelector('#price-save')?.addEventListener('click', () => {
     if (!canChangePrices(w)) return alert('シーズン中は値段を変えられません');
     const next = { ...(w.ticketPrices ?? defaultPrices()) };
