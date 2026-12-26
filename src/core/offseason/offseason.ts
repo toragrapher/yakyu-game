@@ -23,6 +23,7 @@ import { computeWish } from './contract';
 import { applyGrowth } from './growth';
 import { availableFunds, settleYear } from '../finance';
 import { aiDropsForeigner, aiForeignOffseason, refreshForeignPool } from '../foreign';
+import { offseasonTradeOffers } from '../trade';
 import { healOffseason } from '../injury';
 import { resetFacilityYear } from '../facilities';
 import { refreshCoachPool, resetTrainingYear } from '../training';
@@ -114,6 +115,7 @@ export function closeYear(w: World): OffseasonState {
       else p.salary = wish;
     }
   }
+  if (w.trade) w.trade = { offers: [], refused: {}, moved: [] };
   w.offseason = { year: s.year, phase: 'contracts', awards, retired, contracts, released: [], growth };
   withRng(w, (rng) => {
     refreshCoachPool(w, rng);
@@ -197,6 +199,7 @@ export function syncFirstYear(w: World): void {
     for (const t of w.teams) if (t.id !== w.userTeamId) aiRosterManage(w, rng, t.id);
   });
   off.phase = 'roster';
+  withRng(w, (rng) => offseasonTradeOffers(w, rng));
 }
 
 /** 契約更改を終える（残っている交渉があれば進めない） */
@@ -215,6 +218,7 @@ export function finishContracts(w: World): string | null {
     openYearlyTryout(w, rng);
   });
   off.phase = 'roster';
+  withRng(w, (rng) => offseasonTradeOffers(w, rng));
   return null;
 }
 

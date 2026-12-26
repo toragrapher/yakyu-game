@@ -71,6 +71,8 @@ export const FAN_PENALTY = {
   youngYears: 3,
   perYoungIkusei: 0.008,
   perIkusei: 0.003,
+  /** 生え抜きで在籍の長い選手・愛着の強い選手をトレードに出す */
+  perLovedTrade: 0.012,
   /** 契約更改の決裂（退団） */
   perContractBreak: 0.003,
 };

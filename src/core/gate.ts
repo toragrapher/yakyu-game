@@ -144,7 +144,7 @@ export function yearEndFans(w: World): void {
   }
 }
 
-export type FanPenaltyKind = 'release' | 'ikusei' | 'contractBreak';
+export type FanPenaltyKind = 'trade' | 'release' | 'ikusei' | 'contractBreak';
 
 /** 選手の扱いでコア層が離れる（自球団のオフシーズン）。離れた人数を返す */
 export function fanPenalty(w: World, kind: FanPenaltyKind, info: { proYears: number; attachment: number; releasesThisYear: number }): number {
@@ -156,6 +156,8 @@ export function fanPenalty(w: World, kind: FanPenaltyKind, info: { proYears: num
     if (info.proYears >= FAN_PENALTY.veteranYears || info.attachment >= FAN_PENALTY.lovedAttachment) rate += FAN_PENALTY.perVeteran;
   } else if (kind === 'ikusei') {
     rate += info.proYears <= FAN_PENALTY.youngYears ? FAN_PENALTY.perYoungIkusei : FAN_PENALTY.perIkusei;
+  } else if (kind === 'trade') {
+    if (info.proYears >= FAN_PENALTY.veteranYears || info.attachment >= FAN_PENALTY.lovedAttachment) rate += FAN_PENALTY.perLovedTrade;
   } else {
     rate += FAN_PENALTY.perContractBreak;
   }

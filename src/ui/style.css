@@ -377,3 +377,12 @@ button.bc-go { display: block; width: 100%; margin-top: 12px; padding: 14px 0; f
 
 /* 助っ人の印 */
 .fgn { display: inline-block; padding: 0 3px; border-radius: 3px; background: #6a3fb5; color: #fff; font-size: 10px; font-weight: 700; line-height: 1.5; margin-right: 2px; }
+
+/* 補強のタブ（折り返して全部見せる）と、能力の文字と印をひとまとまりに */
+.tabs-wrap { flex-wrap: wrap; overflow: visible; }
+.tabs-wrap button { flex: 1 0 auto; }
+.ab1 { white-space: nowrap; }
+
+/* トレード */
+.tr-pick { width: 26px; height: 26px; flex: none; }
+.tr-sum { position: sticky; top: 0; z-index: 3; }

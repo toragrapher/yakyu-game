@@ -1,0 +1,57 @@
+// 選手の移籍（トレード・FA・現役ドラフト）：所属の変更、年俸の日割りの記録、一軍の穴埋め
+import { FOREIGN_FIRST_TEAM_LIMIT, ROSTER_LIMIT } from '../config/league';
+import { TRANSFER_ATTACHMENT } from '../config/trade';
+import { registerJoin, registerLeave } from './finance';
+import { overall } from './ratings';
+import { foreignOnFirst, rosterValue } from './season/roster';
+import type { World } from './season/types';
+import type { Player } from './types';
+
+export const rosterOf = (w: World, teamId: number) => w.players.filter((p) => p.teamId === teamId && !p.retired && p.contract === 'roster');
+
+const groupOf = (p: Player) => (p.mainPos === 'P' ? (p.role === 'SP' ? 'SP' : 'RP') : p.mainPos === 'C' ? 'C' : 'F');
+
+/** 一軍を外れる選手の代わりに、二軍から上げる選手（いなければ undefined） */
+export function pickReplacement(w: World, teamId: number, down: Player, date: string): Player | undefined {
+  const ids = w.season.firstTeam[teamId] ?? [];
+  const free = rosterOf(w, teamId).filter((p) => p !== down && !ids.includes(p.id) && !p.injury && (p.mainPos === 'P') === (down.mainPos === 'P')
+    && (!p.foreign || down.foreign || foreignOnFirst(w, teamId) < FOREIGN_FIRST_TEAM_LIMIT));
+  const same = free.filter((p) => groupOf(p) === groupOf(down));
+  // 捕手の代わりは捕手だけ。ほかは同じ役割を優先し、いなければ近い役割から選ぶ
+  const cands = same.length ? same : down.mainPos === 'C' ? [] : free;
+  // 二軍に落としてから日の浅い選手は、ほかにいないときだけ上げる
+  const ready = cands.filter((p) => !(w.season.recallAfter[p.id] && date < w.season.recallAfter[p.id]));
+  return (ready.length ? ready : cands).sort((a, b) => rosterValue(w, b) - rosterValue(w, a))[0];
+}
+
+/** 選手を移籍させる（複数をまとめて。シーズン中は一軍の穴も埋める） */
+export function transferPlayers(w: World, moves: { player: Player; to: number }[], date: string): void {
+  const left: { player: Player; from: number }[] = [];
+  for (const { player: p, to } of moves) {
+    const from = p.teamId;
+    registerLeave(w, p.id);
+    if (from != null && w.season.firstTeam[from]?.includes(p.id)) left.push({ player: p, from });
+    p.teamId = to;
+    p.level = 'farm';
+    p.attachment = TRANSFER_ATTACHMENT;
+    delete w.season.recallAfter[p.id];
+    if (!w.offseason || w.offseason.firstYear) registerJoin(w, p.id, to);
+  }
+  for (const { player, from } of left) {
+    const ids = w.season.firstTeam[from];
+    const up = pickReplacement(w, from, player, date);
+    ids.splice(ids.indexOf(player.id), 1, ...(up ? [up.id] : []));
+    if (up) up.level = 'first';
+  }
+}
+
+/** AI球団の支配下が上限を超えていたら、総合の低い順に外す（一軍と捕手、keep の選手は残す） */
+export function aiTrimRoster(w: World, teamId: number, keep: Player[] = []): void {
+  const over = rosterOf(w, teamId).length - ROSTER_LIMIT;
+  if (over <= 0) return;
+  const out = rosterOf(w, teamId).filter((p) => p.level !== 'first' && p.mainPos !== 'C' && !p.foreign && !keep.includes(p)).sort((a, b) => overall(a) - overall(b)).slice(0, over);
+  for (const p of out) {
+    p.teamId = null;
+    p.retired = true;
+  }
+}

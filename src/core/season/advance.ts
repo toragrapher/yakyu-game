@@ -13,6 +13,7 @@ import { initClub, noteFacilityDay, recoveryFactor } from '../facilities';
 import { initCoaches, monthlyTraining } from '../training';
 import { coverInjuries, healInjuries, rollInjuries } from '../injury';
 import { aiForeignMonthly } from '../foreign';
+import { monthlyTradeOffers } from '../trade';
 import { payAccum } from '../finance';
 import { weatherLabel } from '../sim/weather';
 import { generateAiTeams } from '../generate/team';
@@ -252,6 +253,7 @@ export function advanceDay(w: World, keepResult = false): DayOutcome | null {
   if (prev && monthOf(prev) !== monthOf(day.date)) {
     monthlyTraining(w, rng, day.date);
     aiForeignMonthly(w, rng, day.date);
+    monthlyTradeOffers(w, rng);
   }
 
   // 入れ替えの見直し（AI球団と、自動にしている自球団）

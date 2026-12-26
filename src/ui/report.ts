@@ -15,4 +15,4 @@ function rankRange([lo, hi]: [number, number]): string {
 export const rankRangeBadge = (r: [number, number]) => `<span class="rank rank-${rankOf(r[1])}">${rankRange(r)}</span>`;
 
 export const reportAbilities = (rep: ScoutReport) =>
-  `即${rankRangeBadge(rep.now)} 将${rankRangeBadge(rep.pot)}　${rep.abilities.map((a) => `${ABIL_LABEL[a.key]}${rankRangeBadge(a.range)}`).join('')}`;
+  [['即', rep.now] as const, ['将', rep.pot] as const, ...rep.abilities.map((a) => [ABIL_LABEL[a.key], a.range] as const)].map(([l, r]) => `<span class="ab1">${l}${rankRangeBadge(r)}</span>`).join('');

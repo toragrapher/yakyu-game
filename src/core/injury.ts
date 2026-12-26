@@ -2,12 +2,11 @@
 import {
   INJURY_AGE_FROM, INJURY_DROP_ABILITIES, INJURY_FATIGUE, INJURY_KINDS, INJURY_OFFSEASON_DAYS, INJURY_PER_AGE, INJURY_PER_GAME, INJURY_PER_PITCH, INJURY_TURF,
 } from '../config/injury';
-import { FOREIGN_FIRST_TEAM_LIMIT } from '../config/league';
 import { healFactor, injuryFactor } from './facilities';
 import { fullName } from './labels';
 import { Rng } from './rng';
-import { foreignOnFirst, rosterValue } from './season/roster';
 import type { World } from './season/types';
+import { pickReplacement } from './transfer';
 import type { GameResult } from './sim/types';
 import type { Player } from './types';
 
@@ -63,8 +62,6 @@ export function healOffseason(w: World): void {
   for (const p of w.players) if (p.injury && (p.injury.days -= INJURY_OFFSEASON_DAYS) <= 0) delete p.injury;
 }
 
-const groupOf = (p: Player) => (p.mainPos === 'P' ? (p.role === 'SP' ? 'SP' : 'RP') : p.mainPos === 'C' ? 'C' : 'F');
-
 /** 一軍の故障者を二軍に回し、同じ役割の元気な選手を一軍に上げる */
 export function coverInjuries(w: World, teamId: number, date: string): void {
   const ids = w.season.firstTeam[teamId];
@@ -72,14 +69,7 @@ export function coverInjuries(w: World, teamId: number, date: string): void {
   const byId = new Map(w.players.filter((p) => p.teamId === teamId && !p.retired).map((p) => [p.id, p]));
   const hurt = ids.map((id) => byId.get(id)).filter((p): p is Player => !!p?.injury);
   for (const down of hurt) {
-    const free = [...byId.values()].filter((p) => !ids.includes(p.id) && p.contract === 'roster' && !p.injury && (p.mainPos === 'P') === (down.mainPos === 'P')
-      && (!p.foreign || down.foreign || foreignOnFirst(w, teamId) < FOREIGN_FIRST_TEAM_LIMIT));
-    const same = free.filter((p) => groupOf(p) === groupOf(down));
-    // 捕手の代わりは捕手だけ。ほかは同じ役割を優先し、いなければ近い役割から選ぶ
-    const cands = same.length ? same : down.mainPos === 'C' ? [] : free;
-    // 二軍に落としてから日の浅い選手は、ほかにいないときだけ上げる
-    const ready = cands.filter((p) => !(w.season.recallAfter[p.id] && date < w.season.recallAfter[p.id]));
-    const up = (ready.length ? ready : cands).sort((a, b) => rosterValue(w, b) - rosterValue(w, a))[0];
+    const up = pickReplacement(w, teamId, down, date);
     if (!up) continue;
     ids.splice(ids.indexOf(down.id), 1, up.id);
     down.level = 'farm';

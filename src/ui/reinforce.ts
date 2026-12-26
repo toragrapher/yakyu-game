@@ -14,6 +14,7 @@ import { app } from './app';
 import { bindScoutTab, renderScoutTab } from './scouting';
 import { bindForeignTab, renderForeignTab } from './foreign';
 import { reportAbilities } from './report';
+import { bindTradeTab, renderTradeTab } from './trade';
 import { rosterSummary } from './rosterSummary';
 import { runDraftShow } from './draftShow';
 import { syncFirstYear } from '../core/offseason/offseason';
@@ -29,7 +30,7 @@ let pos: 'all' | 'P' | 'C' | 'IF' | 'OF' = 'all';
 let sortKey: 'pot' | 'now' | 'age' = 'pot';
 let shown = 40;
 let showAllLog = false;
-let tab: 'draft' | 'contract' | 'foreign' | 'scout' = 'draft';
+let tab: 'draft' | 'contract' | 'trade' | 'foreign' | 'scout' = 'draft';
 
 /** ほかの画面から、開くタブを指定する */
 export function openReinforceTab(t: typeof tab): void {
@@ -55,9 +56,9 @@ function candidateRow(w: World, d: DraftState, p: Player, canPick: boolean): str
 
 export function renderReinforce(el: HTMLElement): void {
   const w = app.world!;
-  const items: [typeof tab, string][] = [['draft', 'ドラフト'], ['contract', '契約更改'], ['foreign', '助っ人外国人'], ['scout', 'スカウト配置']];
+  const items: [typeof tab, string][] = [['draft', 'ドラフト'], ['contract', '契約更改'], ['trade', 'トレード'], ['foreign', '助っ人外国人'], ['scout', 'スカウト配置']];
   const tabs = `<h1>補強</h1>
-    <div class="teamtabs" style="margin-bottom:10px">${items.map(([k, l]) => `<button class="${tab === k ? '' : 'sub'}" data-tab="${k}">${l}${k === 'contract' && w.offseason && w.offseason.phase !== 'camp' ? '<span class="nav-dot" style="top:2px;right:2px"></span>' : ''}</button>`).join('')}</div>
+    <div class="teamtabs tabs-wrap" style="margin-bottom:10px">${items.map(([k, l]) => `<button class="${tab === k ? '' : 'sub'}" data-tab="${k}">${l}${k === 'contract' && w.offseason && w.offseason.phase !== 'camp' ? '<span class="nav-dot" style="top:2px;right:2px"></span>' : ''}${k === 'trade' && w.trade?.offers.length ? '<span class="nav-dot" style="top:2px;right:2px"></span>' : ''}</button>`).join('')}</div>
     ${rosterSummary(w)}`;
   const bindTabs = () => el.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab as typeof tab; app.refresh(); }));
   if (tab === 'contract') {
@@ -70,6 +71,12 @@ export function renderReinforce(el: HTMLElement): void {
     el.innerHTML = tabs + renderScoutTab(w);
     bindTabs();
     bindScoutTab(el, w);
+    return;
+  }
+  if (tab === 'trade') {
+    el.innerHTML = tabs + renderTradeTab(w);
+    bindTabs();
+    bindTradeTab(el, w);
     return;
   }
   if (tab === 'foreign') {

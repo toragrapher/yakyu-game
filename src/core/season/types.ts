@@ -332,6 +332,16 @@ export interface ClubState {
   lastMonth?: { month: number; gains: { playerId: number; key: AbilityKey }[] };
 }
 
+/** トレードの状態 */
+export interface TradeState {
+  /** 相手からの打診（月が変わると取り下げられる） */
+  offers: { teamId: number; give: number[]; get: number[]; cash: number }[];
+  /** 断られた回数（"2027-05:球団ID" または "off:球団ID"） */
+  refused: Record<string, number>;
+  /** 今年トレードで移籍した選手（年度を締めるときに空にする） */
+  moved: number[];
+}
+
 export interface World {
   seed: number;
   rngState: number;
@@ -357,6 +367,8 @@ export interface World {
   tryout?: { pool: number[]; signed: number[] };
   /** 自球団の運営（施設など） */
   club?: ClubState;
+  /** トレード */
+  trade?: TradeState;
   /** 助っ人外国人の候補（毎年、年度を締めたときに作る。シーズン中の期限まで残る） */
   foreign?: { candidates: Player[]; scout: Record<number, ScoutInfo> };
   /** 球団ごとのファン */

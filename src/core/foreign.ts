@@ -14,11 +14,11 @@ import { overall } from './ratings';
 import type { Rng } from './rng';
 import { foreignSalary } from './salary';
 import { regionWidth } from './scouts';
+import { aiTrimRoster, rosterOf } from './transfer';
 import type { ScoutInfo, World } from './season/types';
 import type { MainPos, PitcherRole, Player } from './types';
 
-const roster = (w: World, teamId: number) => w.players.filter((p) => p.teamId === teamId && !p.retired && p.contract === 'roster');
-export const foreignCount = (w: World, teamId: number) => roster(w, teamId).filter((p) => p.foreign).length;
+export const foreignCount = (w: World, teamId: number) => rosterOf(w, teamId).filter((p) => p.foreign).length;
 
 /** 助っ人を1人作る（teamId が null なら候補） */
 export function makeForeigner(rng: Rng, names: NameRegistry, id: number, teamId: number | null, spec?: { pos: MainPos; role?: PitcherRole }): Player {
@@ -72,7 +72,7 @@ export function signForeigner(w: World, id: number): string | null {
   if (why) return why;
   const p = w.foreign?.candidates.find((x) => x.id === id);
   if (!p) return '候補にいない選手です';
-  if (roster(w, w.userTeamId).length >= ROSTER_LIMIT) return `支配下は${ROSTER_LIMIT}人までです`;
+  if (rosterOf(w, w.userTeamId).length >= ROSTER_LIMIT) return `支配下は${ROSTER_LIMIT}人までです`;
   const bonus = foreignBonus(p);
   if (availableFunds(w) < bonus + p.salary) return '使える資金が足りません（契約金と年俸の分が必要です）';
   join(w, p, w.userTeamId);
@@ -83,21 +83,16 @@ export function signForeigner(w: World, id: number): string | null {
 
 /** AI球団が助っ人を1人獲る（足りないほうの、投手か野手から選ぶ） */
 function aiSign(w: World, rng: Rng, teamId: number): boolean {
-  const mine = roster(w, teamId);
+  const mine = rosterOf(w, teamId);
   const have = mine.filter((p) => p.foreign);
   const needPitcher = have.filter((p) => p.pitch).length <= have.filter((p) => !p.pitch).length;
   const pool = (w.foreign?.candidates ?? []).filter((p) => !!p.pitch === needPitcher);
   if (!pool.length) return false;
   const best = pool.map((p) => ({ p, v: overall(p) + rng.normal(0, AI_FOREIGN_NOISE) })).sort((a, b) => b.v - a.v)[0];
   if (best.v < AI_FOREIGN_KEEP) return false;
-  if (mine.length >= ROSTER_LIMIT) {
-    // 枠がなければ、同じ区分（投手・野手）で総合のいちばん低い選手を外す
-    const out = mine.filter((p) => !p.foreign && !!p.pitch === needPitcher && p.level !== 'first' && p.mainPos !== 'C').sort((a, b) => overall(a) - overall(b))[0];
-    if (!out) return false;
-    out.teamId = null;
-    out.retired = true;
-  }
   join(w, best.p, teamId);
+  // 枠を超えたら、総合のいちばん低い選手を外す
+  aiTrimRoster(w, teamId);
   return true;
 }
 
