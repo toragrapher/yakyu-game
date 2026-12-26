@@ -13,6 +13,7 @@ import { INCENTIVES } from '../config/relations';
 import { incentiveNow, incentiveText } from '../core/incentive';
 import { starsOf } from './sales';
 import { app } from './app';
+import { bindPromote, promoteBox } from './promoteBox';
 import { moneyLabel } from './money';
 import { abilityPanel, bindAbilityPanel, fitPanel } from './abilityPanel';
 import { conditionIcon, conditionLabel, esc, fatigueBar, overallBadge, rankBadge, teamChip } from './common';
@@ -74,7 +75,7 @@ export function showPlayer(id: number): void {
       ${p.teamId != null ? `<p class="small">人気 ${starsOf(p)}${p.stars?.length ? `　オールスター ${p.stars.length}回（最近は${p.stars.at(-1)}年）` : ''}</p>` : ''}
       ${mine && p.incentive ? `<p class="small">出来高：${incentiveText(w, p)}で ${moneyLabel(p.incentive.amount)}（${p.incentive.until}年まで。今年は${incentiveNow(w, p)}${INCENTIVES[p.incentive.kind].unit}）</p>` : ''}${mine && p.retiring ? '<p class="small"><b>今季限りでの引退を表明しています</b></p>' : ''}
       ${mine && p.adapt ? `<p class="small ${p.adapt.kind === 'bloom' ? 'up' : 'down'}">${esc(adaptLabel(p))}</p>` : ''}${mine && p.omen ? `<p class="small">${esc(p.omen.say)}</p>` : ''}
-      ${mine ? '' : fitHtml(w, p)}
+      ${mine ? promoteBox(w, p) : fitHtml(w, p)}
       ${free.length ? `<label class="small">背番号 <select id="pp-no">${free.map((n) => `<option value="${n}" ${n === p.no ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}</div>` : ''}
     ${mine ? `<h2>能力と推移</h2><div class="card">${abilityPanel(w, p)}</div>` : ''}
     ${active ? fitPanel(p, mine) : ''}
@@ -90,6 +91,7 @@ export function showPlayer(id: number): void {
     // ほかの全画面（まとめなど）の上に開いていたときは、そちらを残す
     if (!document.querySelector('.lv')) document.body.classList.remove('lv-open');
   });
+  bindPromote(root, w, () => { app.refresh(); showPlayer(id); });
   root.querySelector('#pp-no')?.addEventListener('change', (e) => {
     const why = setNumber(w, p, Number((e.target as HTMLSelectElement).value));
     if (why) return alert(why);

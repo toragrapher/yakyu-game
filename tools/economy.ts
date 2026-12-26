@@ -54,7 +54,7 @@ function negotiateForeigners(): void {
         .map(({ p, v }) => ({ p, v, s: mid(foreignReport(w, p).now) - mid(v.salary) / 6000 })).sort((a, b) => b.s - a.s)[0];
       if (!best) break;
       const salary = Math.round(mid(best.v.salary) * 1.03);
-      if (sendOffer(w, rng, best.p.id, { salary, years: best.v.years ?? 1, bonus: Math.round(best.v.bonus ? mid(best.v.bonus) : salary * 0.2), firstTeam: best.v.firstTeam ?? true })) break;
+      if (sendOffer(w, rng, best.p.id, { salary, years: best.v.years ?? 1, bonus: 0, firstTeam: best.v.firstTeam ?? true })) break;
     }
   } while (waitingTalks(w).length && !passWeek(w));
 }

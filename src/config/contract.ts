@@ -56,3 +56,6 @@ export const IKUSEI_OFFER = {
   old: 0.1,
   max: 0.97,
 };
+
+/** 育成から支配下に上げたときの愛着。他球団は、一軍のいちばん下の選手との差がこの値以内なら上げる */
+export const IKUSEI_PROMOTE = { attachment: 6, gap: 3 } as const;

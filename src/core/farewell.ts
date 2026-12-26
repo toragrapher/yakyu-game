@@ -7,6 +7,7 @@ import {
 import { abilitiesOf } from './abilities';
 import { declinePerYear } from './ageing';
 import { careerOf, hallScore } from './career';
+import { noteFans } from './fanLog';
 import { fullName } from './labels';
 import { shouldRetire } from './offseason/retire';
 import { overall } from './ratings';
@@ -58,6 +59,7 @@ export function holdFarewell(w: World, date: string): void {
     p.retiring!.held = true;
     const more = f ? Math.round(f.light * FAREWELL.light) : 0;
     if (f) f.light += more;
+    noteFans(w, w.userTeamId, 'farewell', 0, more);
     for (const x of w.players) if (x.teamId === w.userTeamId && !x.retired && x.id !== p.id) x.attachment = Math.min(100, x.attachment + FAREWELL.attachment);
     w.season.news.unshift({ date, text: `【引退】${fullName(p)}の引退試合を行いました。ファンが${more.toLocaleString()}人増え、選手たちの愛着も上がりました` });
     (w.moments ??= []).push({ kind: 'farewell', playerId: p.id, date, title: '引退試合', lines: [`${fullName(p)}${p.no != null ? `　背番号${p.no}` : ''}`, careerLine(w, p), `プロ${p.proYears + 1}年間、おつかれさまでした`], say: `${fullName(p)}「最高のファンの前でプレーできて、幸せでした」` });

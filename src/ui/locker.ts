@@ -23,7 +23,9 @@ import { FIT } from '../config/balance';
 import { OFFENSE_NAME, PITCHING_NAME } from '../config/tactics';
 import { fitMark, headCard } from './headCoach';
 import { fitAt, roleFit } from '../core/sim/lineup';
+import { promoteClosed } from '../core/ikusei';
 import { app } from './app';
+import { bindPromote, promoteBox } from './promoteBox';
 import { abilityLine, conditionIcon, esc, fatigueBar, rankBadge } from './common';
 import { attachDnd } from './dnd';
 import { rosterSummary } from './rosterSummary';
@@ -90,12 +92,12 @@ function miniAbilities(p: Player): string {
  * 小さなカード（1人1行）。名前の横に年齢と将来性（ランクのみ）。
  * 打順・ローテなどの番号が付く狭いカードは、年齢を2行目に回して名前を見えるようにする
  */
-function card(p: Player, slot: string, extra = '', draggable = true): string {
+function card(p: Player, slot: string, extra = ''): string {
   const role = p.mainPos === 'P' ? ROLE_LABEL[p.role!].slice(0, 2) : POS_LABEL[p.mainPos];
   const narrow = !!extra;
   const age = `<span class="lk-age">${p.age}歳</span>`;
   const pot = `<span class="lk-pot">将${rankBadge(potentialOverall(p))}</span>`;
-  return `<div class="lk-card ${colorClass(p)} ${selected === slot ? 'lk-sel' : ''} ${p.contract === 'ikusei' ? 'lk-ikusei' : ''} ${p.injury ? 'lk-hurt' : ''}" data-slot="${slot}" ${draggable ? 'data-drag' : ''}>
+  return `<div class="lk-card ${colorClass(p)} ${selected === slot ? 'lk-sel' : ''} ${p.contract === 'ikusei' ? 'lk-ikusei' : ''} ${p.injury ? 'lk-hurt' : ''}" data-slot="${slot}" data-drag>
     ${extra}
     <div class="lk-main"><div class="lk-name"><span class="lk-nm"><span class="lk-fam">${esc(p.familyName)}</span>${narrow ? '' : `<span class="lk-given">${esc(p.givenName.slice(0, 2))}</span>`}</span>${narrow ? '' : age}${pot}</div>
     <div class="lk-sub">${p.foreign ? '<span class="fgn">助</span>' : ''}${narrow ? age : role} <b>${Math.round(overall(p))}</b> ${p.injury ? `<span class="inj">故障 ${p.injury.days}日</span>` : `${conditionIcon(p)} ${fatigueBar(p)}`}</div></div>
@@ -164,8 +166,8 @@ export function renderLocker(el: HTMLElement): void {
         <div class="lk-head">二軍</div>
         ${farmF.filter((p) => p.contract === 'roster').map((p) => card(p, `farm:${p.id}`)).join('')}
         ${dropArea('area:farm', 'ここに置くと二軍へ')}
-        <div class="lk-head muted">育成</div>
-        ${farmF.filter((p) => p.contract === 'ikusei').map((p) => card(p, `farm:${p.id}`, '', false)).join('')}
+        <div class="lk-head muted">育成 <span class="small">${promoteClosed(w) ? '' : '押すと支配下に上げられます'}</span></div>
+        ${farmF.filter((p) => p.contract === 'ikusei').map((p) => card(p, `farm:${p.id}`)).join('')}
       </div>
     </div>`;
   } else {
@@ -187,8 +189,8 @@ export function renderLocker(el: HTMLElement): void {
         <div class="lk-head">二軍</div>
         ${farmP.filter((p) => p.contract === 'roster').map((p) => card(p, `farm:${p.id}`)).join('')}
         ${dropArea('area:farm', 'ここに置くと二軍へ')}
-        <div class="lk-head muted">育成</div>
-        ${farmP.filter((p) => p.contract === 'ikusei').map((p) => card(p, `farm:${p.id}`, '', false)).join('')}
+        <div class="lk-head muted">育成 <span class="small">${promoteClosed(w) ? '' : '押すと支配下に上げられます'}</span></div>
+        ${farmP.filter((p) => p.contract === 'ikusei').map((p) => card(p, `farm:${p.id}`)).join('')}
       </div>
     </div>`;
   }
@@ -200,7 +202,7 @@ export function renderLocker(el: HTMLElement): void {
     const id = playerOf(L, slot);
     if (id != null) {
       const p = pp(id);
-      detail = `<div class="card small lk-detail"><div class="face-row">${faceOf(p, 88)}<div class="grow"><b>${esc(fullName(p))}</b> ${p.age}歳 ${p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos]}${dealLabel(w, p) ? `<div class="small">契約：<b>${dealLabel(w, p)}</b></div>` : ''}<div class="abil">${abilityLine(p)}</div><div>${statShort(p) || '<span class="muted">一軍の成績なし</span>'}</div>${p.injury ? `<div class="lose">${esc(p.injury.name)}で離脱中（復帰まで約${p.injury.days}日）</div>` : ''}</div></div><div class="row"><span class="muted grow">入れ替える相手を押すか、長押しして重ねてください。</span><button class="sub" data-player="${p.id}">選手のページ</button></div></div>`;
+      detail = `<div class="card small lk-detail"><div class="face-row">${faceOf(p, 88)}<div class="grow"><b>${esc(fullName(p))}</b> ${p.age}歳 ${p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos]}${dealLabel(w, p) ? `<div class="small">契約：<b>${dealLabel(w, p)}</b></div>` : ''}<div class="abil">${abilityLine(p)}</div><div>${statShort(p) || '<span class="muted">一軍の成績なし</span>'}</div>${p.injury ? `<div class="lose">${esc(p.injury.name)}で離脱中（復帰まで約${p.injury.days}日）</div>` : ''}</div></div>${promoteBox(w, p)}<div class="row"><span class="muted grow">${p.contract === 'ikusei' ? '育成選手は、二軍の試合にだけ出られます。' : '入れ替える相手を押すか、長押しして重ねてください。'}</span><button class="sub" data-player="${p.id}">選手のページ</button></div></div>`;
     }
   }
 
@@ -252,6 +254,8 @@ export function renderLocker(el: HTMLElement): void {
     selected = null;
     after();
   };
+  bindPromote(el, w, () => { selected = null; after(); });
+  const ikuseiAt = (slot: string) => { const id = slot.startsWith('area') ? null : playerOf(L, parseSlot(slot)); return id != null && pp(id).contract === 'ikusei'; };
   attachDnd(el, {
     onDrop: doSwap,
     onHold: (slot) => {
@@ -268,6 +272,11 @@ export function renderLocker(el: HTMLElement): void {
         after();
       } else if (selected === slot) {
         selected = null;
+        after();
+      } else if (ikuseiAt(selected) || ikuseiAt(slot)) {
+        // 育成選手は入れ替えられないので、選び直すだけにする
+        selected = slot.startsWith('area') ? null : slot;
+        message = '';
         after();
       } else doSwap(selected, slot);
     },

@@ -13,7 +13,7 @@ import { talkOf, wishView } from '../core/negotiation';
 import { moneyLabel } from './money';
 import { fitHtml } from './playerPage';
 import { bindMoneyInputs } from './moneyInput';
-import { bindOffBar, bindTalks, deadlineNotice, offBar, talkHtml } from './negotiation';
+import { bindOffBar, bindTalks, deadlineNotice, offBar, talkHtml, talkResults } from './negotiation';
 import { reportAbilities } from './report';
 
 let kind: 'all' | 'P' | 'IF' | 'OF' = 'all';
@@ -37,6 +37,7 @@ export function renderForeignTab(w: World): string {
       <div class="row small" style="justify-content:space-between"><span>使える資金</span><b>${moneyLabel(funds)}</b></div>
       ${closed ? `<p class="lose small">${closed}</p>` : ''}
     </div>
+    ${talkResults(w, 'foreign')}
     ${!w.foreign?.candidates.length ? '<div class="card"><p class="muted">今、候補はいません。年度を締めると、新しい候補が出ます。</p></div>' : `
     <h2>候補（${cands.length}人）</h2>
     <p class="muted small">能力は報告の幅です。海外のスカウトとデータ分析室で狭まり、相手の希望もくわしくわかるようになります。希望額は評判で決まるので、実力とずれることがあります。待っている間に、ほかの球団に決まることもあります。</p>

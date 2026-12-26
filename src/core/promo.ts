@@ -1,5 +1,6 @@
 // ファンづくり：イベント試合の年間の予定、広告、地域とのつながり（全球団同じ。他球団の分は画面に出さない）
 import { AD, EVENT_BEST, EVENT_GAMES, EVENT_MANY, EVENT_MONTHS, EVENT_REPEAT, EVENTS, LOCAL, PROMO_MAX, TV, type EventKey } from '../config/revenue';
+import { noteFans } from './fanLog';
 import { availableFunds } from './finance';
 import { monthOf } from './season/dates';
 import type { Promo, World } from './season/types';
@@ -42,8 +43,14 @@ export function monthlyPromo(w: World): void {
     const f = w.fans?.[t.id];
     if (!f) continue;
     const p = promoOf(w, t.id);
-    f.light += AD.light[p?.ad ?? 0] + (t.id === w.userTeamId && w.revenue?.tv && w.revenue.tv.until >= w.season.year ? TV[w.revenue.tv.kind].light : 0);
-    f.core += LOCAL.core[p?.local ?? 0];
+    const ad = AD.light[p?.ad ?? 0];
+    const tv = t.id === w.userTeamId && w.revenue?.tv && w.revenue.tv.until >= w.season.year ? TV[w.revenue.tv.kind].light : 0;
+    const local = LOCAL.core[p?.local ?? 0];
+    f.light += ad + tv;
+    f.core += local;
+    noteFans(w, t.id, 'ad', 0, ad);
+    noteFans(w, t.id, 'tv', 0, tv);
+    noteFans(w, t.id, 'local', local, 0);
   }
 }
 export const promoCost = (w: World, teamId: number) => ({ ad: AD.cost[promoOf(w, teamId)?.ad ?? 0], local: LOCAL.cost[promoOf(w, teamId)?.local ?? 0] });

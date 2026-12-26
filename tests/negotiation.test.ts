@@ -4,7 +4,7 @@ import { buyout, dealLeft, setDeal } from '../src/core/deal';
 import { availableFunds } from '../src/core/finance';
 import { marketClosed, refreshForeignPool } from '../src/core/foreign';
 import { commitLocker, openLocker, brokenPromises, swapSlots } from '../src/core/locker';
-import { knowledge, processTalks, satisfaction, sendOffer, waitingTalks, wishOf, wishView, withdrawOffer } from '../src/core/negotiation';
+import { autoBonus, knowledge, processTalks, satisfaction, sendOffer, waitingTalks, wishOf, wishView, withdrawOffer } from '../src/core/negotiation';
 import { autoActive, autoFa, closeYear, finishCamp, finishContracts, finishRoster, makeOffer, passWeek, releasePlayer } from '../src/core/offseason/offseason';
 import { Rng } from '../src/core/rng';
 import { advanceDay, advanceDays, createWorld } from '../src/core/season/advance';
@@ -53,7 +53,6 @@ describe('交渉', () => {
         const wish = wishOf(w, p.id);
         expect(v.salary[0]).toBeLessThanOrEqual(wish.salary);
         expect(v.salary[1]).toBeGreaterThanOrEqual(wish.salary);
-        if (v.bonus) { expect(v.bonus[0]).toBeLessThanOrEqual(wish.bonus); expect(v.bonus[1]).toBeGreaterThanOrEqual(wish.bonus); }
         width += (v.salary[1] - v.salary[0]) / wish.salary;
         expect(v.years != null).toBe(scouts >= 2);
         expect(v.outlook).toBe(scouts >= 4);
@@ -75,7 +74,9 @@ describe('交渉', () => {
     const days = daysBetween(talk.sent, talk.due);
     expect(days).toBeGreaterThanOrEqual(5);
     expect(days).toBeLessThanOrEqual(9);
-    expect(availableFunds(w)).toBe(funds - t.salary - t.bonus);
+    // 契約金は、出した値に関係なく年俸の20%になる
+    expect(talk.terms.bonus).toBe(autoBonus('foreign', t.salary));
+    expect(availableFunds(w)).toBe(funds - t.salary - talk.terms.bonus);
     expect(sendOffer(w, rng, a.id, t)).toContain('回答待ち');
     // 残りの資金を超える条件は、別の選手にも出せない
     expect(sendOffer(w, rng, b.id, { ...t, salary: availableFunds(w) + 1 })).toContain('資金');

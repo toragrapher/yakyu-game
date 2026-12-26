@@ -92,7 +92,7 @@ export function refreshInterest(w: World, rng: Rng): void {
 
 /** 画面で発表する出来事をためる */
 export function noteMarket(w: World, e: MarketEvent): void {
-  if (w.offseason) (w.offseason.events ??= []).push(e);
+  ((w.offseason ?? w.season).events ??= []).push(e);
 }
 
 /** 他球団が契約する */

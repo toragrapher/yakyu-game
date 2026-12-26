@@ -17,6 +17,8 @@ import { ALLSTAR_VOTE_MONTH } from '../../config/festival';
 import { playAllstar, selectAllstars, type AllstarGame } from '../allstar';
 import { rivalFans, rivalGame, rivalMonth } from '../rivalry';
 import { setLeagueLevel } from '../leagueLevel';
+import { noteFans, openFanLog } from '../fanLog';
+import { aiPromote } from '../ikusei';
 import { monthlyFame, refreshFame } from '../fame';
 import { aiPromo, eventOn, monthlyPromo } from '../promo';
 import { announceRetirements, holdFarewell } from '../farewell';
@@ -126,6 +128,7 @@ export function createWorld(seed: number, config: LeagueConfig, year: number, us
   refreshFame(w);
   if (firstYear) startFirstYearHook?.(w);
   else {
+    openFanLog(w);
     setLeagueLevel(w);
     aiPromo(w);
     chooseAiTactics(w, new Rng((seed ^ 0x7ac7) >>> 0));
@@ -255,7 +258,7 @@ export function afterFirstTeamGame(w: World, r: GameResult, date: string, label 
   // イベント試合で、ファンが増える
   const event = eventOn(w, r.homeId, date);
   const fans = w.fans?.[r.homeId];
-  if (event && fans) { fans.light += event.light; fans.core += event.core; if (r.homeId === w.userTeamId) fanDelta[1] += event.light + event.core; }
+  if (event && fans) { fans.light += event.light; fans.core += event.core; noteFans(w, r.homeId, 'event', event.core, event.light); if (r.homeId === w.userTeamId) fanDelta[1] += event.light + event.core; }
   if (!label && (r.homeId === w.userTeamId || r.awayId === w.userTeamId)) {
     const h = ((w.season.h2h ??= {})[r.homeId === w.userTeamId ? r.awayId : r.homeId] ??= [0, 0, 0]);
     h[{ W: 0, L: 1, T: 2 }[res(r.homeId === w.userTeamId ? 1 : 0)]]++;
@@ -326,6 +329,7 @@ export function advanceDay(w: World, keepResult = false): DayOutcome | null {
     logMonth(w, day.date);
     aiForeignMonthly(w, rng, day.date);
     monthlyTradeOffers(w, rng);
+    aiPromote(w, day.date);
     monthlyRequest(w, rng, day.date);
     announceRetirements(w, day.date);
     rivalMonth(w, day.date);

@@ -3,17 +3,21 @@ import { DEAL_MAX_YEARS } from '../config/deal';
 import { DEADLINE_NOTICE, OFF_CALENDAR } from '../config/calendar';
 import { MAX_TRIES } from '../config/negotiation';
 import { daysToDeadline } from '../core/foreign';
-import { outlook, priorityText, sendOffer, talkOf, target, waitingTalks, wishView, withdrawOffer } from '../core/negotiation';
+import { autoBonus, outlook, priorityText, sendOffer, talkOf, target, waitingTalks, wishView, withdrawOffer } from '../core/negotiation';
 import { passWeek } from '../core/offseason/offseason';
 import { phaseTo } from '../core/calendar';
 import { Rng } from '../core/rng';
 import { dateLabel, daysBetween } from '../core/season/dates';
-import type { Terms, World } from '../core/season/types';
+import type { Talk, Terms, World } from '../core/season/types';
 import { endSkip, startSkip } from '../core/skipSummary';
 import { app } from './app';
 import { esc } from './common';
 import { moneyLabel, moneyShort } from './money';
 import { moneyInput, readMoney } from './moneyInput';
+import { faceOf } from './face';
+import { playerLink } from './playerPage';
+import { joinedTeam, marksHtml, resultBadge } from './talkResult';
+import { termsText } from './terms';
 import { runMarketShow, takeMarketEvents } from './marketShow';
 import { MIN_SALARY_IKUSEI } from '../config/budget';
 import { INCENTIVES, type IncentiveKind } from '../config/relations';
@@ -35,24 +39,30 @@ export function draftOf(w: World, id: number): Terms {
   if (!d) {
     const v = wishView(w, id);
     const old = talkOf(w, id)?.terms;
-    d = old ? { ...old, ...(old.incentive ? { incentive: { ...old.incentive } } : {}) } : { salary: mid(v.salary), years: v.years ?? 1, bonus: v.bonus ? mid(v.bonus) : 0, firstTeam: v.firstTeam ?? false };
+    d = old ? { ...old, ...(old.incentive ? { incentive: { ...old.incentive } } : {}) } : { salary: mid(v.salary), years: v.years ?? 1, bonus: 0, firstTeam: v.firstTeam ?? false };
     drafts.set(id, d);
   }
   return d;
 }
 export const clearDraft = (id: number) => drafts.delete(id);
 
-const termsText = (t: Terms) => t.ikusei ? `育成契約（年俸${moneyLabel(MIN_SALARY_IKUSEI)}）` : `年俸${moneyLabel(t.salary)}・${t.years}年${t.bonus ? `・契約金${moneyLabel(t.bonus)}` : ''}${t.firstTeam ? '・一軍確約' : ''}${t.incentive ? `・出来高${moneyLabel(t.incentive.amount)}（${INCENTIVES[t.incentive.kind].label}）` : ''}`;
 
 /** 相手の希望（スカウトとデータ分析室の力で、わかることが増える） */
 export function wishHtml(w: World, id: number): string {
   const v = wishView(w, id);
   const unknown = '<span class="muted">不明</span>';
-  return `<div class="ng-wish"><span>希望の年俸 <b>${range(v.salary)}</b></span><span>年数 ${v.years ? `<b>${v.years}年</b>` : unknown}</span><span>契約金 ${v.bonus ? `<b>${range(v.bonus)}</b>` : unknown}</span>
+  return `<div class="ng-wish"><span>希望の年俸 <b>${range(v.salary)}</b></span><span>年数 ${v.years ? `<b>${v.years}年</b>` : unknown}</span>
     <span>一軍確約 ${v.firstTeam == null ? unknown : `<b>${v.firstTeam ? '望んでいる' : 'こだわらない'}</b>`}</span><span>重く見ること ${v.priority ? `<b>${priorityText(v.priority)}</b>` : unknown}</span></div>`;
 }
 
-/** 条件の入力欄（年俸・年数・契約金・一軍確約） */
+/** 自動で決まる契約金（ない相手には出さない） */
+function bonusHtml(w: World, id: number): string {
+  const kind = target(w, id)?.kind;
+  return kind === 'foreign' || kind === 'fa' ? `<span class="small" data-ng-bonus="${id}">${bonusText(w, id)}</span>` : '';
+}
+const bonusText = (w: World, id: number) => { const b = autoBonus(target(w, id)!.kind, draftOf(w, id).salary); return `契約金 <b>${moneyLabel(b)}</b><span class="muted">（年俸に合わせて自動）</span>`; };
+
+/** 条件の入力欄（年俸・年数・一軍確約・出来高） */
 export function termsInputs(w: World, id: number, withSalary = true): string {
   const d = draftOf(w, id);
   const free = target(w, id)?.kind === 'free';
@@ -61,7 +71,7 @@ export function termsInputs(w: World, id: number, withSalary = true): string {
   return `<div class="ng-in">${kind}
     ${withSalary ? `<label>年俸 ${moneyInput(`data-ng-s="${id}"`, d.salary, '6.5em')}万円</label>` : ''}
     <label>年数 <select data-ng-y="${id}">${Array.from({ length: DEAL_MAX_YEARS }, (_, i) => `<option value="${i + 1}" ${d.years === i + 1 ? 'selected' : ''}>${i + 1}年</option>`).join('')}</select></label>
-    <label>契約金 ${moneyInput(`data-ng-b="${id}"`, d.bonus, '6em')}万円</label>
+    ${withSalary ? bonusHtml(w, id) : ''}
     <label><input type="checkbox" data-ng-f="${id}" ${d.firstTeam ? 'checked' : ''}> 一軍確約</label>
     <label>出来高 <select data-ng-k="${id}"><option value="">なし</option>${incentiveKinds(target(w, id)!.p).map((k) => `<option value="${k}" ${d.incentive?.kind === k ? 'selected' : ''}>${INCENTIVES[k].label}</option>`).join('')}</select></label>
     ${d.incentive && seasonPart(w) < 1 && d.incentive.kind !== 'title' ? `<span class="small muted">途中の入団なので、今年は${needOf(d.incentive.kind, seasonPart(w))}${INCENTIVES[d.incentive.kind].unit}で達成です。</span>` : ''}
@@ -83,6 +93,8 @@ function outlookText(w: World, id: number, salary?: number): string {
 export function updateOutlook(el: HTMLElement, w: World, id: number): void {
   const box = el.querySelector(`[data-ng-look="${id}"]`);
   const offer = el.querySelector<HTMLInputElement>(`[data-offer="${id}"]`);
+  const bonus = el.querySelector(`[data-ng-bonus="${id}"]`);
+  if (bonus) bonus.innerHTML = bonusText(w, id);
   if (box) box.innerHTML = outlookText(w, id, offer ? readMoney(offer.value) : undefined);
 }
 
@@ -92,9 +104,9 @@ export function talkHtml(w: World, id: number, closed: boolean): string {
   if (t?.status === 'waiting') {
     return `<div class="ng-box ng-wait"><b>回答待ち</b>（${dateLabel(t.due)}ごろまで）<div class="small">${termsText(t.terms)}</div><button class="sub" data-ng-back="${id}">取り下げる</button></div>`;
   }
-  if (t && (t.status === 'over' || t.status === 'signed')) return `<div class="ng-box small">${esc(t.message)}</div>`;
+  if (t && (t.status === 'over' || t.status === 'signed')) return `<div class="ng-box small">${resultBadge(w, t)} ${esc(t.message)}<div class="muted">出した条件：${termsText(t.terms)}</div>${marksHtml(t.marks)}</div>`;
   if (!target(w, id)) return '';
-  const said = t?.status === 'counter' ? `<div class="ng-box ng-say">${esc(t.message)}<div class="small muted">前の条件：${termsText(t.terms)}（${t.tries}/${MAX_TRIES}回）</div></div>` : '';
+  const said = t?.status === 'counter' ? `<div class="ng-box ng-say">${resultBadge(w, t)} ${esc(t.message)}${marksHtml(t.marks)}<div class="small muted">前の条件：${termsText(t.terms)}（${t.tries}/${MAX_TRIES}回）</div></div>` : '';
   if (closed) return wishHtml(w, id) + said;
   if (openId !== id) return `${wishHtml(w, id)}${said}<button data-ng-open="${id}">${t ? '条件を出し直す' : '交渉する'}</button>`;
   return `${wishHtml(w, id)}${said}<div class="ng-box">${termsInputs(w, id)}${outlookHtml(w, id)}
@@ -108,7 +120,6 @@ export function bindTerms(el: HTMLElement, w: World): void {
   // 金額は打つたびに覚える。「入力が終わった」合図（change）は、区切りを入れ直す欄ではiPhoneのSafariで出ないので頼らない
   const typed = (sel: string, fn: (x: HTMLInputElement) => number) => el.querySelectorAll<HTMLInputElement>(sel).forEach((x) => x.addEventListener('input', () => updateOutlook(el, w, fn(x))));
   typed('[data-ng-s]', (x) => { const id = Number(x.dataset.ngS); draftOf(w, id).salary = readMoney(x.value); return id; });
-  typed('[data-ng-b]', (x) => { const id = Number(x.dataset.ngB); draftOf(w, id).bonus = readMoney(x.value); return id; });
   on('[data-ng-i]', (x) => { const d = draftOf(w, Number(x.dataset.ngI)); if (x.value) d.ikusei = true; else delete d.ikusei; });
   typed('[data-ng-m]', (x) => { const id = Number(x.dataset.ngM); const c = draftOf(w, id).incentive; if (c) c.amount = readMoney(x.value); return id; });
   on('[data-ng-k]', (x) => { const d = draftOf(w, Number(x.dataset.ngK)); if (x.value) d.incentive = { kind: x.value as IncentiveKind, amount: d.incentive?.amount || Math.max(100, Math.round(d.salary * 0.2 / 100) * 100) }; else delete d.incentive; });
@@ -116,16 +127,37 @@ export function bindTerms(el: HTMLElement, w: World): void {
   on('[data-ng-f]', (x) => { draftOf(w, Number(x.dataset.ngF)).firstTeam = x.checked; });
 }
 
+/** 交渉の経過と結果の一覧（候補から消えた選手の分も残す）。回答待ち・話し合いの続くものを上に、終わったものは新しい順 */
+export function talkResults(w: World, kind: Talk['kind']): string {
+  const order = { counter: 0, waiting: 1, signed: 2, over: 2 } as const;
+  const list = Object.values(w.talks ?? {}).filter((t) => t.kind === kind).sort((a, b) => order[a.status] - order[b.status] || (b.closed ?? b.sent).localeCompare(a.closed ?? a.sent));
+  if (!list.length) return '';
+  const n = (st: Talk['status']) => list.filter((t) => t.status === st).length;
+  return `<h2>交渉の経過と結果（${list.length}人）</h2><div class="card"><p class="small">合意 <b>${n('signed')}</b>・話し合い中 <b>${n('counter')}</b>・回答待ち <b>${n('waiting')}</b>・終わった交渉 <b>${n('over')}</b></p>
+    ${list.map((t) => {
+      const p = w.players.find((x) => x.id === t.playerId) ?? w.foreign?.candidates.find((x) => x.id === t.playerId);
+      return `<div class="prow ng-row">${p ? faceOf(p) : ''}<div class="grow"><div>${p && p.teamId != null ? playerLink(p) : `<b>${esc(t.name)}</b>`} ${joinedTeam(w, t)}</div><div>${resultBadge(w, t)} <span class="muted small">${t.status === 'waiting' ? `${dateLabel(t.due)}ごろまでに回答` : t.closed ? dateLabel(t.closed) : ''}</span></div>
+        ${t.message && t.status !== 'waiting' ? `<div class="small">${esc(t.message)}</div>` : ''}<div class="small muted">条件：${termsText(t.terms)}</div>${t.status === 'waiting' ? '' : marksHtml(t.marks)}
+        ${t.status === 'counter' && target(w, t.playerId) ? `<button class="sub" data-ng-jump="${t.playerId}" style="margin-top:6px">条件を出し直す</button>` : ''}</div></div>`;
+    }).join('')}</div>`;
+}
+
 export function bindTalks(el: HTMLElement, w: World): void {
   const on = (sel: string, fn: (b: HTMLElement) => void) => el.querySelectorAll<HTMLElement>(sel).forEach((b) => b.addEventListener('click', () => { fn(b); app.refresh(); }));
   bindTerms(el, w);
   on('[data-ng-open]', (b) => { openId = Number(b.dataset.ngOpen); });
   on('[data-ng-close]', () => { openId = null; });
+  el.querySelectorAll<HTMLElement>('[data-ng-jump]').forEach((b) => b.addEventListener('click', () => {
+    openId = Number(b.dataset.ngJump);
+    app.refresh();
+    document.querySelector(`[data-ng-send="${openId}"]`)?.closest('.ng-row')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }));
   on('[data-ng-back]', (b) => { if (confirm('出している条件を取り下げますか？')) withdrawOffer(w, Number(b.dataset.ngBack)); });
   on('[data-ng-send]', (b) => {
     const id = Number(b.dataset.ngSend);
     const d = draftOf(w, id);
     const x = target(w, id);
+    if (x) d.bonus = d.ikusei ? 0 : autoBonus(x.kind, d.salary);
     if (!x || !confirm(`この条件を出しますか？\n${termsText(d)}${d.years > 1 ? `\n${d.years}年の間、年俸は変わりません。途中で自由契約にすると、残りの年俸を払います。` : ''}${d.incentive ? `\n出来高：達成した年度の終わりに払います。達成しなければ払いません。` : ''}${d.firstTeam ? '\n一軍確約：二軍に落とすと、違約金などの代償があります。' : ''}`)) return;
     const rng = new Rng(0);
     rng.state = w.rngState;
@@ -172,5 +204,5 @@ export function bindOffBar(el: HTMLElement, w: World): void {
 export function deadlineNotice(w: World): string {
   const n = daysToDeadline(w);
   if (n == null || n > DEADLINE_NOTICE) return '';
-  return `<div class="card small dl-note">助っ人の交渉とトレードの期限（${w.offseason ? '1月31日' : '7月31日'}）まで、<b>${n === 0 ? '今日が最後' : `あと${n}日`}</b>です。交渉の回答には5〜9日かかります。</div>`;
+  return `<div class="card small dl-note">助っ人の交渉・トレード${w.offseason ? '' : '・育成選手の支配下登録'}の期限（${w.offseason ? '1月31日' : '7月31日'}）まで、<b>${n === 0 ? '今日が最後' : `あと${n}日`}</b>です。交渉の回答には5〜9日かかります。</div>`;
 }

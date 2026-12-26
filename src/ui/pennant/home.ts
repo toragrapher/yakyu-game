@@ -45,6 +45,9 @@ import { parkShort } from '../ballpark';
 import { EVENTS } from '../../config/revenue';
 import { openClubTab } from '../club';
 import { allstarCard, bindAllstar, rivalLine } from '../festival';
+import { fanRows } from '../../core/fanLog';
+import { fanTable } from '../fanCard';
+import { runMarketShow, takeMarketEvents } from '../marketShow';
 import { bindSalesNotice, salesNotice } from '../sales';
 import { bindHeadNotice, headNotice } from '../headCoach';
 import { bindRequests, requestCards } from '../requests';
@@ -259,8 +262,14 @@ function run(days: number | 'end'): void {
     }
     app.refresh();
     if (!finished) setTimeout(tick, 0);
-    else if (days !== 1) showSkipSummary(endSkip(w, start), stopped.length ? `${stopped.join('。')}。ここで止まりました` : '');
-    else if (played) playLive();
+    else {
+      // 届いた交渉の回答を先に1件ずつ見せ、その後でまとめか試合速報を出す
+      const sum = days !== 1 ? endSkip(w, start) : null;
+      void runMarketShow(w, takeMarketEvents(w)).then(() => {
+        if (sum) showSkipSummary(sum, stopped.length ? `${stopped.join('。')}。ここで止まりました` : '');
+        else if (played) playLive();
+      });
+    }
   };
   tick();
 }
@@ -404,7 +413,10 @@ function yearSummary(w: World): string {
   const report = kept.length ? `<h2>成長レポート（総合の変化）</h2><div class="card"><table class="box">
     <tr><th class="tl">伸びた選手</th><th>総合</th><th>変化</th></tr>${ups.map(gRow).join('') || '<tr><td class="tl muted" colspan="3">いません</td></tr>'}
     <tr><th class="tl">落ちた選手</th><th>総合</th><th>変化</th></tr>${downs.map(gRow).join('') || '<tr><td class="tl muted" colspan="3">いません</td></tr>'}</table></div>` : '';
-  return `${ownerResult(w)}${report}${awards}
+  const log = w.season.fanLog;
+  const f = w.fans?.[w.userTeamId];
+  const fans = log && f && !off.firstYear ? `<h2>${off.year}年のファンの動き</h2><div class="card">${fanTable(log.from, [f.core, f.light], fanRows(log))}${log.partial ? '<p class="muted small">この年は、途中から記録しています。</p>' : ''}<p class="muted small">年度を締めるとき、ライト層の5%がコア層に移ります。コア層は、毎年3%が自然に離れます。</p></div>` : '';
+  return `${ownerResult(w)}${report}${fans}${awards}
     ${off.fanLoss?.length ? `<h2>選手の扱いで離れたファン</h2><div class="card small">${off.fanLoss.map((x) => `<div>${esc(x.text)}：コア層 <span class="lose">−${x.lost.toLocaleString()}人</span></div>`).join('')}</div>` : ''}
     <h2>引退</h2><div class="card small">${mineRetired.length ? mineRetired.map((r) => `<div>${esc(r.name)}（${r.age}歳・${esc(r.note)}）</div>`).join('') : '<p class="muted">自球団の引退選手はいません。</p>'}
       <p class="muted">リーグ全体で${off.retired.length}人が引退しました。</p></div>

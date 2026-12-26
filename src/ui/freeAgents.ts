@@ -17,7 +17,7 @@ import { esc } from './common';
 import { faceOf } from './face';
 import { moneyLabel } from './money';
 import { bindMoneyInputs } from './moneyInput';
-import { bindOffBar, bindTalks, offBar, talkHtml } from './negotiation';
+import { bindOffBar, bindTalks, offBar, talkHtml, talkResults } from './negotiation';
 import { fitHtml } from './playerPage';
 import { reportAbilities } from './report';
 
@@ -60,6 +60,7 @@ export function renderFreeTab(w: World): string {
       <p class="muted small">上は、開幕に必要な人数（今／必要）です。支配下だけでも投手${OPENING_MIN.roster.P}人・捕手${OPENING_MIN.roster.C}人・ほかの野手${OPENING_MIN.roster.F}人以上が必要で、支配下は${ROSTER_LIMIT}人まで（今${userRosterCount(w).roster}人）です。</p>
       ${last ? (short ? '<p class="small lose">もう回答が期限に間に合いません。足りない分は、残った選手をその場で獲れます。</p><button id="fr-fill" style="width:100%">足りない分をその場で獲る</button>' : '<p class="small">もう回答が期限に間に合わないので、新しい条件は出せません。</p>') : `<button class="sub" id="fr-suggest" style="width:100%" ${short ? '' : 'disabled'}>${short ? '足りない人数分をおまかせで選ぶ' : '必要な人数はそろっています'}</button>`}
     </div>
+    ${talkResults(w, 'free')}
     ${last ? '' : `<div class="card mk-bulk"><div class="row" style="justify-content:space-between"><b>まとめて条件を出す</b><span class="small">選んだ選手 <b>${chosen.size}人</b></span></div>
       <div class="row" style="margin-top:6px"><label class="small">契約 <select id="fr-kind"><option value="" ${ikusei ? '' : 'selected'}>支配下</option><option value="1" ${ikusei ? 'selected' : ''}>育成</option></select></label>
         ${ikusei ? '' : `<label class="small">年俸 <select id="fr-cut">${BULK_CUTS.map((c) => `<option value="${c}" ${c === cut ? 'selected' : ''}>${c ? `希望から−${Math.round(c * 100)}%` : '希望額どおり'}</option>`).join('')}</select></label>`}</div>

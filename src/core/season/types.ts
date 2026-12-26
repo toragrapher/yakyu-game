@@ -8,6 +8,7 @@ import type { StopKey } from '../../config/owner';
 import type { FacilityKey } from '../../config/facilities';
 import type { SeatKey } from '../../config/gate';
 import type { LineupPos } from '../sim/types';
+import type { FanCause } from '../fanLog';
 import type { LevelShift } from '../../config/balance';
 import type { SiteKey } from '../../config/ballpark';
 import type { EventKey, PriceKey, TvKind } from '../../config/revenue';
@@ -99,6 +100,13 @@ export interface GateTotals {
   ticket: number;
   goods: number;
   cost: number;
+}
+
+/** ファンの増減の記録（[コア層, ライト層]。partial は、年の途中から数え始めたもの） */
+export interface FanLog {
+  from: [number, number];
+  by: Partial<Record<FanCause, [number, number]>>;
+  partial?: boolean;
 }
 
 export interface Fans {
@@ -212,6 +220,10 @@ export interface SeasonState {
   gate?: Record<number, GateTotals>;
   /** 連勝（プラス）・連敗（マイナス）。球団ごと */
   streak?: Record<number, number>;
+  /** シーズン中に届いた交渉の結果（まだ見せていないもの） */
+  events?: MarketEvent[];
+  /** 自球団のファンの増減の記録 */
+  fanLog?: FanLog;
   /** 今年のリーグの水準（開幕のときに決める。ない年は補正なし） */
   level?: LevelShift;
   /** オールスター */
@@ -376,7 +388,13 @@ export interface Talk {
   message: string;
   /** 回答を待つ間、使える資金から引いておく額 */
   hold: number;
+  /** 回答が来た日、条件ごとの反応、決まった球団（決まっていなければなし） */
+  closed?: string;
+  marks?: ReplyMark[];
+  to?: number;
 }
+/** 出した条件への反応（◎とても良い・○良い・△物足りない・×足りない） */
+export interface ReplyMark { label: string; mark: '◎' | '○' | '△' | '×'; }
 
 /** FA市場 */
 export interface FaState {
@@ -638,6 +656,11 @@ export interface MarketEvent {
   /** 自球団が条件を出していたか */
   mine: boolean;
   message?: string;
+  /** 自球団の交渉なら、出した条件・反応・回答の種類・出した回数 */
+  terms?: Terms;
+  marks?: ReplyMark[];
+  status?: Talk['status'];
+  tries?: number;
 }
 
 /** 記録の1件（v は値。y は年度） */

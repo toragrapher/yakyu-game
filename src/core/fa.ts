@@ -13,6 +13,7 @@ import { worthKeeping } from './aiClub';
 import { AI_INCENTIVE } from '../config/relations';
 import { incentiveKinds, setIncentive } from './incentive';
 import { clubPay } from './clubs';
+import { autoBonus } from './negotiation';
 import { availableFunds, pay } from './finance';
 import { noteMarket } from './freeAgents';
 import { fullName } from './labels';
@@ -193,6 +194,7 @@ function decideFa(w: World, rng: Rng, playerId: number, mine: number | null = nu
   if (best.teamId !== w.userTeamId) {
     const years = rng.int(...AI_FA_YEARS.find(([age]) => p.age <= age)![1]);
     setDeal(w, p, years);
+    if (best.teamId !== info.from) clubPay(w, best.teamId, 'market', -autoBonus('fa', p.salary));
     // 他球団も、年俸を少し抑えて出来高を付けることがある
     if (rng.chance(AI_INCENTIVE.chance)) {
       p.salary = x.salary = Math.round((p.salary * (1 - AI_INCENTIVE.discount)) / 10) * 10;

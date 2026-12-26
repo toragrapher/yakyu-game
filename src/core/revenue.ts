@@ -4,6 +4,7 @@ import {
   COMPANIES, FAN_CLUB, NAMING, OTHER_CONTRACTS, SEASON_SEAT, SHARE, SPONSOR_AUTO, SPONSOR_PLANS, SPONSOR_STD, TV, type PriceKey, type TvKind,
 } from '../config/revenue';
 import { nextYear } from './deal';
+import { noteFans } from './fanLog';
 import { fansOf } from './gate';
 import { Rng } from './rng';
 import { rankOfTeam } from './season/standings';
@@ -104,6 +105,7 @@ export function sellNaming(w: World, i: number): string | null {
   const f = w.fans?.[t.id];
   const lost = f ? [Math.round(f.core * NAMING.lose.core), Math.round(f.light * NAMING.lose.light)] : [0, 0];
   if (f) { f.core -= lost[0]; f.light -= lost[1]; }
+  noteFans(w, t.id, 'naming', -lost[0], -lost[1]);
   revenueOf(w).naming = { name: o.name, short: o.short, yearly: o.yearly, until: nextYear(w) + o.years - 1 };
   t.stadium.base ??= t.stadium.name;
   t.stadium.name = parkName(o.short, t.stadium.dome);
@@ -140,7 +142,10 @@ export function openRevenue(w: World): void {
 export function yearEndRevenue(w: World): void {
   const f = w.fans?.[w.userTeamId];
   const r = w.revenue;
-  if (f && r) f.core = Math.round(f.core * (1 + SEASON_SEAT.core[r.seat] + FAN_CLUB.core[r.club]));
+  if (!f || !r) return;
+  const core = Math.round(f.core * (1 + SEASON_SEAT.core[r.seat] + FAN_CLUB.core[r.club]));
+  noteFans(w, w.userTeamId, 'price', core - f.core, 0);
+  f.core = core;
 }
 /** オフに、選んでいない契約があるか */
 export const pendingContracts = (w: World): string[] => (w.offseason && w.finance ? [...(currentTv(w) ? [] : ['放映権']), ...(currentSponsor(w) ? [] : ['スポンサー'])] : []);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FOREIGN_FIRST_TEAM_LIMIT, ROSTER_LIMIT } from '../src/config/league';
-import { processTalks, sendOffer } from '../src/core/negotiation';
+import { autoBonus, processTalks, sendOffer } from '../src/core/negotiation';
 import { foreignCount, marketClosed, refreshForeignPool } from '../src/core/foreign';
 import { openLocker, lockerProblem } from '../src/core/locker';
 import { Rng } from '../src/core/rng';
@@ -43,7 +43,7 @@ describe('助っ人外国人', () => {
     const before = w.finance!.balance;
     processTalks(w, rng, '2027-05-01');
     expect(w.talks![p.id].status).toBe('signed');
-    expect(w.finance!.balance).toBe(before - terms.bonus);
+    expect(w.finance!.balance).toBe(before - autoBonus('foreign', terms.salary));
     expect(p.salary).toBe(terms.salary);
     expect(foreignCount(w, w.userTeamId)).toBe(n + 1);
     expect(w.foreign!.candidates.some((x) => x.id === p.id)).toBe(false);

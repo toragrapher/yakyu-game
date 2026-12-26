@@ -4,6 +4,7 @@ import { addAlumni, joinAlumni } from '../farewell';
 import { setIncentive, settleIncentives } from '../incentive';
 import { closeContractRequests, openingRequests } from '../requests';
 import { refreshFame } from '../fame';
+import { openFanLog } from '../fanLog';
 import { setLeagueLevel } from '../leagueLevel';
 import { openRivals } from '../rivalry';
 import { aiPromo } from '../promo';
@@ -449,16 +450,6 @@ export function demoteToIkusei(w: World, id: number): string | null {
   return null;
 }
 
-/** 育成選手を支配下に上げる */
-export function promoteIkusei(w: World, id: number): string | null {
-  const p = w.players.find((x) => x.id === id)!;
-  if (p.contract !== 'ikusei') return '育成選手ではありません';
-  if (userRosterCount(w).roster >= ROSTER_LIMIT) return `支配下は${ROSTER_LIMIT}人までです`;
-  p.contract = 'roster';
-  p.salary = Math.max(p.salary, MIN_SALARY_ROSTER);
-  return null;
-}
-
 /** 戦力の整理を終える（支配下70人以内でないと進めない） */
 export function finishRoster(w: World): string | null {
   const n = userRosterCount(w).roster;
@@ -518,6 +509,7 @@ export function finishCamp(w: World, userSiteId: string | null): string | null {
 /** 開幕：解説者の順位予想と、オーナーの目標 */
 function opening(w: World): void {
   setLeagueLevel(w);
+  openFanLog(w);
   openParks(w);
   openRevenue(w);
   openRivals(w);
@@ -600,14 +592,12 @@ export function makeOffer(w: World, playerId: number, amount: number, extra?: Om
   if (extra && right) {
     const why = termsProblem(w, playerId, { ...extra, salary: amount });
     if (why) return { error: why };
-    if (extra.bonus > 0 && extra.bonus + Math.max(0, raise) > availableFunds(w)) return { error: '使える資金が足りません（契約金と増える年俸の分が必要です）' };
   }
   const p = w.players.find((x) => x.id === playerId)!;
   const result = withRng(w, (rng) => offer(w, rng, talk, amount, right, extra));
   if (result === 'agreed' && extra && right) {
     setDeal(w, p, extra.years, extra.firstTeam);
     setIncentive(w, p, extra.incentive, extra.years);
-    if (extra.bonus) pay(w, `契約金（${fullName(p)}）`, -extra.bonus);
   }
   if (result === 'left' && off.faInfo?.[playerId]) {
     w.season.news.unshift({ date: todayOf(w), text: `【FA】${fullName(p)}がFAを宣言しました` });

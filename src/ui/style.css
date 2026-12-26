@@ -699,3 +699,21 @@ button.sl-go { display: flex; flex-direction: column; align-items: flex-start; g
 .rv-bar { position: relative; height: 7px; margin: 6px 0 4px; background: rgba(255,255,255,.1); }
 .rv-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffb347, #e5391f); }
 .rv-bar em { position: absolute; top: -2px; width: 2px; height: 11px; background: #fff; opacity: .7; }
+
+/* 交渉の結果 */
+.tk-badge { display: inline-block; padding: 1px 8px; font-size: 12px; font-weight: 800; color: #fff; background: #4a5876; }
+.tk-badge.ok { background: #1f8f4d; } .tk-badge.more { background: #b57a00; } .tk-badge.other { background: #8a3b4a; } .tk-badge.wait { background: #2462c9; }
+.tk-big { font-weight: 800; } .tk-big.ok { color: #6fe598; } .tk-big.more { color: var(--gold); } .tk-big.ng, .tk-big.other { color: #ff9a9a; }
+.tk-marks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.tk-marks span { padding: 1px 7px; font-size: 12px; background: rgba(255,255,255,.08); }
+.tk-marks b { margin-right: 3px; }
+.tk-marks .best b { color: var(--gold); } .tk-marks .good b { color: #6fe598; } .tk-marks .so b { color: #ffc070; } .tk-marks .bad b { color: #ff8a8a; }
+.tk-terms { margin-top: 8px; padding: 8px; background: rgba(0,0,0,.25); }
+.sk-reply { padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.07); }
+/* ファンの動き */
+.fan-table { width: 100%; }
+.fan-table td:not(.tl) { text-align: right; white-space: nowrap; }
+.fan-move td { background: rgba(255,197,46,.1); }
+.fan-sum td { border-top: 1px solid var(--line); }
+.pm-box { margin: 8px 0; padding: 8px; background: rgba(0,0,0,.25); border-left: 3px solid var(--gold); }
+.sk-fan { font-size: 11px; line-height: 1.5; white-space: nowrap; }

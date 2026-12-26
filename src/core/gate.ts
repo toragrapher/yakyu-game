@@ -7,6 +7,7 @@ import {
   WEEKEND_FACTOR, type SeatKey,
 } from '../config/gate';
 import { parkGoods, parkLight, seatsOf } from './ballpark';
+import { noteFans } from './fanLog';
 import { fameGoods } from './fame';
 import { rivalCrowd, rivalVisitors } from './rivalry';
 import { eventOn } from './promo';
@@ -156,6 +157,7 @@ export function updateFans(w: World, teamId: number, result: 'W' | 'L' | 'T', bi
   streaks[teamId] = next;
   if (result === 'T') return 0;
   const run = Math.min(5, Math.abs(next) - 1);
+  const from = { ...fans };
   const before = fans.core + fans.light;
   if (result === 'W') {
     fans.light = Math.round(fans.light * (1 + (LIGHT_WIN + LIGHT_STREAK * run) * lightWinFactor(w, teamId) * big));
@@ -164,6 +166,7 @@ export function updateFans(w: World, teamId: number, result: 'W' | 'L' | 'T', bi
     fans.light = Math.round(fans.light * (1 - (LIGHT_LOSS + LIGHT_STREAK * run) * big));
     fans.core = Math.round(fans.core * (1 - CORE_LOSS));
   }
+  noteFans(w, teamId, result === 'W' ? 'win' : 'lose', fans.core - from.core, fans.light - from.light);
   return fans.core + fans.light - before;
 }
 
@@ -171,16 +174,27 @@ export function updateFans(w: World, teamId: number, result: 'W' | 'L' | 'T', bi
 export function yearEndFans(w: World): number {
   let mine = 0;
   for (const [id, f] of Object.entries(w.fans ?? {})) {
+    const team = Number(id);
     const move = Math.round(f.light * LIGHT_TO_CORE);
     f.light -= move;
-    f.light += Math.round(Math.max(0, INITIAL_LIGHT_FANS - f.light) * LIGHT_RECOVERY);
+    f.core += move;
+    noteFans(w, team, 'move', move, -move);
+    const back = Math.round(Math.max(0, INITIAL_LIGHT_FANS - f.light) * LIGHT_RECOVERY);
+    f.light += back;
+    noteFans(w, team, 'recover', 0, back);
     const over = Math.round(Math.max(0, f.light - INITIAL_LIGHT_FANS) * LIGHT_EXCESS_LOSS);
     f.light -= over;
-    if (Number(id) === w.userTeamId) mine = over;
-    f.core = Math.round((f.core + move) * (1 - CORE_DECAY));
+    noteFans(w, team, 'excess', 0, -over);
+    if (team === w.userTeamId) mine = over;
+    const core = Math.round(f.core * (1 - CORE_DECAY));
+    noteFans(w, team, 'decay', core - f.core, 0);
+    f.core = core;
   }
   return mine;
 }
+
+/** 年度を締めるときに、ライト層からコア層へ移る見込みの人数 */
+export const moveForecast = (w: World): number => Math.round(fansOf(w, w.userTeamId).light * LIGHT_TO_CORE);
 
 export type FanPenaltyKind = 'trade' | 'release' | 'ikusei' | 'contractBreak';
 
@@ -201,5 +215,6 @@ export function fanPenalty(w: World, kind: FanPenaltyKind, info: { proYears: num
   }
   const lost = Math.round(fans.core * rate);
   fans.core -= lost;
+  noteFans(w, w.userTeamId, 'care', -lost, 0);
   return lost;
 }
