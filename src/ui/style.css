@@ -365,3 +365,8 @@ button.bc-go { display: block; width: 100%; margin-top: 12px; padding: 14px 0; f
 /* コーチ */
 .co-kind { color: #ffd35a; }
 .co-pool { margin-top: 8px; border-top: 1px solid var(--line); }
+
+/* スカウト配置 */
+.sc-row { flex-wrap: nowrap; align-items: center; }
+.sc-btn { flex: none; width: 44px; padding: 8px 0; }
+.sc-n { flex: none; width: 42px; text-align: center; }

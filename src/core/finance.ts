@@ -3,7 +3,8 @@ import {
   GATE_FORECAST_RATE, INITIAL_FUNDS, SPONSOR_BASE, SPONSOR_CHAMPION, SPONSOR_LEAGUE_WIN, SPONSOR_PER_STAR, SPONSOR_PER_TITLE,
   SPONSOR_POSTSEASON, SPONSOR_RANK_BONUS, SPONSOR_STAR_OVERALL, STADIUM_COST, TRAVEL_OFFICE_COST,
 } from '../config/budget';
-import { facilityCost } from './facilities';
+import { facilityCost, yearCost } from './facilities';
+import { scoutCost } from './scouts';
 import { estimateGateNet } from './gate';
 import { overall } from './ratings';
 import { standingsTable } from './season/standings';
@@ -84,8 +85,9 @@ export function annualCosts(w: World): { label: string; amount: number }[] {
   const stadium = Math.round(STADIUM_COST * (1 - from / w.season.schedule.games));
   return [
     { label: '球場運営費', amount: stadium },
-    { label: '球団施設の運用費', amount: facilityCost(w) },
+    { label: '球団施設の運用費', amount: yearCost(w, 'facilityCost', facilityCost(w)) },
     { label: 'コーチの年俸', amount: coachCost(w) },
+    { label: 'スカウトの年俸', amount: yearCost(w, 'scoutCost', scoutCost(w)) },
     { label: '遠征費・事務費', amount: TRAVEL_OFFICE_COST },
   ].filter((x) => x.amount > 0);
 }

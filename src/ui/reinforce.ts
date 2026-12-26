@@ -1,5 +1,6 @@
 // 補強の画面：ドラフト候補（シーズン中の視察とドラフト会議）、助っ人外国人とスカウト配置（第2段階）
 import { MAX_IKUSEI_PICKS, MAX_REGULAR_PICKS, SCOUT_VISITS_PER_MONTH } from '../config/draft';
+import { regionOf } from '../core/scouts';
 import { extraVisits } from '../core/facilities';
 import {
   available, beginRound1, currentTeam, drawLottery, ensureDraftCandidates, passRound1, scoutReport, submitRound1, widthFactor, takeDraftEvents, userPass, userPick, visit,
@@ -11,6 +12,7 @@ import { rankOf } from '../core/ratings';
 import type { DraftState } from '../core/season/types';
 import type { Player } from '../core/types';
 import { app } from './app';
+import { bindScoutTab, renderScoutTab } from './scouting';
 import { rosterSummary } from './rosterSummary';
 import { runDraftShow } from './draftShow';
 import { syncFirstYear } from '../core/offseason/offseason';
@@ -52,7 +54,7 @@ function candidateRow(w: World, d: DraftState, p: Player, canPick: boolean): str
   const posL = p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos];
   return `<div class="prow">
     <div class="grow">
-      <div><b>${esc(fullName(p))}</b> <span class="muted small">${posL}｜${CAREER_LABEL[p.career]} ${p.age}歳｜${esc(p.birthPref)}</span></div>
+      <div><b>${esc(fullName(p))}</b> <span class="muted small">${posL}｜${CAREER_LABEL[p.career]} ${p.age}歳｜${esc(p.birthPref)}${w.club?.scouts?.[regionOf(p.birthPref)] ? '（担当あり）' : ''}</span></div>
       <div class="abil">即${rankRangeBadge(rep.now)} 将${rankRangeBadge(rep.pot)}　${rep.abilities.map((a) => `${ABIL_LABEL[a.key]}${rankRangeBadge(a.range)}`).join('')}</div>
       <div class="muted small">視察 ${v}回</div>
     </div>
@@ -76,8 +78,14 @@ export function renderReinforce(el: HTMLElement): void {
     bindContractTab(el, w);
     return;
   }
+  if (tab === 'scout') {
+    el.innerHTML = tabs + renderScoutTab(w);
+    bindTabs();
+    bindScoutTab(el, w);
+    return;
+  }
   if (tab !== 'draft') {
-    el.innerHTML = `${tabs}<div class="card"><p>${tab === 'foreign' ? '助っ人外国人の獲得' : '地域ごとのスカウトの配置'}は、第2段階で追加します。</p></div>`;
+    el.innerHTML = `${tabs}<div class="card"><p>助っ人外国人の獲得は準備中です。</p></div>`;
     bindTabs();
     return;
   }

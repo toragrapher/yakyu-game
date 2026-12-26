@@ -1,7 +1,7 @@
 // ドラフト会議：候補の生成、スカウト（能力の幅）、1位の抽選、2位以降と育成の指名、入団
 import {
   AI_EVAL_NOISE, AI_IKUSEI_PICKS_MAX, AI_REGULAR_PICKS, CANDIDATES_PER_TEAM, CAREER_MIX, DRAFT_POSITION_WEIGHTS,
-  IKUSEI_BONUS, IKUSEI_SALARY, MAX_IKUSEI_PICKS, MAX_REGULAR_PICKS, PROSPECT_TIERS, REGION_SCOUT_POWER, ROOKIE_SALARY,
+  IKUSEI_BONUS, IKUSEI_SALARY, MAX_IKUSEI_PICKS, MAX_REGULAR_PICKS, PROSPECT_TIERS, ROOKIE_SALARY,
   SCOUT_BASE_WIDTH, SCOUT_MIN_WIDTH, SCOUT_NARROW_RATE, SCOUT_VISITS_PER_MONTH, SIGNING_BONUS,
 } from '../config/draft';
 import { ROSTER_TEMPLATE } from '../config/generate';
@@ -12,6 +12,7 @@ import { batterOverall, overall, pitcherOverall, potentialOverall } from './rati
 import { Rng } from './rng';
 import { winPct } from './season/standings';
 import { extraVisits, scoutWidthFactor } from './facilities';
+import { regionOf, regionWidth } from './scouts';
 import { pay, registerJoin } from './finance';
 import { canAffordMember } from './tryout';
 import type { DraftEvent, DraftLottery, DraftState, World } from './season/types';
@@ -95,7 +96,7 @@ export function startDraft(w: World, year = w.season.year, firstYear = false): D
 /** 能力の幅の大きさ（ポイント） */
 export function scoutWidth(d: DraftState, id: number, k = 1): number {
   const v = d.scout[id]?.visits ?? 0;
-  return Math.max(SCOUT_MIN_WIDTH, (SCOUT_BASE_WIDTH / REGION_SCOUT_POWER) * k * Math.pow(SCOUT_NARROW_RATE, v));
+  return Math.max(SCOUT_MIN_WIDTH, SCOUT_BASE_WIDTH * k * Math.pow(SCOUT_NARROW_RATE, v));
 }
 
 /** 本当の値を含む幅 [下, 上] */
@@ -114,7 +115,7 @@ export interface ScoutReport {
 }
 
 /** その候補の能力の幅の倍率（自球団のスカウト体制による） */
-export const widthFactor = (w: World, _p: Player) => scoutWidthFactor(w);
+export const widthFactor = (w: World, p: Player) => scoutWidthFactor(w) * regionWidth(w, regionOf(p.birthPref));
 
 /** スカウト報告（画面に出すのはランクの幅だけ）。widthK は widthFactor の値 */
 export function scoutReport(d: DraftState, p: Player, widthK = 1): ScoutReport {

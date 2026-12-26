@@ -31,8 +31,6 @@ export const SCOUT_BASE_WIDTH = 28;
 export const SCOUT_MIN_WIDTH = 4;
 /** 視察1回で幅が何割になるか */
 export const SCOUT_NARROW_RATE = 0.6;
-/** 地域ごとのスカウト力（第2段階で使う。今は全地域1.0） */
-export const REGION_SCOUT_POWER = 1.0;
 
 /** 指名の上限（支配下）と、育成の上限 */
 export const MAX_REGULAR_PICKS = 10;

@@ -1,4 +1,5 @@
 // 古いセーブに、あとから増えた機能の記録を補う（何度呼んでもよい）
+import { initScouts } from './scouts';
 import { initClub } from './facilities';
 import { Rng } from './rng';
 import { openYearlyTryout } from './tryout';
@@ -14,6 +15,7 @@ export function upgradeWorld(w: World): World {
   }
   initClub(w);
   initCoaches(w);
+  initScouts(w);
   // 戦力の整理の途中のセーブ：合同トライアウトを開く
   if (w.offseason?.phase === 'roster' && !w.offseason.firstYear && !w.tryout) {
     const rng = new Rng(0);

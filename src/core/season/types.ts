@@ -1,6 +1,7 @@
 // ペナントの状態（セーブするデータ）
 import type { AbilityKey } from '../../config/camp';
 import type { CoachKind } from '../../config/coach';
+import type { RegionKey } from '../../config/scouts';
 import type { FacilityKey } from '../../config/facilities';
 import type { SeatKey } from '../../config/gate';
 import type { LineupPos } from '../sim/types';
@@ -316,11 +317,14 @@ export interface ClubState {
   /** 施設のレベル（1〜5） */
   facilities: Record<FacilityKey, number>;
   /** 今年のレベルの合計と日数（年度末の成長に、その年の平均レベルを使う） */
-  facilityAcc: { days: number; sum: Record<FacilityKey, number> };
+  facilityAcc: { days: number; sum: Record<FacilityKey, number>; facilityCost?: number; scoutCost?: number };
   /** コーチ（空いている枠はなし）と、その年の候補 */
   coaches?: Partial<Record<CoachKind, Coach>>;
   coachPool?: Coach[];
   nextCoachId?: number;
+  /** 地域ごとのスカウトの人数と、最後に配置を変えた月 */
+  scouts?: Record<RegionKey, number>;
+  scoutMoved?: string;
   /** 強化指定選手と、今年指定していた月数 */
   focus?: number[];
   focusMonths?: Record<number, number>;

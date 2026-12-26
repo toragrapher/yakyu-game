@@ -4,6 +4,7 @@ import {
   SCOUT_WIDTH_BY_LEVEL, UPGRADE_COST, YOUNG_AGE, YOUNG_GROWTH_BY_LEVEL, type FacilityKey,
 } from '../config/facilities';
 import { canAfford, pay } from './finance';
+import { scoutCost } from './scouts';
 import type { World } from './season/types';
 import type { Player } from './types';
 
@@ -61,6 +62,20 @@ export function noteFacilityDay(w: World): void {
   if (!c) return;
   c.facilityAcc.days++;
   for (const k of KEYS) c.facilityAcc.sum[k] += c.facilities[k];
+  c.facilityAcc.facilityCost = (c.facilityAcc.facilityCost ?? 0) + facilityCost(w);
+  c.facilityAcc.scoutCost = (c.facilityAcc.scoutCost ?? 0) + scoutCost(w);
+}
+
+/**
+ * 途中で増減する費用の、今年の分：これまでの日ごとの額と、残りの日は今の額で計算する
+ * （年度を締める直前に減らしても、それまでの分は払う）
+ */
+export function yearCost(w: World, key: 'facilityCost' | 'scoutCost', now: number): number {
+  const a = w.club?.facilityAcc;
+  if (w.offseason || !a || a.days === 0) return now;
+  const total = w.season.schedule.days.length;
+  const left = Math.max(0, total - w.season.dayIndex);
+  return Math.round(((a[key] ?? 0) + now * left) / (a.days + left));
 }
 
 /** 今年の平均のレベル */

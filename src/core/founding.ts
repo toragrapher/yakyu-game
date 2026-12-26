@@ -1,4 +1,5 @@
 // 球団設立：リーグ設定・新球団・AI球団・初期メンバー（3方式）を決めて、最初のシーズンを始める
+import { initScouts } from './scouts';
 import {
   EXPANSION_MAX_PER_TEAM, EXPANSION_PROTECT, FILLER_CAP_SHIFT, INITIAL_MEMBERS, JOINT_TRYOUT_POOL, OMAKASE_PARITY, ROOKIE_AGE,
   ROOKIE_CAP_SHIFT, ROOKIE_MAX, ROOKIE_POOL, SLOT_SLACK, TRYOUT_AGE, TRYOUT_CAP_SHIFT, TRYOUT_POOL,
@@ -298,6 +299,7 @@ export function finishFounding(f: Founding): World {
   initFinance(w);
   initClub(w);
   initCoaches(w);
+  initScouts(w);
   // 開幕前に、ドラフト → 戦力の整理 → キャンプを行う
   startFirstYear(w);
   return w;

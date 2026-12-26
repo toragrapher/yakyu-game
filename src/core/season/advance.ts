@@ -1,4 +1,5 @@
 // ペナントの進行（日送り）
+import { initScouts } from '../scouts';
 import { CONDITION, FARM_DH, FATIGUE, KEEP_RECENT_GAMES, ROSTER_MOVES } from '../../config/season';
 import { fullName } from '../labels';
 import { NameRegistry } from '../names';
@@ -95,6 +96,7 @@ export function createWorld(seed: number, config: LeagueConfig, year: number, us
   initFinance(w);
   initClub(w);
   initCoaches(w);
+  initScouts(w);
   if (firstYear) startFirstYearHook?.(w);
   return w;
 }
