@@ -588,3 +588,20 @@ svg.face[data-player] { cursor: pointer; }
 .mk-bulk { border-left: 4px solid var(--gold); }
 .mk-name { text-align: center; font-size: 18px; font-weight: 800; }
 .mk-bids { min-height: 30px; margin: 8px 0; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; }
+
+/* オーナーの目標・順位予想・月間MVP・止まる設定 */
+.ow-goal { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+.ow-goal .grow { flex: 1; min-width: 0; }
+.ow-mark { width: 24px; height: 24px; line-height: 24px; flex: none; text-align: center; font-weight: 900; background: rgba(255,255,255,.08); color: var(--muted); }
+.ow-goal.ok .ow-mark { background: #4fd67a; color: #06200f; }
+.ow-goal.ng .ow-mark { background: #ff7a7a; color: #2b0505; }
+.ow-trust { margin-top: 8px; }
+.pr-table td, .pr-table th { text-align: center; padding: 5px 2px; }
+.pr-table .pr-me { outline: 2px solid var(--gold); outline-offset: -3px; }
+table.pr-table tr td.pr-hit { background: rgba(79,214,122,.28) !important; }
+.mv-row { padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+.mv-row.mine { background: rgba(255,197,46,.12); box-shadow: inset 3px 0 0 var(--gold); padding-left: 8px; }
+.st-box { margin-top: 10px; }
+.st-row { display: flex; gap: 10px; align-items: center; padding: 7px 0; font-size: 14px; }
+.st-row input { width: 20px; height: 20px; flex: none; }
+.mo-mvp .mo-title { font-size: 28px; }

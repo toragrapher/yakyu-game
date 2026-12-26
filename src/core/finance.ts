@@ -1,6 +1,6 @@
 // 自球団のお金（design.md 7.0）：初年度の支給、ドラフト契約金・キャンプ費用の支払い、決算とスポンサー収益
 import {
-  GATE_FORECAST_RATE, INITIAL_FUNDS, SPONSOR_BASE, SPONSOR_CHAMPION, SPONSOR_LEAGUE_WIN, SPONSOR_PER_STAR, SPONSOR_PER_TITLE,
+  GATE_FORECAST_RATE, INITIAL_FUNDS, SPONSOR_BASE, SPONSOR_NO_GOALS, SPONSOR_CHAMPION, SPONSOR_LEAGUE_WIN, SPONSOR_PER_STAR, SPONSOR_PER_TITLE,
   SPONSOR_POSTSEASON, SPONSOR_RANK_BONUS, SPONSOR_STAR_OVERALL, STADIUM_COST, TRAVEL_OFFICE_COST,
 } from '../config/budget';
 import { clubPay } from './clubs';
@@ -183,7 +183,7 @@ export function sponsorIncome(w: World, awards: Award[], teamId = w.userTeamId):
   const rank = standingsTable(w, 'first', me.league).findIndex((r) => r.teamId === me.id);
   const ps = w.season.postseason;
   const items = [
-    { label: 'スポンサー収益（基本）', amount: SPONSOR_BASE },
+    { label: 'スポンサー収益（基本）', amount: SPONSOR_BASE + ((teamId === w.userTeamId ? w.owner : w.clubs?.[teamId]?.owner)?.year === w.season.year ? 0 : SPONSOR_NO_GOALS) },
     { label: `順位（${rank + 1}位）`, amount: SPONSOR_RANK_BONUS[Math.min(rank, SPONSOR_RANK_BONUS.length - 1)] },
   ];
   if (ps?.seeds[me.league].includes(me.id)) items.push({ label: 'ポストシーズン進出', amount: SPONSOR_POSTSEASON });

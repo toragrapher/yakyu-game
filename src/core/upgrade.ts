@@ -7,6 +7,8 @@ import { initClub } from './facilities';
 import { refreshForeignPool } from './foreign';
 import { refreshInterest } from './freeAgents';
 import { refreshWishes } from './offseason/contract';
+import { setOwnerGoals } from './owner';
+import { makePredictions } from './predict';
 import { Rng } from './rng';
 import { openYearlyTryout, topUpCatchers } from './tryout';
 import { initCoaches } from './training';
@@ -49,6 +51,11 @@ export function upgradeWorld(w: World): World {
   }
   initCareer(w);
   refreshWishes(w);
+  // 目標と予想ができる前のセーブ：シーズンの前半なら、今の時点で決める
+  if (!w.offseason && !w.owner && w.season.dayIndex < w.season.schedule.days.length / 2) {
+    makePredictions(w);
+    setOwnerGoals(w);
+  }
   // 自由契約の交渉ができる前の、戦力の整理の途中のセーブ：関心のある球団を決める
   if (w.offseason?.phase === 'roster' && w.tryout && !w.tryout.info) {
     const rng = new Rng(0);

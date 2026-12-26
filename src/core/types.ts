@@ -96,6 +96,8 @@ export interface Player {
   years?: YearLine[];
   /** 記録を取り始める前の通算（推定） */
   past?: { n: number; b?: number[]; p?: number[] };
+  /** 月間MVPに選ばれた年と月 */
+  mvps?: { y: number; m: number }[];
   /** 覚醒した年と、覚醒の前ぶれ（次に月が替わる日に結果が出る） */
   awakes?: number[];
   omen?: { date: string; say: string };

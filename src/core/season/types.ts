@@ -3,6 +3,7 @@ import type { PolicyKey } from '../../config/aiClub';
 import type { AbilityKey } from '../../config/camp';
 import type { CoachKind } from '../../config/coach';
 import type { RegionKey } from '../../config/scouts';
+import type { StopKey } from '../../config/owner';
 import type { FacilityKey } from '../../config/facilities';
 import type { SeatKey } from '../../config/gate';
 import type { LineupPos } from '../sim/types';
@@ -190,6 +191,11 @@ export interface SeasonState {
   recentGames: GameLog[];
   /** お知らせ（新しい順）。kind は能力の変化（ability＝人数のまとめ、up＝伸びた、down＝衰えた）。なければそのほか */
   news: { date: string; text: string; kind?: 'ability' | 'up' | 'down' }[];
+  /** 開幕前の順位予想（解説者ごと。リーグごとの球団IDの順） */
+  predictions?: { name: string; order: [number[], number[]] }[];
+  /** 月間MVPと、月の初めの成績の控え */
+  monthly?: MonthlyAward[];
+  monthBase?: Record<number, { b: number[]; p: number[] }>;
   finished: boolean;
   /** ポストシーズン（レギュラーシーズン後に始める） */
   postseason: PostseasonState | null;
@@ -295,6 +301,8 @@ export interface YearRecord {
   awards: Award[];
   /** 自球団の成績 */
   user: { w: number; l: number; t: number; rank: number } | null;
+  /** 自球団の、開幕前の予想順位 */
+  predicted?: number;
   /** 球団ごとの勝敗 [勝, 敗, 分]（古いセーブの年にはない） */
   wl?: Record<number, [number, number, number]>;
 }
@@ -450,10 +458,39 @@ export interface ClubState {
 /** 他球団の経営（画面には出さない）。施設やコーチは自球団と同じ形 */
 export interface AiClub extends ClubState {
   policy: PolicyKey;
+  owner?: OwnerState;
   /** 資金（万円） */
   balance: number;
   /** 今年の出入り（万円。支払いはマイナス） */
   flow: Record<'game' | 'sponsor' | 'salary' | 'costs' | 'draft' | 'market' | 'facility' | 'camp', number>;
+}
+
+/** オーナーの目標（target は順位・残高・ファンの人数・若手の人数） */
+export interface OwnerGoal {
+  kind: 'rank' | 'profit' | 'fans' | 'youth';
+  target: number;
+  /** 開幕のときの値 */
+  from?: number;
+}
+export interface OwnerState {
+  year: number;
+  /** 信頼 0〜100 */
+  trust: number;
+  /** 今年の目標（判定が終わると空） */
+  goals: OwnerGoal[];
+  /** 前の年の結果 */
+  last?: { year: number; results: (OwnerGoal & { now: number; ok: boolean })[]; bonus: number; trust: [number, number] };
+}
+
+/** 月間MVP（kind は野手 B・投手 P） */
+export interface MonthlyAward {
+  month: number;
+  league: 0 | 1;
+  kind: 'B' | 'P';
+  playerId: number;
+  name: string;
+  teamId: number;
+  line: string;
 }
 
 /** GMの立場 */
@@ -478,7 +515,7 @@ export interface TradeState {
 
 /** 画面いっぱいに見せる出来事（見せたら消す） */
 export interface Moment {
-  kind: 'awake' | 'bloom' | 'misfit';
+  kind: 'awake' | 'bloom' | 'misfit' | 'mvp';
   playerId: number;
   date: string;
   title: string;
@@ -572,6 +609,12 @@ export interface World {
   clubs?: Record<number, AiClub>;
   /** GMの立場（オーナーからの警告と解任） */
   tenure?: TenureState;
+  /** オーナーの目標と信頼 */
+  owner?: OwnerState;
+  /** 順位を予想する解説者の名前 */
+  pundits?: string[];
+  /** 飛ばす途中で止まる出来事の設定（初めの設定から変えたものだけ）と、シーズン終了まででも止まるか */
+  stops?: Partial<Record<StopKey, boolean>> & { untilEnd?: boolean };
   /** 助っ人・FAとの交渉（選手ID → 交渉） */
   talks?: Record<number, Talk>;
   /** 一軍確約を破った日 */

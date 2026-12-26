@@ -52,7 +52,7 @@ export function showPlayer(id: number): void {
   const mine = p.teamId === w.userTeamId && !!active;
   const t = team(w, p.teamId);
   const no = active ? p.no : legend?.no;
-  const titles = (p.years ?? []).flatMap((y) => (y.a ?? []).map((a) => `${y.y}年 ${a}`));
+  const titles = [...(p.years ?? []).flatMap((y) => (y.a ?? []).map((a) => `${y.y}年 ${a}`)), ...(p.mvps ?? []).map((x) => `${x.y}年${x.m}月 月間MVP`)];
   const free = mine && p.contract === 'roster' ? freeNumbers(w, p) : [];
   const root = document.createElement('div');
   root.className = 'lv pp-over';

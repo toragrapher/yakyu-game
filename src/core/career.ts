@@ -18,8 +18,8 @@ import type { Player, YearLine } from './types';
 const BAT_KEYS = ['g', 'pa', 'ab', 'h', 'd', 't', 'hr', 'rbi', 'r', 'bb', 'hbp', 'k', 'sb', 'cs', 'sh', 'sf', 'gidp'] as const satisfies readonly (keyof BatTotals)[];
 const PITCH_KEYS = ['g', 'gs', 'w', 'l', 'sv', 'hld', 'rw', 'outs', 'bf', 'h', 'hr', 'bb', 'hbp', 'k', 'r', 'er', 'pitches'] as const satisfies readonly (keyof PitchTotals)[];
 
-const packBat = (b: BatTotals) => BAT_KEYS.map((k) => b[k]);
-const packPitch = (p: PitchTotals) => PITCH_KEYS.map((k) => p[k] ?? 0);
+export const packBat = (b: BatTotals) => BAT_KEYS.map((k) => b[k]);
+export const packPitch = (p: PitchTotals) => PITCH_KEYS.map((k) => p[k] ?? 0);
 export const batOf = (a: number[] | undefined): BatTotals => { const o = emptyBat(); a?.forEach((v, i) => { o[BAT_KEYS[i]] = v; }); return o; };
 export const pitchOf = (a: number[] | undefined): PitchTotals => { const o = emptyPitch(); a?.forEach((v, i) => { o[PITCH_KEYS[i]] = v; }); return o; };
 const addTo = (to: number[], a: number[] | undefined) => { a?.forEach((v, i) => { to[i] += v; }); };

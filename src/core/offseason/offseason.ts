@@ -1,6 +1,8 @@
 // オフシーズンの流れ：年度を締める（表彰・引退・成長）→ 契約更改 → 戦力の整理 → キャンプ → 翌年のシーズン
 import { closeAdapt } from '../awakening';
 import { ensureNumbers } from '../numbers';
+import { judgeOwner, setOwnerGoals } from '../owner';
+import { makePredictions, predictedRank } from '../predict';
 import { careerOpening, closeCareerYear, nominateHall, noteMove, updateCareerRecords } from '../career';
 import { MIN_SALARY_IKUSEI, MIN_SALARY_ROSTER } from '../../config/budget';
 import { ROSTER_TEMPLATE } from '../../config/generate';
@@ -87,12 +89,14 @@ export function closeYear(w: World): OffseasonState {
     championId: s.postseason.championId,
     leagueWinners: s.postseason.leagueWinners,
     awards,
+    ...(me && s.predictions ? { predicted: predictedRank(w, me.id) } : {}),
     user: me && st ? { w: st.w, l: st.l, t: st.t, rank: standings[me.league].indexOf(me.id) + 1 } : null,
     wl: Object.fromEntries(Object.entries(s.standings.first).map(([id, x]) => [id, [x.w, x.l, x.t]])),
   });
 
   // 決算（自球団のお金）と、ファンの入れ替わり（ライト層の一部がコア層に）
   settleYear(w, awards);
+  judgeOwner(w);
   judgeTenure(w);
   const lightLeft = yearEndFans(w);
   if (lightLeft > 0) s.news.unshift({ date: s.postseason.date, text: `【ファン】勝利で増えたライト層のうち、${lightLeft.toLocaleString()}人がシーズン後に離れました（どの球団にも同じように起きます）` });
@@ -491,11 +495,19 @@ export function finishCamp(w: World, userSiteId: string | null): string | null {
     careerOpening(w);
     ensureDraftCandidates(w);
     reportAbilityChanges(w, before, w.season.schedule.days[0].date, 'キャンプ');
+    opening(w);
     return null;
   }
   startNextSeason(w);
+  opening(w);
   reportAbilityChanges(w, before, w.season.schedule.days[0].date, 'キャンプ');
   return null;
+}
+
+/** 開幕：解説者の順位予想と、オーナーの目標 */
+function opening(w: World): void {
+  makePredictions(w);
+  setOwnerGoals(w);
 }
 
 /** 一軍の登録を、今の選手で選び直す（開幕前だけ）。打順・ローテの設定が一軍にいない選手を指していたら自動に戻す */

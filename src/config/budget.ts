@@ -23,8 +23,10 @@ export const STADIUM_COST = 210000;
 /** 使える資金に数える、これからのホームゲームの黒字の見込み（控えめに見るための倍率） */
 export const GATE_FORECAST_RATE = 0.95;
 
-/** スポンサー収益（万円）：基本額＋順位＋ポストシーズン＋スター選手 */
-export const SPONSOR_BASE = 140000;
+/** スポンサー収益（万円）：基本額＋順位＋ポストシーズン＋スター選手。オーナーの目標の追加予算（平均1.2億円ほど）の分だけ、基本額を14億円から下げてある */
+export const SPONSOR_BASE = 128000;
+/** オーナーの目標がない年（目標ができる前のセーブの、途中の年）に、基本額へ足す分 */
+export const SPONSOR_NO_GOALS = 12000;
 /** リーグの順位ごとの上乗せ（1位から順に。足りない順位は最後の値） */
 export const SPONSOR_RANK_BONUS = [60000, 40000, 25000, 10000, 0, 0];
 export const SPONSOR_POSTSEASON = 10000;

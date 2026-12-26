@@ -12,6 +12,9 @@ import { simulateGame } from '../sim/game';
 import { summaryFor } from '../sim/summary';
 import type { GameResult, GameTeam } from '../sim/types';
 import { monthlyAwakening } from '../awakening';
+import { monthlyMvp } from '../monthly';
+import { setOwnerGoals } from '../owner';
+import { makePredictions } from '../predict';
 import { checkFeats, initCareer } from '../career';
 import { addGate, awayGoods, computeGate, initFans, updateFans } from '../gate';
 import { initClub, noteFacilityDay, recoveryFactor } from '../facilities';
@@ -110,6 +113,10 @@ export function createWorld(seed: number, config: LeagueConfig, year: number, us
   initAiClubs(w);
   initCareer(w);
   if (firstYear) startFirstYearHook?.(w);
+  else {
+    makePredictions(w);
+    setOwnerGoals(w);
+  }
   return w;
 }
 
@@ -279,6 +286,7 @@ export function advanceDay(w: World, keepResult = false): DayOutcome | null {
   payMonthlySalary(w, day.date);
   processTalks(w, rng, day.date);
   if (prev && monthOf(prev) !== monthOf(day.date)) {
+    monthlyMvp(w, day.date);
     monthlyTraining(w, rng, day.date);
     monthlyAwakening(w, rng, day.date);
     aiForeignMonthly(w, rng, day.date);

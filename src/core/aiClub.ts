@@ -3,6 +3,7 @@ import {
   AI_BUILD_UNTIL, AI_BUILD_YEARLY, AI_COACH_EXTRA, AI_COACH_GAIN, AI_COACH_SHARE, AI_CUT_FLOOR, AI_CUT_MAX, AI_CUT_STEPS, AI_KEEP_AGE, AI_KEEP_ALWAYS, AI_KEEP_OVERALL, AI_DOWNGRADE_AT, AI_FOCUS_AGE, AI_PICKUP_GAIN, AI_SPEND_DOWN, POLICIES, type PolicyKey,
 } from '../config/aiClub';
 import { INITIAL_FUNDS } from '../config/budget';
+import { GOAL_BONUS_EXPECTED } from '../config/owner';
 import { COACH_DEFS, COACH_FIRST_SKILL, COACH_SKILL_MEAN, COACH_SKILL_SD, FOCUS_PLAYERS } from '../config/coach';
 import { FACILITIES, FACILITY_MAX, RUNNING_COST, UPGRADE_COST } from '../config/facilities';
 import { ROSTER_LIMIT } from '../config/league';
@@ -62,7 +63,7 @@ export function payrollRoom(w: World, id: number, c: AiClub): number {
   const spare = c.balance - POLICIES[c.policy].reserve;
   const level = Object.values(c.facilities).reduce((a, b) => a + b, 0) / FACILITIES.length;
   const build = level < AI_BUILD_UNTIL ? AI_BUILD_YEARLY : 0;
-  return expectedIncome(w, id) - pendingCosts(w, id) - build + (spare > 0 ? spare * AI_SPEND_DOWN : spare / 2);
+  return expectedIncome(w, id) + GOAL_BONUS_EXPECTED - pendingCosts(w, id) - build + (spare > 0 ? spare * AI_SPEND_DOWN : spare / 2);
 }
 
 /** 年俸が重くても自由契約にしない、まだ力のある選手か */

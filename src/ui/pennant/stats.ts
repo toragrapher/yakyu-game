@@ -6,6 +6,7 @@ import type { Player } from '../../core/types';
 import { app } from '../app';
 import { posShort, teamChip } from '../common';
 import { playerLink } from '../playerPage';
+import { monthlyRows } from './seasonCards';
 
 let level: LevelKey = 'first';
 let kind: 'bat' | 'pitch' = 'bat';
@@ -61,6 +62,7 @@ export function renderStats(el: HTMLElement): void {
     </table>`;
   }
 
+  const months = [...new Set((w.season.monthly ?? []).map((x) => x.month))].reverse();
   const sorts = kind === 'bat' ? BAT_SORTS : PITCH_SORTS;
   const cur = kind === 'bat' ? sortBat : sortPitch;
   el.innerHTML = `
@@ -69,7 +71,8 @@ export function renderStats(el: HTMLElement): void {
     <div class="seg"><button class="${kind === 'bat' ? 'on' : ''}" data-kind="bat">打撃</button><button class="${kind === 'pitch' ? 'on' : ''}" data-kind="pitch">投手</button></div>
     <div class="seg"><button class="${scope === 'mine' ? 'on' : ''}" data-scope="mine">自球団</button><button class="${scope === 0 ? 'on' : ''}" data-scope="0">${LEAGUE_NAMES[0].replace('リーグ', '')}</button><button class="${scope === 1 ? 'on' : ''}" data-scope="1">${LEAGUE_NAMES[1].replace('リーグ', '')}</button></div>
     ${scope !== 'mine' ? `<div class="row" style="margin-bottom:8px"><label>並び順 <select id="sort">${sorts.map(([k, l]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${l}</option>`).join('')}</select></label><span class="muted small">打率・防御率は規定以上</span></div>` : ''}
-    <div class="card scroll">${rows.length ? table : '<p class="muted">まだ試合がありません</p>'}</div>`;
+    <div class="card scroll">${rows.length ? table : '<p class="muted">まだ試合がありません</p>'}</div>
+    ${months.length ? `<h2>月間MVP（${w.season.year}年）</h2><div class="card">${months.map((m, i) => `<details ${i ? '' : 'open'}><summary><b>${m}月</b></summary>${monthlyRows(w, m)}</details>`).join('')}</div>` : ''}`;
   el.querySelectorAll<HTMLButtonElement>('[data-lv]').forEach((b) => b.addEventListener('click', () => { level = b.dataset.lv as LevelKey; app.refresh(); }));
   el.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach((b) => b.addEventListener('click', () => { kind = b.dataset.kind as typeof kind; app.refresh(); }));
   el.querySelectorAll<HTMLButtonElement>('[data-scope]').forEach((b) => b.addEventListener('click', () => { scope = b.dataset.scope === 'mine' ? 'mine' : (Number(b.dataset.scope) as 0 | 1); app.refresh(); }));

@@ -14,7 +14,7 @@ import type { LeagueConfig, Player } from '../../core/types';
 import { app, DEV_MODE } from '../app';
 import { esc, teamChip } from '../common';
 import { renderGameResult } from '../gameView';
-import { endSkip, needsAnswer, startSkip } from '../../core/skipSummary';
+import { endSkip, startSkip } from '../../core/skipSummary';
 import { showSkipSummary } from '../skipSummary';
 import { confirmPromises } from '../locker';
 import { bindOffBar, deadlineNotice, offBar } from '../negotiation';
@@ -41,6 +41,8 @@ import { bindHall, hallDecision } from '../hall';
 import { omens } from '../../core/awakening';
 import { faceOf } from '../face';
 import { showMoments } from '../moment';
+import { bindStops, monthlyCard, ownerCard, ownerResult, predictCard, predictResult, stopsBox } from './seasonCards';
+import { markStops, stopReasons } from '../../core/stops';
 import { playerLink } from '../playerPage';
 import { todayOf, visitsOpen } from '../../core/draft';
 
@@ -225,30 +227,30 @@ function run(days: number | 'end'): void {
   app.busy = true;
   let played = false;
   const start = startSkip(w);
-  /** 返事が必要な出来事で止まったか（1日だけ、またはシーズン終了までなら止まらない） */
-  let stopped = false;
+  /** 止まる設定の出来事で止まった理由（1日だけなら止まらない。シーズン終了まででは、設定したときだけ） */
+  let stopped: string[] = [];
+  const canStop = days === 'end' ? !!w.stops?.untilEnd : days > 1;
   const total = days === 'end' ? w.season.schedule.days.length - w.season.dayIndex : days;
   let done = 0;
   const tick = () => {
     const until = performance.now() + 30;
     while (performance.now() < until && !w.season.finished) {
       if (days !== 'end' && daysBetween(startDate, currentDate(w)) >= days) break;
+      const before = canStop ? markStops(w) : null;
       played = stepOneDay();
       done++;
-      if (days !== 'end' && days > 1 && needsAnswer(w, start)) {
-        stopped = true;
-        break;
-      }
+      if (before) stopped = stopReasons(w, before);
+      if (stopped.length) break;
     }
     app.progress = days === 'end' ? done / Math.max(1, total) : 0;
-    const finished = stopped || w.season.finished || (days !== 'end' && daysBetween(startDate, currentDate(w)) >= days);
+    const finished = stopped.length > 0 || w.season.finished || (days !== 'end' && daysBetween(startDate, currentDate(w)) >= days);
     if (finished) {
       app.busy = false;
       app.progress = 0;
     }
     app.refresh();
     if (!finished) setTimeout(tick, 0);
-    else if (days !== 1) showSkipSummary(endSkip(w, start), stopped ? '返事が必要な出来事（トレードの打診・交渉の回答）が届いたので、ここで止まりました' : '');
+    else if (days !== 1) showSkipSummary(endSkip(w, start), stopped.length ? `${stopped.join('。')}。ここで止まりました` : '');
     else if (played) playLive();
   };
   tick();
@@ -393,7 +395,7 @@ function yearSummary(w: World): string {
   const report = kept.length ? `<h2>成長レポート（総合の変化）</h2><div class="card"><table class="box">
     <tr><th class="tl">伸びた選手</th><th>総合</th><th>変化</th></tr>${ups.map(gRow).join('') || '<tr><td class="tl muted" colspan="3">いません</td></tr>'}
     <tr><th class="tl">落ちた選手</th><th>総合</th><th>変化</th></tr>${downs.map(gRow).join('') || '<tr><td class="tl muted" colspan="3">いません</td></tr>'}</table></div>` : '';
-  return `${report}${awards}
+  return `${ownerResult(w)}${report}${awards}
     ${off.fanLoss?.length ? `<h2>選手の扱いで離れたファン</h2><div class="card small">${off.fanLoss.map((x) => `<div>${esc(x.text)}：コア層 <span class="lose">−${x.lost.toLocaleString()}人</span></div>`).join('')}</div>` : ''}
     <h2>引退</h2><div class="card small">${mineRetired.length ? mineRetired.map((r) => `<div>${esc(r.name)}（${r.age}歳・${esc(r.note)}）</div>`).join('') : '<p class="muted">自球団の引退選手はいません。</p>'}
       <p class="muted">リーグ全体で${off.retired.length}人が引退しました。</p></div>
@@ -603,9 +605,10 @@ export function renderHome(el: HTMLElement): void {
         <button class="sub" data-run="7" ${app.busy ? 'disabled' : ''}>1週間</button>
         <button class="sub" data-run="30" ${app.busy ? 'disabled' : ''}>1か月</button>
         <button class="sub" data-run="end" ${app.busy ? 'disabled' : ''}>終了まで</button>
-      </div>`}
+      </div>${stopsBox(w)}`}
     </div>
 
+    ${w.offseason ? '' : `${predictCard(w)}${w.season.finished ? predictResult(w) : ''}${ownerCard(w)}${monthlyCard(w)}`}
     ${hallDecision(w)}
     ${w.offseason && !w.offseason.firstYear ? yearSummary(w) : w.season.postseason ? renderPostseason(w) : ''}
 
@@ -658,6 +661,7 @@ export function renderHome(el: HTMLElement): void {
   el.querySelectorAll<HTMLButtonElement>('[data-news]').forEach((b) => b.addEventListener('click', () => { newsFilter = b.dataset.news as NewsFilter; newsShown = 15; app.refresh(); }));
   el.querySelector('#news-more')?.addEventListener('click', () => { newsShown += 30; app.refresh(); });
   showMoments(w);
+  bindStops(el, w);
   bindOffBar(el, w);
   bindHall(el, w);
   el.querySelector('#go-visit')?.addEventListener('click', () => { if (app.busy) return; openReinforceTab('draft'); app.screen = 'reinforce'; app.refresh(); });

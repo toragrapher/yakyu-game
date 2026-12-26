@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { advanceDay, advanceDays, createWorld } from '../src/core/season/advance';
-import { endSkip, needsAnswer, startSkip } from '../src/core/skipSummary';
+import { endSkip, startSkip } from '../src/core/skipSummary';
+import { markStops, stopReasons } from '../src/core/stops';
 
 const cfg = () => ({ teamCounts: [6, 6] as [number, number], games: null, interleague: { mode: 'period' as const, games: 18 }, dh: [true, true] as [boolean, boolean], postseason: { teams: [3, 3] as [number, number], advantage: true } });
 
@@ -28,15 +29,16 @@ describe('日を飛ばしたあとのまとめ', () => {
     expect(all.length).toBe(w.season.news.length - s.news - w.season.news.slice(0, w.season.news.length - s.news).filter((n) => n.kind).length);
   });
 
-  it('新しい打診が届いたときだけ、返事が必要になる', () => {
+  it('初めの設定では、新しい打診が届いたときだけ止まる', () => {
     let found = 0;
     for (let seed = 1; seed <= 8 && !found; seed++) {
       const w = createWorld(seed, cfg(), 2027);
       for (let i = 0; i < 60; i++) {
         const s = startSkip(w);
-        expect(needsAnswer(w, s)).toBe(false);
+        const m = markStops(w);
+        expect(stopReasons(w, m)).toEqual([]);
         advanceDay(w);
-        if (needsAnswer(w, s)) {
+        if (stopReasons(w, m).length) {
           found++;
           expect(endSkip(w, s).offers).toBeGreaterThan(0);
         }
