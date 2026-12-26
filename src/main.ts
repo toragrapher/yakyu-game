@@ -14,6 +14,7 @@ import './ui/style.css';
 import { scheduleSave } from './save/autosave';
 import { listSaves } from './save/db';
 import { registerServiceWorker } from './pwa';
+import { installLongPress } from './ui/longPress';
 
 const root = document.getElementById('app')!;
 root.innerHTML = `<div id="screen"></div><nav class="nav" id="nav"></nav>`;
@@ -107,4 +108,5 @@ async function boot(): Promise<void> {
 }
 void boot();
 
+installLongPress();
 registerServiceWorker();

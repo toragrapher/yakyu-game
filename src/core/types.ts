@@ -96,6 +96,8 @@ export interface Player {
   years?: YearLine[];
   /** 記録を取り始める前の通算（推定） */
   past?: { n: number; b?: number[]; p?: number[] };
+  /** 能力の推移の控え（古い順。core/abilityLog.ts） */
+  log?: AbilityPoint[];
   /** 月間MVPに選ばれた年と月 */
   mvps?: { y: number; m: number }[];
   /** 覚醒した年と、覚醒の前ぶれ（次に月が替わる日に結果が出る） */
@@ -108,6 +110,9 @@ export interface Player {
   /** 入団と移籍の歩み（古い順） */
   moves?: { y: number; t: number; how: string }[];
 }
+
+/** ある時点の能力：[年×100＋月, 能力1〜4, 総合]。月の3は開幕 */
+export type AbilityPoint = [number, number, number, number, number, number];
 
 /** 1年分の一軍の成績。b・p は打撃・投球の数字を決まった順（core/career.ts）に並べたもの */
 export interface YearLine {

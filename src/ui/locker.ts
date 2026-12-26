@@ -17,6 +17,8 @@ import { overall, potentialOverall } from '../core/ratings';
 import { avg, era, holdPoints, ipLabel, ops, rate3 } from '../core/season/stats';
 import type { LineupPos } from '../core/sim/types';
 import type { OffenseTactic, PitchingTactic, Player } from '../core/types';
+import { swallowClick } from './longPress';
+import { showPlayer } from './playerPage';
 import { app } from './app';
 import { abilityLine, conditionIcon, esc, fatigueBar, rankBadge } from './common';
 import { attachDnd } from './dnd';
@@ -109,6 +111,10 @@ export function confirmPromises(w: World, L: LockerState): boolean {
   return confirm(`${ps.map(fullName).join('、')}とは、一軍に置く約束（一軍確約）をしています。\n二軍に落とすと、違約金 ${moneyLabel(fine)}を払い、愛着が大きく下がります。この1年は、ほかの選手との交渉でも信用が下がります。\nそれでも確定しますか？`);
 }
 
+/** その枠にいる選手 */
+const playerOf = (L: LockerState, slot: ReturnType<typeof parseSlot>): number | null =>
+  slot.k === 'lineup' ? L.lineup[slot.i].playerId : slot.k === 'rot' ? L.rotation[slot.i] : slot.k === 'setup' ? L.setup[slot.i] : slot.k === 'closer' ? L.closer : 'id' in slot ? slot.id : null;
+
 function dropArea(slot: string, label: string): string {
   return `<div class="lk-area ${selected === slot ? 'lk-sel' : ''}" data-slot="${slot}">${label}</div>`;
 }
@@ -181,7 +187,7 @@ export function renderLocker(el: HTMLElement): void {
   let detail = '';
   if (selected && !selected.startsWith('area')) {
     const slot = parseSlot(selected);
-    const id = slot.k === 'lineup' ? L.lineup[slot.i].playerId : slot.k === 'rot' ? L.rotation[slot.i] : slot.k === 'setup' ? L.setup[slot.i] : slot.k === 'closer' ? L.closer : 'id' in slot ? slot.id : null;
+    const id = playerOf(L, slot);
     if (id != null) {
       const p = pp(id);
       detail = `<div class="card small lk-detail"><div class="face-row">${faceOf(p, 88)}<div class="grow"><b>${esc(fullName(p))}</b> ${p.age}歳 ${p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos]}${dealLabel(w, p) ? `<div class="small">契約：<b>${dealLabel(w, p)}</b></div>` : ''}<div class="abil">${abilityLine(p)}</div><div>${statShort(p) || '<span class="muted">一軍の成績なし</span>'}</div>${p.injury ? `<div class="lose">${esc(p.injury.name)}で離脱中（復帰まで約${p.injury.days}日）</div>` : ''}</div></div><div class="row"><span class="muted grow">入れ替える相手を押すか、長押しして重ねてください。</span><button class="sub" data-player="${p.id}">選手のページ</button></div></div>`;
@@ -207,7 +213,7 @@ export function renderLocker(el: HTMLElement): void {
       <label class="small" style="display:block;margin-top:6px"><input type="checkbox" id="auto-roster" ${st.autoRoster ? 'checked' : ''}> 一軍・二軍の入れ替えを自動で行う（週1回）</label>
     </div>
     ${detail}
-    <p class="muted small">長押しして持ち上げ、入れ替えたい選手や枠の上で離します。押して選んでから、相手を押しても入れ替わります。</p>` : ''}
+    <p class="muted small">長押しして持ち上げ、入れ替えたい選手や枠の上で離します。押して選んでから、相手を押しても入れ替わります。<b>長押しして動かさずに離すと、選手のページが開きます。</b></p>` : ''}
     ${body}`;
 
   // ---- 操作 ----
@@ -238,6 +244,12 @@ export function renderLocker(el: HTMLElement): void {
   };
   attachDnd(el, {
     onDrop: doSwap,
+    onHold: (slot) => {
+      const id = slot.startsWith('area') ? null : playerOf(L, parseSlot(slot));
+      if (id == null) return;
+      swallowClick();
+      showPlayer(id);
+    },
     onTap: (slot) => {
       if (selected == null) {
         if (slot.startsWith('area')) return;

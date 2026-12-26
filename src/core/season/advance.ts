@@ -11,6 +11,7 @@ import { makeSchedule } from '../schedule/schedule';
 import { simulateGame } from '../sim/game';
 import { summaryFor } from '../sim/summary';
 import type { GameResult, GameTeam } from '../sim/types';
+import { logMonth, logOpening } from '../abilityLog';
 import { monthlyAwakening } from '../awakening';
 import { monthlyMvp } from '../monthly';
 import { setOwnerGoals } from '../owner';
@@ -114,6 +115,7 @@ export function createWorld(seed: number, config: LeagueConfig, year: number, us
   initCareer(w);
   if (firstYear) startFirstYearHook?.(w);
   else {
+    logOpening(w);
     makePredictions(w);
     setOwnerGoals(w);
   }
@@ -289,6 +291,7 @@ export function advanceDay(w: World, keepResult = false): DayOutcome | null {
     monthlyMvp(w, day.date);
     monthlyTraining(w, rng, day.date);
     monthlyAwakening(w, rng, day.date);
+    logMonth(w, day.date);
     aiForeignMonthly(w, rng, day.date);
     monthlyTradeOffers(w, rng);
   }

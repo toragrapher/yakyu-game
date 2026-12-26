@@ -1,4 +1,4 @@
-// 選手のページ：顔・能力・契約・年度別成績・タイトル・移籍の歩み。顔や名前（data-player）を押すと、どの画面からでも開く
+// 選手のページ：顔・能力・契約・年度別成績・タイトル・移籍の歩み。顔や名前（data-player）を押すか、選手の行を長押し（longPress.ts）すると、どの画面からでも開く
 import { adaptLabel, fitNotes } from '../core/awakening';
 import { careerOf, batOf, pitchOf } from '../core/career';
 import { dealLabel } from '../core/deal';
@@ -10,7 +10,8 @@ import type { BatTotals, PitchTotals, World } from '../core/season/types';
 import { rivalReport } from '../core/trade';
 import type { Player } from '../core/types';
 import { app } from './app';
-import { abilityLine, esc, rankBadge, teamChip } from './common';
+import { abilityPanel, bindAbilityPanel, fitPanel } from './abilityPanel';
+import { conditionIcon, conditionLabel, esc, fatigueBar, overallBadge, rankBadge, teamChip } from './common';
 import { faceOf } from './face';
 import { reportAbilities } from './report';
 
@@ -63,16 +64,20 @@ export function showPlayer(id: number): void {
       <div class="grow"><div class="pp-no">${no != null ? no : ''}</div><div class="pp-name">${esc(fullName(p))}</div>
       <div class="small">${teamChip(t)} ${p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos]}・${handLabel(p)}・${p.age}歳${p.foreign ? '・助っ人' : ''}${active ? '' : '（引退）'}</div>
       <div class="small muted">${esc(p.birthPref)}出身・プロ${p.proYears + (active && !w.offseason ? 1 : 0)}年目</div></div></div>
-    ${active ? `<div class="card"><div class="abil">${mine ? `${abilityLine(p)} <span>将来性${rankBadge(potentialOverall(p))}</span>` : reportAbilities(rivalReport(w, p))}</div>
+    ${active ? `<div class="card"><div class="abil">${mine ? `${overallBadge(p)} <span>将来性${rankBadge(potentialOverall(p))}</span>` : reportAbilities(rivalReport(w, p))}</div>
+      ${mine ? `<p class="small">調子 ${conditionIcon(p)}${conditionLabel(p)}　疲労 ${fatigueBar(p)}</p>` : ''}
       <p class="small">年俸 <b>${salaryLabel(p.salary)}</b>${p.contract === 'ikusei' ? '（育成）' : ''}${dealLabel(w, p) ? `　契約：<b>${dealLabel(w, p)}</b>` : ''}${p.injury ? `　<span class="inj">${esc(p.injury.name)}（約${p.injury.days}日）</span>` : ''}</p>
       ${mine && p.adapt ? `<p class="small ${p.adapt.kind === 'bloom' ? 'up' : 'down'}">${esc(adaptLabel(p))}</p>` : ''}${mine && p.omen ? `<p class="small">${esc(p.omen.say)}</p>` : ''}
       ${mine ? '' : fitHtml(w, p)}
       ${free.length ? `<label class="small">背番号 <select id="pp-no">${free.map((n) => `<option value="${n}" ${n === p.no ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}</div>` : ''}
+    ${mine ? `<h2>能力と推移</h2><div class="card">${abilityPanel(w, p)}</div>` : ''}
+    ${active ? fitPanel(p, mine) : ''}
     <h2>一軍の成績</h2><div class="card">${yearsTable(w, p, !active)}</div>
     ${titles.length ? `<h2>タイトル（${titles.length}）</h2><div class="card small pp-titles">${titles.map((x) => `<span>${esc(x)}</span>`).join('')}</div>` : ''}
     ${p.moves?.length ? `<h2>歩み</h2><div class="card small">${p.moves.map((m) => `<div>${m.y}年　${teamChip(team(w, m.t))} ${esc(m.how)}</div>`).join('')}</div>` : ''}
     </div><div class="lv-ctl"><button id="pp-close" style="width:100%">閉じる</button></div></div>`;
   document.body.append(root);
+  bindAbilityPanel(root);
   document.body.classList.add('lv-open');
   root.querySelector('#pp-close')!.addEventListener('click', () => {
     root.remove();

@@ -1,4 +1,5 @@
 // オフシーズンの流れ：年度を締める（表彰・引退・成長）→ 契約更改 → 戦力の整理 → キャンプ → 翌年のシーズン
+import { logOpening } from '../abilityLog';
 import { closeAdapt } from '../awakening';
 import { ensureNumbers } from '../numbers';
 import { aiSupport, judgeOwner, setOwnerGoals } from '../owner';
@@ -508,6 +509,7 @@ export function finishCamp(w: World, userSiteId: string | null): string | null {
 
 /** 開幕：解説者の順位予想と、オーナーの目標 */
 function opening(w: World): void {
+  logOpening(w);
   makePredictions(w);
   setOwnerGoals(w);
 }

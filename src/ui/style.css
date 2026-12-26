@@ -614,3 +614,36 @@ table.pr-table tr td.pr-hit { background: rgba(79,214,122,.28) !important; }
 .sup-card { border-left: 4px solid #ff5a5a; }
 .sup-card > b { color: #ff9a9a; }
 .sup-note { color: #ff9a9a; font-weight: 700; }
+
+/* 長押し：選手の行では、文字の選択やiPhoneのメニューを出さない */
+.prow, .mv-row, .near, .tile, table.box tr { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.lp-hold { background: rgba(34,184,255,.14) !important; transition: background .3s; }
+/* 選手のページ：能力と推移 */
+.ab-head { display: flex; justify-content: space-between; margin-bottom: 2px; }
+.ab-head [data-ab-when] { font-weight: 800; }
+.ab-past [data-ab-when], .ab-past [data-ab-v] { color: var(--gold); }
+.ab-rows { touch-action: pan-y; }
+.ab-row { display: grid; grid-template-columns: 3.2em 4.6em 1fr 3.2em; align-items: center; gap: 6px; padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+.ab-name { font-size: 13px; font-weight: 700; }
+.ab-now { display: flex; align-items: center; justify-content: space-between; }
+.ab-now b { font-size: 17px; font-variant-numeric: tabular-nums; margin-left: auto; }
+.ab-row svg { width: 100%; height: 40px; display: block; }
+.ab-grid { stroke: rgba(143,160,191,.16); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ab-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.ab-cross { stroke: var(--gold); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ab-diff { text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
+.ab-up { color: #4fd67a; font-weight: 700; }
+.ab-down { color: #ff8a8a; font-weight: 700; }
+.ab-axis { border-bottom: 0; }
+.ab-axis div { display: flex; justify-content: space-between; }
+.ab-dot { stroke: var(--accent); stroke-width: 8; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+/* 適性 */
+.fit-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+.fit-grid.three { grid-template-columns: repeat(3, 1fr); }
+.fit-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; background: rgba(255,255,255,.05); }
+.fit-cell b { font-size: 20px; line-height: 1; }
+.fit-cell.main { background: rgba(255,197,46,.18); box-shadow: inset 0 2px 0 var(--gold); }
+.fit-cell.main b { color: var(--gold); }
+.fit-cell.ok b { color: #4fd67a; }
+.fit-cell.so b { color: #c7d2ea; }
+.fit-cell.ng b { color: #7c8aa8; }

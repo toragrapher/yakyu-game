@@ -1,11 +1,13 @@
 // 指で動かすドラッグ＆ドロップ（iPhoneのSafariでも動くよう、タッチの動きを自分で追う）
 // ・長押し（約0.3秒）で持ち上げ、別の [data-slot] の上で離すと onDrop
+// ・持ち上げたあと、動かさずに離すと onHold（選手のページを開く操作用）
 // ・すぐ指を離すと onTap（押して選ぶ操作用）
 // ・パソコンのマウスでは、押したまま少し動かすと持ち上がる
 
 export interface DndHandlers {
   onDrop: (from: string, to: string) => void;
   onTap: (slot: string) => void;
+  onHold: (slot: string) => void;
 }
 
 const LONG_PRESS_MS = 300;
@@ -41,6 +43,8 @@ function install(): void {
   let timer: number | null = null;
   let over: HTMLElement | null = null;
   let moved = false;
+  /** 持ち上げてから、動かしたか */
+  let dragged = false;
 
   const slotAt = (x: number, y: number) => {
     if (ghost) ghost.style.display = 'none';
@@ -51,6 +55,7 @@ function install(): void {
 
   const lift = () => {
     if (!fromEl) return;
+    dragged = false;
     const r = fromEl.getBoundingClientRect();
     ghost = fromEl.cloneNode(true) as HTMLElement;
     ghost.classList.add('lk-ghost');
@@ -63,6 +68,7 @@ function install(): void {
 
   const moveGhost = (x: number, y: number) => {
     if (!ghost || !fromEl) return;
+    if (Math.hypot(x - startX, y - startY) > MOVE_CANCEL_PX) dragged = true;
     const r = fromEl.getBoundingClientRect();
     ghost.style.left = `${x - r.width / 2}px`;
     ghost.style.top = `${y - 20}px`;
@@ -83,7 +89,8 @@ function install(): void {
       fromEl?.classList.remove('lk-lifted');
       over?.classList.remove('lk-over');
       over = null;
-      if (!cancelled && h && from && target && target.dataset.slot && target !== fromEl) h.onDrop(from, target.dataset.slot);
+      if (!cancelled && !dragged && h && from) h.onHold(from);
+      else if (!cancelled && h && from && target && target.dataset.slot && target !== fromEl) h.onDrop(from, target.dataset.slot);
     } else if (!cancelled && h && !moved && from) {
       h.onTap(from);
     }
@@ -145,10 +152,15 @@ function install(): void {
     moved = false;
     startX = e.clientX;
     startY = e.clientY;
+    timer = window.setTimeout(() => { timer = null; lift(); }, LONG_PRESS_MS);
   });
   document.addEventListener('mousemove', (e) => {
     if (!fromEl) return;
-    if (!ghost && Math.hypot(e.clientX - startX, e.clientY - startY) > 6) lift();
+    if (!ghost && Math.hypot(e.clientX - startX, e.clientY - startY) > 6) {
+      if (timer != null) clearTimeout(timer);
+      timer = null;
+      lift();
+    }
     if (ghost) moveGhost(e.clientX, e.clientY);
   });
   document.addEventListener('mouseup', (e) => {

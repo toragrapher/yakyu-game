@@ -1,5 +1,6 @@
 // 古いセーブに、あとから増えた機能の記録を補う（何度呼んでもよい）
 import { phaseFrom } from './calendar';
+import { initAbilityLog } from './abilityLog';
 import { initAiClubs } from './aiClub';
 import { initCareer } from './career';
 import { initScouts } from './scouts';
@@ -50,6 +51,8 @@ export function upgradeWorld(w: World): World {
     w.rngState = rng.state;
   }
   initCareer(w);
+  // 球団設立の年の開幕前は、開幕のときに控え始める
+  if (!w.offseason?.firstYear) initAbilityLog(w);
   refreshWishes(w);
   // 目標と予想ができる前のセーブ：シーズンの前半なら、今の時点で決める
   if (!w.offseason && !w.owner && w.season.dayIndex < w.season.schedule.days.length / 2) {
