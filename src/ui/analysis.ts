@@ -1,4 +1,5 @@
 // チーム分析の画面：年齢の散布図と、能力の多角形（リーグ平均との比較）
+import { faceOf } from './face';
 import { LEAGUE_NAMES } from '../config/league';
 import { compareLeague, type AxisCompare } from '../core/analysis';
 import { fullName } from '../core/labels';
@@ -78,8 +79,8 @@ function radar(rows: AxisCompare[]): string {
 function detail(w: World): string {
   const p = w.players.find((x) => x.id === picked && x.teamId === w.userTeamId && !x.retired);
   if (!p) return '<p class="muted small">点を押すと、選手の名前と能力が出ます。</p>';
-  return `<div class="sc-detail ${kindOf(p).cls}"><b>${esc(fullName(p))}</b> <span class="small">${posShort(p)}・${p.age}歳・${p.level === 'first' ? '一軍' : '二軍'}${p.contract === 'ikusei' ? '（育成）' : ''}</span>
-    <div class="abil">${abilityLine(p)} <span>将来性${rankBadge(potentialOverall(p))}</span></div></div>`;
+  return `<div class="sc-detail ${kindOf(p).cls}"><div class="face-row">${faceOf(p, 72)}<div class="grow"><b>${esc(fullName(p))}</b> <span class="small">${posShort(p)}・${p.age}歳・${p.level === 'first' ? '一軍' : '二軍'}${p.contract === 'ikusei' ? '（育成）' : ''}</span>
+    <div class="abil">${abilityLine(p)} <span>将来性${rankBadge(potentialOverall(p))}</span></div></div></div></div>`;
 }
 
 export function renderAnalysis(el: HTMLElement): void {

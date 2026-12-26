@@ -1,4 +1,5 @@
 // 球団設立の画面：①リーグ設定 → ②球団（名前・本拠地・球場・ロゴ） → ③初期メンバー → ④確認
+import { faceOf } from '../face';
 import {
   INITIAL_MEMBERS, ROOKIE_MAX, SHORT_NAME_MAX,
 } from '../../config/founding';
@@ -231,7 +232,7 @@ function candidateRow(f: Founding, p: Player): string {
   const from = f.method === 'expansion' ? f.teams.find((t) => t.id === (picked ? p.draftTeamId : p.teamId)) : null;
   const tag = f.method === 'tryout' ? (isRookieCandidate(f, p) ? '新人' : '自由契約') : from ? from.shortName : '';
   return `<div class="prow ${picked ? 'mine' : ''}">
-    <div class="grow"><div><b>${esc(playerTag(p))}</b></div>
+    ${faceOf(p, 40, picked ? f.teams.find((t) => t.isUser) : (from ?? null))}<div class="grow"><div><b>${esc(playerTag(p))}</b></div>
     <div class="abil">${abilityLine(p)} <span class="small">${p.age}歳 ${esc(tag)}</span></div></div>
     ${picked ? `<button class="sub" data-unpick="${p.id}">取消</button>` : `<button data-pick="${p.id}" ${why ? 'disabled' : ''}>${f.method === 'expansion' ? '指名' : '獲得'}</button>`}
   </div>`;
@@ -303,7 +304,7 @@ function stepConfirm(): string {
       <p>ポストシーズン：各リーグ上位${c.postseason.teams[0]}・${c.postseason.teams[1]}球団${c.postseason.advantage ? '（1位にアドバンテージ）' : ''}</p>
       <p>初期メンバー：${{ omakase: 'おまかせ', expansion: 'エクスパンションドラフト', tryout: 'トライアウト＋新人' }[f.method!]}（${INITIAL_MEMBERS}人・育成0人で始めます。残りはドラフトと合同トライアウトで補強）</p>
     </div>
-    ${top.length ? `<h2>主な選手</h2><div class="card">${top.map((p) => `<div class="prow"><div class="grow"><b>${esc(playerTag(p))}</b><div class="abil">${abilityLine(p)}</div></div></div>`).join('')}</div>` : ''}
+    ${top.length ? `<h2>主な選手</h2><div class="card">${top.map((p) => `<div class="prow">${faceOf(p, 40, f.teams.find((t) => t.isUser))}<div class="grow"><b>${esc(playerTag(p))}</b><div class="abil">${abilityLine(p)}</div></div></div>`).join('')}</div>` : ''}
     <h2>ほかの球団の名前</h2>
     <div class="card">${f.teams.filter((t) => !t.isUser).map((t) => `<div class="row" style="margin-bottom:6px"><span class="muted small" style="width:5.5em">${LEAGUE_NAMES[t.league].replace('リーグ', '')}</span><input data-ai-name="${t.id}" value="${esc(t.name)}" style="flex:1;min-width:0"></div>`).join('')}
       <p class="muted small">AI球団の名前は自動で付けています。ここで変えられます。</p></div>

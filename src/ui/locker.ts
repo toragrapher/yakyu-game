@@ -1,5 +1,6 @@
 // ロッカールーム：野手・投手の一軍（左）と二軍（右）を並べ、長押しで動かすか、押して選んで入れ替える。
 // 入れ替えは仮の状態で、「確定」を押すまで反映しない。「リセット」で最後に確定した状態に戻す。
+import { faceOf } from './face';
 import { FIRST_TEAM_SIZE } from '../config/league';
 import { todayOf } from '../core/draft';
 import { fullName, POS_LABEL, ROLE_LABEL } from '../core/labels';
@@ -170,7 +171,7 @@ export function renderLocker(el: HTMLElement): void {
     const id = slot.k === 'lineup' ? L.lineup[slot.i].playerId : slot.k === 'rot' ? L.rotation[slot.i] : slot.k === 'setup' ? L.setup[slot.i] : slot.k === 'closer' ? L.closer : 'id' in slot ? slot.id : null;
     if (id != null) {
       const p = pp(id);
-      detail = `<div class="card small lk-detail"><b>${esc(fullName(p))}</b> ${p.age}歳 ${p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos]}<div class="abil">${abilityLine(p)}</div><div>${statShort(p) || '<span class="muted">一軍の成績なし</span>'}</div>${p.injury ? `<div class="lose">${esc(p.injury.name)}で離脱中（復帰まで約${p.injury.days}日）</div>` : ''}<div class="muted">入れ替える相手を押すか、長押しして重ねてください。</div></div>`;
+      detail = `<div class="card small lk-detail"><div class="face-row">${faceOf(p, 88)}<div class="grow"><b>${esc(fullName(p))}</b> ${p.age}歳 ${p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos]}<div class="abil">${abilityLine(p)}</div><div>${statShort(p) || '<span class="muted">一軍の成績なし</span>'}</div>${p.injury ? `<div class="lose">${esc(p.injury.name)}で離脱中（復帰まで約${p.injury.days}日）</div>` : ''}</div></div><div class="muted">入れ替える相手を押すか、長押しして重ねてください。</div></div>`;
     }
   }
 

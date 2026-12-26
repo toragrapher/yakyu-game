@@ -1,4 +1,5 @@
 // 補強の画面の「契約更改」のタブのうち、FAと現役ドラフトの段階
+import { faceOf } from './face';
 import { ACTIVE_LIST_MAX, ACTIVE_LIST_MIN, ACTIVE_MAX_SALARY } from '../config/activeDraft';
 import { FA_MAX_SIGN, FA_MIN_RATIO, FA_PROTECT } from '../config/fa';
 import { activeCandidates, activeChoices, pickActive, submitActiveList, toggleActiveList, votesFor } from '../core/activeDraft';
@@ -44,7 +45,7 @@ function faView(w: World): string {
         const info = off.faInfo![p.id];
         const offer = fa.offers[p.id];
         const [money, plus] = compensation(info);
-        return `<div class="prow" style="flex-wrap:wrap"><div class="grow">
+        return `<div class="prow" style="flex-wrap:wrap">${faceOf(p)}<div class="grow">
             <div>${head(p)}</div><div class="small">${teamChip(teamOf(w, info.from))} <b>${info.rank}ランク</b>${info.rank === 'C' ? '（補償なし）' : `（補償 ${moneyLabel(money)}、または選手1人＋${moneyLabel(plus)}）`}</div>
             ${ability(w, p)}
             <div class="small">希望 <b>${moneyLabel(x.wish)}</b>${offer ? `　<span class="win">提示中 ${moneyLabel(offer)}</span>` : ''}</div></div>
@@ -65,12 +66,12 @@ function faView(w: World): string {
         <p class="small">${teamChip(teamOf(w, d.to))} から受け取る補償を選んでください。</p>
         <button data-fa-money="${d.playerId}" style="width:100%">金銭だけ（${moneyLabel(money)}）</button>
         <p class="small" style="margin-top:8px">または、プロテクトされていない選手を1人＋${moneyLabel(plus)}</p>
-        ${unprotected(w, d.to).map((p) => `<div class="prow"><div class="grow">${head(p)}${ability(w, p)}</div><button class="sub" data-fa-take="${p.id}" data-fa-for="${d.playerId}">選ぶ</button></div>`).join('')}</div>`;
+        ${unprotected(w, d.to).map((p) => `<div class="prow">${faceOf(p)}<div class="grow">${head(p)}${ability(w, p)}</div><button class="sub" data-fa-take="${p.id}" data-fa-for="${d.playerId}">選ぶ</button></div>`).join('')}</div>`;
     }).join('')}
     ${gained.length ? `<h2>プロテクトする選手（${protect.size}/${Math.min(FA_PROTECT, protectCandidates(w).length)}人）</h2><div class="card">
       <p class="small">${gained.map((d) => esc(fullName(pById(w, d.playerId)))).join('、')}の補償として、チェックのない選手から1人取られることがあります。よければこのまま決めてください。</p>
       <button id="fa-protect" style="width:100%">このプロテクトに決める</button>
-      ${protectCandidates(w).map((p) => `<label class="prow"><input type="checkbox" class="tr-pick" data-fa-prot="${p.id}" ${protect.has(p.id) ? 'checked' : ''}><div class="grow">${head(p)}${ability(w, p)}</div></label>`).join('')}</div>` : ''}
+      ${protectCandidates(w).map((p) => `<label class="prow"><input type="checkbox" class="tr-pick" data-fa-prot="${p.id}" ${protect.has(p.id) ? 'checked' : ''}>${faceOf(p)}<div class="grow">${head(p)}${ability(w, p)}</div></label>`).join('')}</div>` : ''}
     ${logCard('移籍と残留', fa.log)}`;
 }
 
@@ -86,9 +87,9 @@ function activeView(w: World): string {
         <p class="muted small">助っ人、年俸${moneyLabel(ACTIVE_MAX_SALARY)}以上の選手、新人、FA権を持つ選手、この冬に移籍した選手は対象外です。</p>
         <div class="row"><button id="ad-list">この選手を出す</button><button class="sub" id="ad-auto">すべておまかせ</button></div>
       </div>
-      <div class="card">${cands.map((p) => `<label class="prow"><input type="checkbox" class="tr-pick" data-ad-list="${p.id}" ${mine.has(p.id) ? 'checked' : ''}><div class="grow">${head(p)}${ability(w, p)}</div></label>`).join('')}</div>`;
+      <div class="card">${cands.map((p) => `<label class="prow"><input type="checkbox" class="tr-pick" data-ad-list="${p.id}" ${mine.has(p.id) ? 'checked' : ''}>${faceOf(p)}<div class="grow">${head(p)}${ability(w, p)}</div></label>`).join('')}</div>`;
   }
-  const row = (p: Player, attr: string, label: string) => `<div class="prow"><div class="grow">${head(p)} ${teamChip(teamOf(w, p.teamId))}${ability(w, p)}</div><button data-${attr}="${p.id}">${label}</button></div>`;
+  const row = (p: Player, attr: string, label: string) => `<div class="prow">${faceOf(p)}<div class="grow">${head(p)} ${teamChip(teamOf(w, p.teamId))}${ability(w, p)}</div><button data-${attr}="${p.id}">${label}</button></div>`;
   if (a.phase === 'vote') {
     return `<div class="card"><p><b>現役ドラフト</b>　いちばん欲しい選手に投票してください</p>
         <p class="small">出した選手が票を多く集めた球団から、指名できます。次は、選手を取られた球団の番です。</p></div>

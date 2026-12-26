@@ -1,4 +1,5 @@
 // 球団の画面の「コーチ・育成」のタブ
+import { faceOf } from './face';
 import { COACH_DEFS, FOCUS_PLAYERS, type CoachKind } from '../config/coach';
 import { availableFunds } from '../core/finance';
 import { fullName } from '../core/labels';
@@ -38,7 +39,7 @@ export function renderTrainingTab(w: World): string {
   const list = w.players
     .filter((p) => p.teamId === w.userTeamId && !p.retired && (p.mainPos === 'P') === (focusFilter === 'P') && !isFocus(w, p.id))
     .sort((a, b) => order.indexOf(rankOf(potentialOverall(a))) - order.indexOf(rankOf(potentialOverall(b))) || a.age - b.age);
-  const row = (p: Player, on: boolean) => `<div class="prow"><div class="grow"><b>${esc(fullName(p))}</b> <span class="muted small">${posShort(p)} ${p.age}歳${p.contract === 'ikusei' ? ' 育成' : ''}</span> 将${rankBadge(potentialOverall(p))}<div class="abil">${abilityLine(p)}</div></div>
+  const row = (p: Player, on: boolean) => `<div class="prow">${faceOf(p)}<div class="grow"><b>${esc(fullName(p))}</b> <span class="muted small">${posShort(p)} ${p.age}歳${p.contract === 'ikusei' ? ' 育成' : ''}</span> 将${rankBadge(potentialOverall(p))}<div class="abil">${abilityLine(p)}</div></div>
     <button class="${on ? 'sub' : ''}" data-focus="${p.id}">${on ? '外す' : '指定'}</button></div>`;
 
   const last = club.lastMonth;

@@ -1,4 +1,5 @@
 // ドラフト前の補強ポイント：スカウト部長の報告
+import { faceOf } from './face';
 import { draftBriefing } from '../core/analysis';
 import { scoutReport, visitedThisMonth, visitsLeftThisMonth, widthFactor } from '../core/draft';
 import { fullName } from '../core/labels';
@@ -14,7 +15,7 @@ export function briefingHtml(w: World, d: DraftState, buttons: { visit: boolean;
     <div class="bf-head"><span class="bf-no">${i + 1}</span><b>${x.label}</b><span class="small muted">今の力 リーグ${x.rank}位・${x.count}人</span></div>
     <ul class="bf-why">${x.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
     ${x.candidates.length ? `<div class="small muted">すすめる候補（${x.now ? '即戦力' : '将来性'}を重視）</div>
-    ${x.candidates.map((p) => `<div class="prow"><div class="grow"><b>${esc(fullName(p))}</b> <span class="muted small">${posShort(p)}｜${CAREER_LABEL[p.career]} ${p.age}歳</span>
+    ${x.candidates.map((p) => `<div class="prow">${faceOf(p)}<div class="grow"><b>${esc(fullName(p))}</b> <span class="muted small">${posShort(p)}｜${CAREER_LABEL[p.career]} ${p.age}歳</span>
       <div class="abil">${reportAbilities(scoutReport(d, p, widthFactor(w, p)))}</div></div>
       ${buttons.visit ? `<button class="sub" data-visit="${p.id}" ${visitsLeftThisMonth(w) <= 0 || visitedThisMonth(w, p.id) ? 'disabled' : ''}>${visitedThisMonth(w, p.id) ? '視察済' : '視察'}</button>` : ''}
       ${buttons.pick ? `<button data-pick="${p.id}">指名</button>` : ''}</div>`).join('')}` : ''}

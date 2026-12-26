@@ -1,4 +1,5 @@
 // 補強画面の「契約更改」と「お金」のタブ
+import { faceOf } from './face';
 import { CONTRACT } from '../config/contract';
 import { OPENING_MIN, ROSTER_LIMIT } from '../config/league';
 import { annualCosts, availableFunds, expectedIncome, OFF_SEASON, BEFORE_OPENING, payroll, remainingPayroll } from '../core/finance';
@@ -40,7 +41,7 @@ function jointTryout(w: World): string {
       <button class="sub" id="to-auto" style="width:100%">足りない分をおまかせで獲る</button>
     </div>
     <div class="teamtabs" style="margin-bottom:8px">${filters.map(([k, l]) => `<button class="${toFilter === k ? '' : 'sub'}" data-to-filter="${k}">${l}</button>`).join('')}</div>
-    <div class="card">${list.slice(0, toShown).map((p) => `<div class="prow"><div class="grow"><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''} <span class="muted small">${posOf(p)} ${p.age}歳 年俸${moneyLabel(p.salary)}</span><div class="abil">${abilityLine(p)}</div></div>
+    <div class="card">${list.slice(0, toShown).map((p) => `<div class="prow">${faceOf(p)}<div class="grow"><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''} <span class="muted small">${posOf(p)} ${p.age}歳 年俸${moneyLabel(p.salary)}</span><div class="abil">${abilityLine(p)}</div></div>
       <div class="to-btns"><button data-to-sign="${p.id}" data-c="roster">支配下で獲る</button><button class="sub" data-to-sign="${p.id}" data-c="ikusei">育成で獲る</button></div></div>`).join('') || '<p class="muted">該当する選手はいません</p>'}
       ${list.length > toShown ? `<button class="sub" id="to-more" style="width:100%;margin-top:8px">もっと見る（残り${list.length - toShown}人）</button>` : ''}</div>`;
 }
@@ -166,7 +167,7 @@ export function renderContractTab(w: World): string {
         const val = offers.get(p.id) ?? c.wish;
         const status = c.status === 'agreed' ? `<span class="win">合意 ${moneyLabel(c.salary!)}</span>` : c.status === 'left' ? `<span class="lose">${off.faInfo?.[p.id] ? 'FA宣言' : '決裂・退団'}</span>` : c.refused ? `<span class="lose">保留（${c.refused}回）</span>` : '';
         return `<div class="prow" style="flex-wrap:wrap">
-          <div class="grow"><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''} <span class="muted small">${posOf(p)} ${p.age}歳 総合${Math.round(overall(p))}</span>${off.faInfo?.[p.id] ? ` <span class="fa-mark">FA権・${off.faInfo[p.id].rank}</span>` : ''} ${status}
+          ${faceOf(p)}<div class="grow"><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''} <span class="muted small">${posOf(p)} ${p.age}歳 総合${Math.round(overall(p))}</span>${off.faInfo?.[p.id] ? ` <span class="fa-mark">FA権・${off.faInfo[p.id].rank}</span>` : ''} ${status}
             <div class="small muted">${seasonLine(w, p)}</div>
             <div class="small">今 ${moneyLabel(c.current)} → 希望 <b>${moneyLabel(c.wish)}</b></div></div>
           ${c.status === 'pending' ? `<div class="row" style="width:100%;gap:4px;margin-top:4px">
@@ -184,7 +185,7 @@ export function renderContractTab(w: World): string {
     const cnt = userRosterCount(w);
     const draftees = new Set((w.draft?.picks ?? []).filter((x) => x.teamId === w.userTeamId).map((x) => x.playerId));
     const signed = new Set(w.tryout?.signed ?? []);
-    const row = (p: Player) => `<div class="prow"><div class="grow"><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''}${draftees.has(p.id) ? ' <span class="chip" style="background:var(--line)">新人</span>' : ''}${signed.has(p.id) ? ' <span class="chip" style="background:var(--line)">トライアウト</span>' : ''} <span class="muted small">${posOf(p)} ${p.age}歳 総合${Math.round(overall(p))} 年俸${moneyLabel(p.salary)}</span><div class="small muted">${seasonLine(w, p)}</div></div>
+    const row = (p: Player) => `<div class="prow">${faceOf(p)}<div class="grow"><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''}${draftees.has(p.id) ? ' <span class="chip" style="background:var(--line)">新人</span>' : ''}${signed.has(p.id) ? ' <span class="chip" style="background:var(--line)">トライアウト</span>' : ''} <span class="muted small">${posOf(p)} ${p.age}歳 総合${Math.round(overall(p))} 年俸${moneyLabel(p.salary)}</span><div class="small muted">${seasonLine(w, p)}</div></div>
       ${signed.has(p.id) ? `<button class="sub" data-to-unsign="${p.id}">取消</button>` : `${p.contract === 'ikusei' ? `<button class="sub" data-promote="${p.id}">支配下へ</button>` : `<button class="sub" data-ikusei="${p.id}">育成へ</button>`}
       <button class="sub" data-release="${p.id}">自由契約</button>`}</div>`;
     const sorted = (ps: Player[]) => ps.slice().sort((a, b) => overall(a) - overall(b));

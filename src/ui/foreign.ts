@@ -1,4 +1,5 @@
 // 補強の画面の「助っ人外国人」のタブ
+import { faceOf } from './face';
 import { FOREIGN_FIRST_TEAM_LIMIT } from '../config/league';
 import { availableFunds } from '../core/finance';
 import { foreignBonus, foreignCount, foreignReport, marketClosed, signForeigner } from '../core/foreign';
@@ -36,7 +37,7 @@ export function renderForeignTab(w: World): string {
     ${seg('fs', sort, [['now', '即戦力順'], ['cheap', '年俸の安い順'], ['age', '若い順']])}
     <div class="card">${cands.map(({ p, rep }) => {
       const cost = foreignBonus(p) + p.salary;
-      return `<div class="prow"><div class="grow">
+      return `<div class="prow">${faceOf(p)}<div class="grow">
         <div><b>${esc(fullName(p))}</b> <span class="muted small">${p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos]}｜${p.age}歳｜${esc(p.birthPref)}</span></div>
         <div class="abil">${reportAbilities(rep)}</div>
         <div class="small">年俸 ${moneyLabel(p.salary)}・契約金 ${moneyLabel(foreignBonus(p))}</div></div>

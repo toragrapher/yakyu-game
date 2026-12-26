@@ -1,5 +1,6 @@
 // ドラフトの演出：1位入札の発表（1球団ずつめくる）、くじ（封筒を選ぶ・開ける）
 // 画面全体に重ねて表示する。描き直しで消えないよう、#app の外（body）に置く
+import { faceOf } from './face';
 import { fullName } from '../core/labels';
 import type { DraftEvent, DraftLottery, World } from '../core/season/types';
 import { esc, teamChip } from './common';
@@ -64,7 +65,8 @@ async function showLottery(w: World, ev: Extract<DraftEvent, { kind: 'lottery' }
   const p = w.draft!.candidates.find((x) => x.id === ev.playerId) ?? w.players.find((x) => x.id === ev.playerId);
   const owners = (i: number) => Number(Object.entries(ev.choices).find(([, e]) => e === i)?.[0]);
   const n = ev.teams.length;
-  const render = (opened: boolean) => `<div class="ds-panel"><div class="ds-title">抽選：${esc(p ? fullName(p) : '?')}（${n}球団）</div>
+  const team = (id: number) => w.teams.find((t) => t.id === id);
+  const render = (opened: boolean) => `<div class="ds-panel"><div class="ds-title">抽選：${esc(p ? fullName(p) : '?')}（${n}球団）</div>${p ? `<div class="ds-face">${faceOf(p, 96, opened ? team(ev.winnerId) : null)}</div>` : ''}
     <div class="ds-envs">${Array.from({ length: n }, (_, i) => envelopeHtml(w, i, owners(i), opened, i === ev.winning, false)).join('')}</div>
     <div class="ds-result">${opened ? (ev.user ? (ev.winnerId === w.userTeamId ? '<span class="win">交渉権を獲得しました！</span>' : '<span class="lose">残念…外れました</span>') : `${esc(w.teams.find((t) => t.id === ev.winnerId)!.name)}が交渉権を獲得`) : '開封します…'}</div>
     <div class="row" style="justify-content:flex-end;margin-top:8px"><button data-next ${opened ? '' : 'style="display:none"'}>次へ</button></div></div>`;
@@ -84,7 +86,7 @@ function pickLottery(w: World, lot: DraftLottery, onPick: (i: number) => void): 
     const e = Object.entries(lot.choices).find(([, v]) => v === i);
     return e ? Number(e[0]) : undefined;
   };
-  el.innerHTML = `<div class="ds-panel"><div class="ds-title">抽選：${esc(p ? fullName(p) : '?')}（${lot.teams.length}球団）</div>
+  el.innerHTML = `<div class="ds-panel"><div class="ds-title">抽選：${esc(p ? fullName(p) : '?')}（${lot.teams.length}球団）</div>${p ? `<div class="ds-face">${faceOf(p, 96, null)}</div>` : ''}
     <p class="small">くじを1つ選んでください。当たりは1枚です。</p>
     <div class="ds-envs">${Array.from({ length: lot.teams.length }, (_, i) => envelopeHtml(w, i, owners(i), false, false, owners(i) == null)).join('')}</div>
     <p class="muted small">くじを選ぶ順：${lot.teams.map((t) => esc(w.teams.find((x) => x.id === t)!.shortName)).join(' → ')}</p></div>`;

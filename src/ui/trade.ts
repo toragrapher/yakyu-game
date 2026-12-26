@@ -1,4 +1,5 @@
 // 補強の画面の「トレード」のタブ
+import { faceOf } from './face';
 import { TRADE_CASH_STEP, TRADE_MAX_CASH, TRADE_MAX_PLAYERS } from '../config/trade';
 import { availableFunds } from '../core/finance';
 import { marketClosed } from '../core/foreign';
@@ -35,7 +36,7 @@ function row(w: World, p: Player, mine: boolean): string {
   const blocked = tradeBlocked(w, p);
   const on = (mine ? give : get).includes(p.id);
   return `<label class="prow"><input type="checkbox" class="tr-pick" data-tr-pick="${p.id}" ${on ? 'checked' : ''} ${blocked ? 'disabled' : ''}>
-    <div class="grow"><div><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''}${p.injury ? ` <span class="inj">故障 ${p.injury.days}日</span>` : ''} <span class="muted small">${posOf(p)}｜${p.age}歳｜年俸${moneyLabel(p.salary)}</span></div>
+    ${faceOf(p)}<div class="grow"><div><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''}${p.injury ? ` <span class="inj">故障 ${p.injury.days}日</span>` : ''} <span class="muted small">${posOf(p)}｜${p.age}歳｜年俸${moneyLabel(p.salary)}</span></div>
     ${mine ? `<div class="small">総合 <b>${Math.round(overall(p))}</b>　将来性 ${rankBadge(potentialOverall(p))}</div>` : `<div class="abil">${reportAbilities(rivalReport(w, p))}</div>`}
     ${blocked ? `<div class="muted small">${blocked}</div>` : ''}</div></label>`;
 }

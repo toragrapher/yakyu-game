@@ -1,4 +1,5 @@
 // 補強の画面：ドラフト候補（シーズン中の視察とドラフト会議）、助っ人外国人、スカウト配置
+import { faceOf } from './face';
 import { MAX_IKUSEI_PICKS, MAX_REGULAR_PICKS, SCOUT_VISITS_PER_MONTH } from '../config/draft';
 import { regionOf } from '../core/scouts';
 import { extraVisits } from '../core/facilities';
@@ -45,7 +46,7 @@ function candidateRow(w: World, d: DraftState, p: Player, canPick: boolean): str
   const v = d.scout[p.id]?.visits ?? 0;
   const posL = p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos];
   return `<div class="prow">
-    <div class="grow">
+    ${faceOf(p)}<div class="grow">
       <div><b>${esc(fullName(p))}</b> <span class="muted small">${posL}｜${CAREER_LABEL[p.career]} ${p.age}歳｜${esc(p.birthPref)}${w.club?.scouts?.[regionOf(p.birthPref)] ? '（担当あり）' : ''}</span></div>
       <div class="abil">${reportAbilities(rep)}</div>
       <div class="muted small">視察 ${v}回</div>
