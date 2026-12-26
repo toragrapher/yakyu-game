@@ -1,7 +1,8 @@
 // 補強の画面の「契約更改」のタブのうち、FAと現役ドラフトの段階
+import { bindMoneyInputs, moneyInput, readMoney } from './moneyInput';
 import { faceOf } from './face';
 import { ACTIVE_LIST_MAX, ACTIVE_LIST_MIN, ACTIVE_MAX_SALARY } from '../config/activeDraft';
-import { FA_MAX_SIGN, FA_MIN_RATIO, FA_PROTECT } from '../config/fa';
+import { FA_MAX_SIGN, FA_PROTECT } from '../config/fa';
 import { activeCandidates, activeChoices, pickActive, submitActiveList, toggleActiveList, votesFor } from '../core/activeDraft';
 import { compensation, protectCandidates, receiveCompensation, setFaOffer, submitProtect, toggleProtect, unprotected } from '../core/fa';
 import { availableFunds } from '../core/finance';
@@ -50,7 +51,7 @@ function faView(w: World): string {
             ${ability(w, p)}
             <div class="small">希望 <b>${moneyLabel(x.wish)}</b>${offer ? `　<span class="win">提示中 ${moneyLabel(offer)}</span>` : ''}</div></div>
           <div class="row" style="width:100%;gap:4px;margin-top:4px">
-            <input type="number" inputmode="numeric" data-fa-in="${p.id}" value="${drafts.get(p.id) ?? offer ?? x.wish}" min="${Math.ceil(x.wish * FA_MIN_RATIO)}" step="100" style="width:7em">万円
+            ${moneyInput(`data-fa-in="${p.id}"`, drafts.get(p.id) ?? offer ?? x.wish)}万円
             <button data-fa-offer="${p.id}">${offer ? '変える' : '提示'}</button>${offer ? `<button class="sub" data-fa-cancel="${p.id}">取り消す</button>` : ''}
           </div></div>`;
       }).join('') || '<p class="muted">今年、宣言した選手はいません。</p>'}</div>`;
@@ -114,10 +115,11 @@ export function bindMarketPhase(el: HTMLElement, w: World): void {
     if (top && !why) window.scrollTo(0, 0);
   };
   const name = (id: number) => fullName(pById(w, id));
-  on('[data-fa-in]', 'change', (b) => drafts.set(Number(b.dataset.faIn), Number((b as HTMLInputElement).value)));
+  bindMoneyInputs(el);
+  on('[data-fa-in]', 'change', (b) => drafts.set(Number(b.dataset.faIn), readMoney((b as HTMLInputElement).value)));
   on('[data-fa-offer]', 'click', (b) => {
     const id = Number(b.dataset.faOffer);
-    done(setFaOffer(w, id, Number(el.querySelector<HTMLInputElement>(`[data-fa-in="${id}"]`)!.value)));
+    done(setFaOffer(w, id, readMoney(el.querySelector<HTMLInputElement>(`[data-fa-in="${id}"]`)!.value)));
   });
   on('[data-fa-cancel]', 'click', (b) => { drafts.delete(Number(b.dataset.faCancel)); done(setFaOffer(w, Number(b.dataset.faCancel), 0)); });
   on('#fa-go', 'click', () => {

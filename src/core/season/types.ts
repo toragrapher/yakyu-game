@@ -230,9 +230,11 @@ export interface DraftPick {
 /** ドラフトの1位のくじ（自球団が競合したとき、ユーザーが引く） */
 export interface DraftLottery {
   playerId: number;
-  /** くじを選ぶ順の球団 */
+  /** くじを選ぶ順の球団（弱い球団から） */
   teams: number[];
-  /** 当たりのくじの番号（0始まり） */
+  /** 当たる球団（順番が早いほど少し当たりやすい。古いセーブにはない） */
+  winnerId?: number;
+  /** 当たりのくじの番号（0始まり）。winnerId があれば、全球団が選び終えたときに決まる */
   winning: number;
   /** 球団ごとに選んだくじの番号 */
   choices: Record<number, number>;

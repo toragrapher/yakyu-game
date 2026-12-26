@@ -3,8 +3,8 @@ import { POLICIES } from '../config/aiClub';
 import { clubPay } from './clubs';
 import { teamNeed, tradeGroup } from './trade';
 import {
-  AI_EVAL_NOISE, AI_MIN_PICKS, AI_NEED_COUNT, AI_NEED_STRENGTH, AI_IKUSEI_PICKS_MAX, AI_REGULAR_PICKS, CANDIDATES_PER_TEAM, CAREER_MIX, DRAFT_POSITION_WEIGHTS,
-  IKUSEI_BONUS, IKUSEI_SALARY, MAX_IKUSEI_PICKS, MAX_REGULAR_PICKS, PROSPECT_TIERS, ROOKIE_SALARY,
+  AI_EVAL_NOISE, AI_MIN_PICKS, AI_NEED_COUNT, AI_NEED_STRENGTH, AI_IKUSEI_PICKS_MAX, AI_REGULAR_PICKS, BID_CAUTION, BID_SPREAD, CANDIDATES_PER_TEAM, CAREER_MIX, DRAFT_POSITION_WEIGHTS,
+  IKUSEI_BONUS, IKUSEI_SALARY, MAX_IKUSEI_PICKS, MAX_REGULAR_PICKS, LOTTERY_EDGE, PROSPECT_QUOTA, PROSPECT_TIERS, ROOKIE_SALARY,
   SCOUT_BASE_WIDTH, SCOUT_MIN_WIDTH, SCOUT_NARROW_RATE, SCOUT_VISITS_PER_MONTH, SIGNING_BONUS,
 } from '../config/draft';
 import { ROSTER_TEMPLATE } from '../config/generate';
@@ -49,13 +49,15 @@ export function startDraft(w: World, year = w.season.year, firstYear = false): D
     const candidates: Player[] = [];
     const scout: DraftState['scout'] = {};
     const n = w.teams.length * CANDIDATES_PER_TEAM;
-    for (let i = 0; i < n; i++) {
+    // 有望な候補は決まった人数。並び順からは分からないように混ぜる
+    const tiers = PROSPECT_QUOTA.flatMap((q) => Array.from({ length: Math.round(q.perTeam * w.teams.length) }, () => q.capShift));
+    while (tiers.length < n) tiers.push(rng.weighted(PROSPECT_TIERS.map((t) => [t, t.weight] as const)).capShift);
+    for (const capShift of rng.shuffle(tiers)) {
       const c = rng.weighted(CAREER_MIX.map((x) => [x, x.weight] as const));
       const slot = rng.weighted(DRAFT_POSITION_WEIGHTS);
       const [pos, role] = slot.startsWith('P:') ? ['P', slot.slice(2)] : [slot, undefined];
-      const tier = rng.weighted(PROSPECT_TIERS.map((t) => [t, t.weight] as const));
       const p = generatePlayer(rng, names, w.nextPlayerId++, {
-        pos: pos as MainPos, role: role as PitcherRole | undefined, teamId: null, age: rng.int(c.age[0], c.age[1]), capShift: tier.capShift,
+        pos: pos as MainPos, role: role as PitcherRole | undefined, teamId: null, age: rng.int(c.age[0], c.age[1]), capShift,
       });
       p.career = c.career;
       p.proYears = 0;
@@ -187,6 +189,30 @@ const slotOf = (p: Player) => (p.mainPos === 'P' ? `P:${p.role === 'SP' ? 'SP' :
 
 /** 他球団の指名：将来性と今の力（重みは方針しだい）に、足りないポジションの上乗せと、見る目のぶれ（スカウトルームで小さくなる） */
 function aiChoose(w: World, rng: Rng, teamId: number): Player | null {
+  return aiRate(w, rng, teamId)[0]?.p ?? null;
+}
+
+/**
+ * 他球団の1位入札：ほしい選手の中から、競合して外れる見込みも考えて選ぶ。
+ * rivals は、この回に入札するほかの球団の数
+ */
+function aiBid(w: World, rng: Rng, teamId: number, rivals: number): Player | null {
+  const rated = aiRate(w, rng, teamId);
+  if (rated.length < 2) return rated[0]?.p ?? null;
+  // 世間の評判（誰が見ても高い選手ほど、入札が集まる）
+  const fame = new Map(rated.map(({ p }) => [p.id, Math.exp((overall(p) * 0.4 + potentialOverall(p) * 0.6) / BID_SPREAD)]));
+  const total = [...fame.values()].reduce((a, b) => a + b, 0);
+  const caution = BID_CAUTION[0] + rng.next() * (BID_CAUTION[1] - BID_CAUTION[0]);
+  // 外れたときは、入札が終わった後に残っている選手になる
+  const fallback = rated[Math.min(rated.length - 1, rivals)].v;
+  return rated.slice(0, rivals + 1).map(({ p, v }) => {
+    const win = 1 / (1 + (rivals * fame.get(p.id)! * caution) / total);
+    return { p, ev: v * win + fallback * (1 - win) };
+  }).sort((x, y) => y.ev - x.ev)[0].p;
+}
+
+/** 候補の評価（高い順） */
+function aiRate(w: World, rng: Rng, teamId: number): { p: Player; v: number }[] {
   const policy = w.clubs?.[teamId] ? POLICIES[w.clubs[teamId].policy] : POLICIES.steady;
   const roster = w.players.filter((x) => x.teamId === teamId && !x.retired && x.contract === 'roster');
   const picked = w.draft!.picks.filter((x) => x.teamId === teamId).map((x) => w.draft!.candidates.find((p) => p.id === x.playerId)!);
@@ -202,16 +228,9 @@ function aiChoose(w: World, rng: Rng, teamId: number): Player | null {
     return bonus.get(slot)!;
   };
   const noise = AI_EVAL_NOISE * scoutWidthFactor(w, teamId);
-  let best: Player | null = null;
-  let bestV = -Infinity;
-  for (const p of available(w.draft!)) {
-    const v = overall(p) * (1 - policy.potential) + potentialOverall(p) * policy.potential + bonusOf(p) + rng.normal(0, noise);
-    if (v > bestV) {
-      bestV = v;
-      best = p;
-    }
-  }
-  return best;
+  return available(w.draft!)
+    .map((p) => ({ p, v: overall(p) * (1 - policy.potential) + potentialOverall(p) * policy.potential + bonusOf(p) + rng.normal(0, noise) }))
+    .sort((a, b) => b.v - a.v);
 }
 
 function teamName(w: World, id: number): string {
@@ -291,7 +310,7 @@ function round1Iteration(w: World, rng: Rng, userPickId: number | null): void {
   const wants = new Map<number, number[]>(); // 選手 → 入札した球団
   const bids: { teamId: number; playerId: number }[] = [];
   for (const t of d.round1Pending) {
-    const id = t === user ? userPickId! : aiChoose(w, rng, t)?.id;
+    const id = t === user ? userPickId! : aiBid(w, rng, t, d.round1Pending.length - 1)?.id;
     if (id == null) continue;
     if (!wants.has(id)) wants.set(id, []);
     wants.get(id)!.push(t);
@@ -305,8 +324,10 @@ function round1Iteration(w: World, rng: Rng, userPickId: number | null): void {
       addPick(w, teams[0], p, 1, false);
       continue;
     }
-    // くじ：競合した球団の数だけ封筒を並べ、当たりは1枚
-    const lot = { playerId: id, teams: rng.shuffle(teams), winning: rng.int(0, teams.length - 1), choices: {} as Record<number, number> };
+    // くじ：競合した球団の数だけ封筒を並べ、当たりは1枚。弱い球団から先に選び、早いほど少し当たりやすい
+    const lot = { playerId: id, teams: weakOrder(w, rng, teams), winning: -1, choices: {} as Record<number, number> } as DraftLottery;
+    const odds = lotteryOdds(lot.teams.length);
+    lot.winnerId = rng.weighted(lot.teams.map((t, i) => [t, odds[i]] as const));
     if (teams.includes(user)) {
       // 自球団より前の順番のAI球団は、先にくじを選んでおく
       for (const t of lot.teams) {
@@ -325,6 +346,20 @@ function round1Iteration(w: World, rng: Rng, userPickId: number | null): void {
   if (d.lottery) for (const t of d.lottery.teams) if (!d.round1Pending.includes(t)) d.round1Pending.push(t);
 }
 
+/** くじを選ぶ順ごとの、当たる確率（合計1）。早いほど少し高い */
+export function lotteryOdds(n: number): number[] {
+  const weights = Array.from({ length: n }, (_, i) => 1 + (n > 1 ? (LOTTERY_EDGE * (n - 1 - i)) / (n - 1) : 0));
+  const sum = weights.reduce((a, b) => a + b, 0);
+  return weights.map((x) => x / sum);
+}
+
+/** 弱い球団から並べる（レギュラーシーズンの勝率の低い順）。球団設立の年は、新球団が最初で、ほかはくじで決める */
+function weakOrder(w: World, rng: Rng, ids: number[]): number[] {
+  if (w.draft!.firstYear) return [...ids.filter((t) => t === w.userTeamId), ...rng.shuffle(ids.filter((t) => t !== w.userTeamId))];
+  const pct = (t: number) => winPct(w.season.standings.first[t]);
+  return ids.slice().sort((a, b) => pct(a) - pct(b) || a - b);
+}
+
 /** まだ誰も選んでいない封筒を1枚選ぶ */
 function pickFreeEnvelope(rng: Rng, lot: { teams: number[]; choices: Record<number, number> }): number {
   const used = new Set(Object.values(lot.choices));
@@ -336,6 +371,7 @@ function pickFreeEnvelope(rng: Rng, lot: { teams: number[]; choices: Record<numb
 function settleLottery(w: World, lot: DraftLottery, user: boolean): number {
   const d = w.draft!;
   const p = d.candidates.find((x) => x.id === lot.playerId)!;
+  if (lot.winnerId != null) lot.winning = lot.choices[lot.winnerId];
   const winner = Number(Object.entries(lot.choices).find(([, e]) => e === lot.winning)![0]);
   d.log.push(`抽選：${fullName(p)}に${lot.teams.length}球団（${lot.teams.map((t) => teamName(w, t)).join('・')}）→ ${teamName(w, winner)}が交渉権`);
   (d.events ??= []).push({ kind: 'lottery', playerId: lot.playerId, teams: lot.teams, winnerId: winner, winning: lot.winning, choices: { ...lot.choices }, user });
@@ -379,12 +415,7 @@ export function takeDraftEvents(w: World): DraftEvent[] {
 function beginRegular(w: World): void {
   const d = w.draft!;
   d.phase = 'regular';
-  if (d.firstYear) {
-    const others = withRng(w, (rng) => rng.shuffle(w.teams.filter((t) => t.id !== w.userTeamId).map((t) => t.id)));
-    d.order = w.teams.some((t) => t.id === w.userTeamId) ? [w.userTeamId, ...others] : others;
-  } else {
-    d.order = w.teams.slice().sort((a, b) => winPct(w.season.standings.first[a.id]) - winPct(w.season.standings.first[b.id]) || a.id - b.id).map((t) => t.id);
-  }
+  d.order = withRng(w, (rng) => weakOrder(w, rng, w.teams.map((t) => t.id)));
   d.round = 2;
   d.turn = 0;
   d.passed = [];

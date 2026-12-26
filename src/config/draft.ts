@@ -11,15 +11,25 @@ export const CAREER_MIX: readonly { career: Career; weight: number; age: [number
   { career: 'industrial', weight: 20, age: [23, 26] },
 ];
 
-/** 候補の素材の良さ（能力上限の補正）と、その出やすさ */
-export const PROSPECT_TIERS: readonly { capShift: number; weight: number }[] = [
-  { capShift: 8, weight: 3 }, // 超目玉
-  { capShift: 2, weight: 10 }, // 上位候補
-  { capShift: -3, weight: 25 },
-  { capShift: -8, weight: 35 },
-  { capShift: -14, weight: 27 }, // 育成候補
+/** 有望な候補の人数（1球団あたり）と素材の良さ（能力上限の補正）。毎年必ずこの人数を用意し、1人に人気が偏らないようにする */
+export const PROSPECT_QUOTA: readonly { capShift: number; perTeam: number }[] = [
+  { capShift: 7, perTeam: 1 }, // 目玉
+  { capShift: 3, perTeam: 1.25 }, // 上位候補
 ];
-
+/** 残りの候補の素材の良さと、その出やすさ */
+export const PROSPECT_TIERS: readonly { capShift: number; weight: number }[] = [
+  { capShift: -4, weight: 25 },
+  { capShift: -9, weight: 40 },
+  { capShift: -14, weight: 35 }, // 育成候補
+];
+/**
+ * 他球団の1位入札：競合しそうな選手を避ける度合い。
+ * spread は人気の偏りの見積もり（評価がこのポイント高いごとに、人気が約2.7倍）、boldness は球団ごとの強気さの幅（小さいほど競合を気にしない）
+ */
+export const BID_SPREAD = 3.5;
+export const BID_CAUTION: [number, number] = [0.3, 1.5];
+/** 1位の競合のくじ：いちばん早く選ぶ球団の当たりやすさの上乗せ（いちばん遅い球団を1とする。間の球団は均等に下がる） */
+export const LOTTERY_EDGE = 0.25;
 /** ポジションの割合（投手が多め） */
 export const DRAFT_POSITION_WEIGHTS: readonly [string, number][] = [
   ['P:SP', 30], ['P:RP', 18], ['C', 8], ['1B', 4], ['2B', 6], ['3B', 5], ['SS', 8], ['OF', 21],

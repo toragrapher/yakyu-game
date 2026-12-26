@@ -16,6 +16,7 @@ import type { Player } from '../core/types';
 import { app } from './app';
 import { abilityLine, esc } from './common';
 import { autoFillTryout, openingCounts, signTryout, tryoutCandidates, tryoutOpen, unsignTryout } from '../core/tryout';
+import { bindMoneyInputs, moneyInput, readMoney } from './moneyInput';
 import { moneyLabel, moneyShort } from './money';
 
 /** 提示額の入力（選手ごと。画面を描き直しても残す） */
@@ -79,7 +80,7 @@ function gateSection(w: World): string {
     <div class="card small">
       <p class="muted">値段を変えられるのは<b>年に1回、シーズンが始まる前だけ</b>です。値上げすると売上は増えますが、ライト層が来なくなり、数年後のコア層とグッズ収入が減ることがあります。</p>
       <table class="box"><tr><th class="tl">席種</th><th>値段（円）</th></tr>
-      ${SEATS.map((x) => `<tr><td class="tl">${x.name}</td><td>${editable ? `<input type="number" inputmode="numeric" data-price="${x.key}" value="${prices[x.key]}" step="100" min="500" style="width:6.5em">` : `${prices[x.key].toLocaleString()}`}</td></tr>`).join('')}</table>
+      ${SEATS.map((x) => `<tr><td class="tl">${x.name}</td><td>${editable ? `${moneyInput(`data-price="${x.key}"`, prices[x.key], '6.5em')}` : `${prices[x.key].toLocaleString()}`}</td></tr>`).join('')}</table>
       ${editable ? '<button id="price-save" style="margin-top:6px">この値段に決める</button>' : '<p class="muted">シーズン中なので変えられません。</p>'}
     </div>`;
 }
@@ -171,7 +172,7 @@ export function renderContractTab(w: World): string {
             <div class="small muted">${seasonLine(w, p)}</div>
             <div class="small">今 ${moneyLabel(c.current)} → 希望 <b>${moneyLabel(c.wish)}</b></div></div>
           ${c.status === 'pending' ? `<div class="row" style="width:100%;gap:4px;margin-top:4px">
-            <input type="number" inputmode="numeric" data-offer="${p.id}" value="${val}" min="${minOffer(c.current)}" step="10" style="width:7em">万円
+            ${moneyInput(`data-offer="${p.id}"`, val)}万円
             <button class="sub" data-adj="${p.id}" data-rate="-0.1">-10%</button>
             <button class="sub" data-adj="${p.id}" data-rate="0">希望額</button>
             <button data-send="${p.id}">提示</button>${off.faInfo?.[p.id] ? `<button class="sub" data-fa-let="${p.id}">宣言を認める</button>` : ''}
@@ -207,7 +208,8 @@ export function renderContractTab(w: World): string {
 export function bindContractTab(el: HTMLElement, w: World): void {
   if (w.offseason?.phase === 'fa' || w.offseason?.phase === 'active') return bindMarketPhase(el, w);
   const on = (sel: string, ev: string, fn: (x: HTMLElement) => void) => el.querySelectorAll<HTMLElement>(sel).forEach((x) => x.addEventListener(ev, () => fn(x)));
-  on('[data-offer]', 'change', (x) => offers.set(Number(x.dataset.offer), Number((x as HTMLInputElement).value)));
+  bindMoneyInputs(el);
+  on('[data-offer]', 'change', (x) => offers.set(Number(x.dataset.offer), readMoney((x as HTMLInputElement).value)));
   on('[data-adj]', 'click', (b) => {
     const id = Number(b.dataset.adj);
     const c = w.offseason!.contracts[id];
@@ -219,7 +221,7 @@ export function bindContractTab(el: HTMLElement, w: World): void {
   on('[data-send]', 'click', (b) => {
     const id = Number(b.dataset.send);
     const input = el.querySelector<HTMLInputElement>(`[data-offer="${id}"]`);
-    const amount = Number(input?.value ?? 0);
+    const amount = readMoney(input?.value);
     const p = w.players.find((x) => x.id === id)!;
     const r = makeOffer(w, id, amount);
     if ('error' in r) alert(r.error);
@@ -290,12 +292,13 @@ export function bindContractTab(el: HTMLElement, w: World): void {
 }
 
 export function bindMoneyTab(el: HTMLElement, w: World): void {
+  bindMoneyInputs(el);
   el.querySelector('#gm-all')?.addEventListener('click', () => { allGames = !allGames; app.refresh(); });
   el.querySelector('#price-save')?.addEventListener('click', () => {
     if (!canChangePrices(w)) return alert('シーズン中は値段を変えられません');
     const next = { ...(w.ticketPrices ?? defaultPrices()) };
     for (const x of el.querySelectorAll<HTMLInputElement>('[data-price]')) {
-      const v = Math.round(Number(x.value) / 100) * 100;
+      const v = Math.round(readMoney(x.value) / 100) * 100;
       if (!Number.isFinite(v) || v < 500) return alert('値段は500円以上にしてください');
       next[x.dataset.price as SeatKey] = v;
     }
