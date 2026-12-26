@@ -8,12 +8,14 @@ import { era } from '../../core/season/stats';
 import { firstTeamLogs, probableStarter, streak, teamLeaders } from '../../core/season/teamSummary';
 import type { GameMoney, GateResult, World } from '../../core/season/types';
 import { fullName } from '../../core/labels';
-import { TIRED_NOTICE } from '../../config/season';
+import { TICKER_DAYS, TIRED_NOTICE } from '../../config/season';
 import { teamSchedule } from '../../core/schedule/schedule';
 import type { LeagueConfig, Player } from '../../core/types';
 import { app, DEV_MODE } from '../app';
 import { esc, teamChip } from '../common';
 import { renderGameResult } from '../gameView';
+import { endSkip, needsAnswer, startSkip } from '../../core/skipSummary';
+import { showSkipSummary } from '../skipSummary';
 import { showLiveGame } from '../liveGame';
 import { resetWizard } from '../founding/wizard';
 import { logoSvg } from '../logo';
@@ -182,6 +184,9 @@ function run(days: number | 'end'): void {
   const startDate = currentDate(w);
   app.busy = true;
   let played = false;
+  const start = startSkip(w);
+  /** 返事が必要な出来事で止まったか（1日だけ、またはシーズン終了までなら止まらない） */
+  let stopped = false;
   const total = days === 'end' ? w.season.schedule.days.length - w.season.dayIndex : days;
   let done = 0;
   const tick = () => {
@@ -190,18 +195,31 @@ function run(days: number | 'end'): void {
       if (days !== 'end' && daysBetween(startDate, currentDate(w)) >= days) break;
       played = stepOneDay();
       done++;
+      if (days !== 'end' && days > 1 && needsAnswer(w, start)) {
+        stopped = true;
+        break;
+      }
     }
     app.progress = days === 'end' ? done / Math.max(1, total) : 0;
-    const finished = w.season.finished || (days !== 'end' && daysBetween(startDate, currentDate(w)) >= days);
+    const finished = stopped || w.season.finished || (days !== 'end' && daysBetween(startDate, currentDate(w)) >= days);
     if (finished) {
       app.busy = false;
       app.progress = 0;
     }
     app.refresh();
     if (!finished) setTimeout(tick, 0);
-    else if (days === 1 && played) playLive();
+    else if (days !== 1) showSkipSummary(endSkip(w, start), stopped ? 'トレードの打診が届いたので、ここで止まりました' : '');
+    else if (played) playLive();
   };
   tick();
+}
+
+/** 対戦カードに出す順位と勝敗（まだ試合がなければ出さない）。withLeague なら、どのリーグでの順位かも書く */
+function rankLine(w: World, teamId: number, withLeague: boolean): string {
+  const s = w.season.standings.first[teamId];
+  if (!s || s.w + s.l + s.t === 0) return '';
+  const league = withLeague ? `${LEAGUE_NAMES[w.teams.find((t) => t.id === teamId)!.league]} ` : '';
+  return `<span class="bc-rank2">${league}<b>${rankOfTeam(w, 'first', teamId)}位</b></span><span class="bc-rec">${s.w}勝${s.l}敗${s.t ? `(${s.t})` : ''}</span>`;
 }
 
 /** 結果の記号 */
@@ -232,12 +250,14 @@ function runPost(mode: 'day' | 'end'): void {
     return;
   }
   app.busy = true;
+  const start = startSkip(w);
   const tick = () => {
     const until = performance.now() + 30;
     while (performance.now() < until && !w.season.postseason!.finished) if (!step()) break;
     if (w.season.postseason!.finished) app.busy = false;
     app.refresh();
     if (app.busy) setTimeout(tick, 0);
+    else showSkipSummary(endSkip(w, start));
   };
   tick();
 }
@@ -372,7 +392,7 @@ function postseasonPanel(w: World, myRank: number): string {
   }
   const mine = activeSeries(w).find((x) => x.teams.includes(me));
   const info = mine
-    ? `<p><b>${esc(mine.name)}</b>　第${mine.games.length + 1}戦 vs ${esc(w.teams.find((t) => t.id === (mine.teams[0] === me ? mine.teams[1] : mine.teams[0]))!.name)}</p>`
+    ? `<p><b>${esc(mine.name)}</b>　第${mine.games.length + 1}戦 vs ${esc(w.teams.find((t) => t.id === (mine.teams[0] === me ? mine.teams[1] : mine.teams[0]))!.name)}（レギュラーシーズン ${rankOfTeam(w, 'first', mine.teams[0] === me ? mine.teams[1] : mine.teams[0])}位）</p>`
     : '<p class="muted">自球団の試合はありません。ほかの球団の試合を進めます。</p>';
   return `${info}
     ${app.busy ? '<p class="muted">進めています…</p>' : ''}
@@ -465,7 +485,7 @@ export function renderHome(el: HTMLElement): void {
     const oppP = probableStarter(w, opp.id, next.date);
     const side = (t: typeof me, isHome: boolean, right = false) => `
       <div class="bc-side ${right ? 'right' : ''}" style="--tc:${t.colorMain}">
-        ${logoSvg(t.logo, 46)}<b>${esc(t.shortName)}</b><span>${isHome ? 'ホーム' : 'ビジター'}</span>
+        ${logoSvg(t.logo, 46)}<b>${esc(t.shortName)}</b><span>${isHome ? 'ホーム' : 'ビジター'}</span>${rankLine(w, t.id, !!next.interleague)}
       </div>`;
     matchup = `
       <div class="bc-strip"><span>次の試合</span><b>${dateLabel(next.date)}</b>${next.interleague ? '<span class="bc-tag">交流戦</span>' : ''}</div>
@@ -506,8 +526,10 @@ export function renderHome(el: HTMLElement): void {
     </div>`;
   }
 
-  // 流れる帯には、1人ずつの能力の変化は出さない（人数のまとめだけ）
-  const news = w.season.news.filter((n) => n.kind !== 'up' && n.kind !== 'down').slice(0, 6);
+  // 流れる帯は、この3日間の出来事だけ。1人ずつの能力の変化は出さない（人数のまとめだけ）
+  const today = todayOf(w);
+  const recent = (d: string) => { const n = d ? daysBetween(d, today) : 99; return n >= 0 && n <= TICKER_DAYS; };
+  const news = w.season.news.filter((n) => n.kind !== 'up' && n.kind !== 'down' && recent(n.date)).slice(0, 8);
   el.innerHTML = `
     <div class="bc-title" style="--tc:${me.colorMain};--ts:${me.colorSub}">
       <div class="bc-top"><span class="bc-tag">${w.season.year}年</span><span>${w.offseason?.firstYear ? '開幕前' : w.season.finished ? 'レギュラーシーズン終了' : dateLabel(date)}</span></div>
@@ -528,9 +550,10 @@ export function renderHome(el: HTMLElement): void {
       ${app.busy && !w.season.finished ? `<div class="progress" style="margin-top:10px"><span style="width:${Math.round(app.progress * 100)}%"></span></div><p class="muted">進めています…</p>` : ''}
       ${w.season.finished || w.offseason?.firstYear ? '' : `
       <button class="bc-go" data-run="1" ${app.busy ? 'disabled' : ''}>▶ 1日進む</button>
-      <div class="bc-go2">
-        <button class="sub" data-run="7" ${app.busy ? 'disabled' : ''}>1週間進む</button>
-        <button class="sub" data-run="end" ${app.busy ? 'disabled' : ''}>シーズン終了まで</button>
+      <div class="bc-go2 bc-go3">
+        <button class="sub" data-run="7" ${app.busy ? 'disabled' : ''}>1週間</button>
+        <button class="sub" data-run="30" ${app.busy ? 'disabled' : ''}>1か月</button>
+        <button class="sub" data-run="end" ${app.busy ? 'disabled' : ''}>終了まで</button>
       </div>`}
     </div>
 

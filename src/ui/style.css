@@ -497,3 +497,22 @@ body.lv-open { overflow: hidden; }
 
 /* トレードの打診 */
 .tr-label { margin-top: 8px; font-size: 12px; font-weight: 800; color: var(--gold); }
+
+/* 対戦カードの順位、進むボタン3つ、まとめの画面、速報の安打と失策 */
+.bc-side .bc-rank2 { background: none; font-size: 11px; margin-top: 2px; }
+.bc-side .bc-rank2 b { font-size: 15px; color: var(--gold); }
+.bc-side .bc-rec { background: none; font-size: 11px; padding: 0; }
+.bc-go3 { grid-template-columns: 1fr 1fr 1fr; }
+.sk-tiles { grid-template-columns: 1.2fr 1.2fr 1fr; }
+.sk-tiles .tile-v { font-size: 17px; white-space: nowrap; }
+.sk-stop { margin: 0 0 8px; padding: 6px 10px; font-weight: 700; font-size: 14px; border-left: 4px solid var(--gold); background: rgba(255,197,46,.12); }
+.sk-up > div, .sk-down > div, .sk-over .card.small > div { padding: 3px 0; }
+.sk-up { border-left: 4px solid #4fd67a; }
+.sk-down { border-left: 4px solid #ff7a7a; }
+.lv-line td.lv-he { font-weight: 700; }
+.lv-line { font-size: 13px; }
+.lv-line td, .lv-line th { padding: 4px 2px; }
+/* 延長に入ったら、合計・安打・失策まで収まるように詰める */
+.lv-long { font-size: 12px; }
+.lv-long td, .lv-long th { min-width: 0; padding: 4px 0; }
+.lv-long td.lv-r { font-size: 17px; }

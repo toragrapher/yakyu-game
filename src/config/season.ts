@@ -51,6 +51,8 @@ export const ROSTER_MOVES = {
 export const FARM_DH = true;
 
 /** 試合結果を残す数（自球団） */
+/** メインの「速報」の帯に出す日数（今日からこの日数前まで） */
+export const TICKER_DAYS = 3;
 export const KEEP_RECENT_GAMES = 10;
 /** ホーム画面の「選手の様子」で疲れていると知らせる疲労 */
 export const TIRED_NOTICE = 60;

@@ -70,12 +70,17 @@ export function showLiveGame(g: LiveGame): void {
     const innings = Math.max(9, e.inning);
     const line: (number | null)[][] = [Array(innings).fill(null), Array(innings).fill(null)];
     let prev: [number, number] = [0, 0];
+    // その時点までの安打と失策（失策は守っている側に付ける）
+    const hits = [0, 0];
+    const errors = [0, 0];
     for (const x of plays.slice(0, at + 1)) {
+      if (x.kind === 'S' || x.kind === 'D' || x.kind === 'T' || x.kind === 'HR') hits[x.half]++;
+      if (x.kind === 'E') errors[1 - x.half]++;
       line[x.half][x.inning - 1] = (line[x.half][x.inning - 1] ?? 0) + x.score[x.half] - prev[x.half];
       prev = x.score;
     }
-    const row = (s: 0 | 1) => `<tr class="${!done && e.half === s ? 'lv-off' : ''}"><th class="tl"><span class="bc-bar" style="background:${colors[s]}"></span>${teams[s]}</th>${line[s].map((v, i) => `<td class="${!done && e.half === s && i === e.inning - 1 ? 'lv-now' : ''}">${v ?? (done && s === 1 && i === e.inning - 1 ? 'x' : '')}</td>`).join('')}<td class="lv-r">${e.score[s]}</td></tr>`;
-    board.innerHTML = `<div class="scroll"><table class="line lv-line"><tr><th></th>${Array.from({ length: innings }, (_, i) => `<th>${i + 1}</th>`).join('')}<th>計</th></tr>${row(0)}${row(1)}</table></div>
+    const row = (s: 0 | 1) => `<tr class="${!done && e.half === s ? 'lv-off' : ''}"><th class="tl"><span class="bc-bar" style="background:${colors[s]}"></span>${teams[s]}</th>${line[s].map((v, i) => `<td class="${!done && e.half === s && i === e.inning - 1 ? 'lv-now' : ''}">${v ?? (done && s === 1 && i === e.inning - 1 ? 'x' : '')}</td>`).join('')}<td class="lv-r">${e.score[s]}</td><td class="lv-he">${hits[s]}</td><td class="lv-he">${errors[s]}</td></tr>`;
+    board.innerHTML = `<div class="scroll"><table class="line lv-line ${innings > 9 ? 'lv-long' : ''}"><tr><th></th>${Array.from({ length: innings }, (_, i) => `<th>${i + 1}</th>`).join('')}<th>計</th><th>安</th><th>失</th></tr>${row(0)}${row(1)}</table></div>
       ${done ? '' : `<div class="lv-state">${diamond(e.bases)}
         <div class="lv-count"><b>${e.inning}回${e.half === 0 ? '表' : '裏'}</b><span class="lv-outs" aria-label="${e.outs}アウト">${[0, 1, 2].map((i) => `<i class="${i < e.outs ? 'on' : ''}"></i>`).join('')}</span></div>
         <div class="lv-who"><div><span class="bc-k">投手</span>${name(e.pitcher)}</div><div><span class="bc-k">打者</span>${name(e.player)}</div></div></div>`}`;
