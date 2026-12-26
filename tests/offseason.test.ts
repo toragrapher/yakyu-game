@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { CAMP_RANKS, CAMP_SITES } from '../src/config/camp';
 import { ROSTER_LIMIT } from '../src/config/league';
 import { availableFunds } from '../src/core/finance';
-import { acceptChance, minOffer, offer } from '../src/core/offseason/contract';
+import { acceptChance, computeWish, minOffer, offer } from '../src/core/offseason/contract';
 import {
   autoActive, autoFa, closeYear, finishCamp, finishContracts, finishRoster, makeOffer, releasePlayer, runOffseasonAuto, shouldRetire, userRosterCount,
 } from '../src/core/offseason/offseason';
 import { overall } from '../src/core/ratings';
 import { Rng } from '../src/core/rng';
 import { advanceDays, createWorld } from '../src/core/season/advance';
+import { emptyBat, emptySeason } from '../src/core/season/stats';
 import { runPostseason } from '../src/core/season/postseason';
 import type { World } from '../src/core/season/types';
 import { playDraft } from './helpers';
@@ -143,5 +144,22 @@ describe('オフシーズン', () => {
     };
     const a = run();
     expect(a).toBe(run());
+  });
+
+  it('一軍に出ていない選手は昇給を求めず、出番が多いほど昇給の幅が広がり、少し低い提示も受けやすい', () => {
+    const w = createWorld(31, cfg(), 2027, 1);
+    const p = w.players.find((x) => x.teamId === 1 && !x.pitch && !x.foreign && x.contract === 'roster')!;
+    p.salary = 1000;
+    p.proYears = 6;
+    for (const k of ['contact', 'power', 'speed', 'defense'] as const) p.bat[k] = 80;
+    delete w.season.stats.first[p.id];
+    expect(computeWish(w, p)).toBeLessThanOrEqual(1000);
+    const at = (pa: number) => { w.season.stats.first[p.id] = { ...emptySeason(), bat: { ...emptyBat(), g: pa / 4, pa, ab: pa, h: pa * 0.28, hr: pa / 40 } }; return computeWish(w, p); };
+    const [a, b, c] = [at(30), at(150), at(400)];
+    expect(a).toBeLessThan(1400);
+    expect(b).toBeGreaterThan(a);
+    expect(c).toBeGreaterThan(b);
+    p.personality = 'mypace'; p.attachment = 50;
+    expect(acceptChance(p, 900, 1000, 0)).toBeGreaterThan(acceptChance(p, 900, 1000, 1) + 0.2);
   });
 });

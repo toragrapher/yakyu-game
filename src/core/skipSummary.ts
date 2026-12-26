@@ -39,6 +39,8 @@ export function startSkip(w: World): SkipStart {
   };
 }
 
+const TURN = /^【(覚醒|コーチ|移籍)】/;
+
 /** この間に届いた、交渉の回答 */
 const newReplies = (w: World, s: SkipStart) => Object.values(w.talks ?? {}).filter((t) => s.waiting.has(t.playerId) && t.status !== 'waiting');
 
@@ -71,6 +73,8 @@ export interface SkipSummary {
   moves: string[];
   /** 達成した記録 */
   feats: string[];
+  /** 覚醒・前ぶれ・移籍の結果 */
+  turns: string[];
   others: string[];
 }
 
@@ -98,8 +102,9 @@ export function endSkip(w: World, s: SkipStart): SkipSummary {
     offers: (w.trade?.offers ?? []).filter((o) => !s.offers.has(o)).length,
     replies: newReplies(w, s).map((t) => ({ text: `${t.name}：${t.message}`, kind: t.kind })),
     ups: changed.filter((c) => c.up).map((c) => c.text), downs: changed.filter((c) => !c.up).map((c) => c.text),
-    injuries: news.filter(injury), moves: news.filter(move), others: news.filter((t) => !injury(t) && !move(t) && !t.startsWith('【記録】') && !t.startsWith('【交渉】') && !t.startsWith('【FA】')),
+    injuries: news.filter(injury), moves: news.filter(move), others: news.filter((t) => !injury(t) && !move(t) && !t.startsWith('【記録】') && !TURN.test(t) && !t.startsWith('【交渉】') && !t.startsWith('【FA】')),
     feats: news.filter((t) => t.startsWith('【記録】')).map((t) => t.slice(4)),
+    turns: news.filter((t) => TURN.test(t)),
     fa: w.offseason?.fa?.log.slice(s.faLog) ?? [],
   };
 }

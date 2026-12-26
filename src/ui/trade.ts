@@ -10,6 +10,7 @@ import { answerOffer, proposeTrade, rivalReport, tradeBlocked, tradeClosedWith, 
 import { rosterOf } from '../core/transfer';
 import type { Player } from '../core/types';
 import { app } from './app';
+import { fitHtml } from './playerPage';
 import { abilityLine, esc, rankBadge, teamChip } from './common';
 import { dealLabel } from '../core/deal';
 import { moneyLabel } from './money';
@@ -39,7 +40,7 @@ function row(w: World, p: Player, mine: boolean): string {
   const on = (mine ? give : get).includes(p.id);
   return `<label class="prow"><input type="checkbox" class="tr-pick" data-tr-pick="${p.id}" ${on ? 'checked' : ''} ${blocked ? 'disabled' : ''}>
     ${faceOf(p)}<div class="grow"><div><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''}${p.injury ? ` <span class="inj">故障 ${p.injury.days}日</span>` : ''} <span class="muted small">${posOf(p)}｜${p.age}歳｜年俸${moneyLabel(p.salary)}${dealLabel(w, p) ? `｜${dealLabel(w, p)}` : ''}</span></div>
-    ${mine ? `<div class="small">総合 <b>${Math.round(overall(p))}</b>　将来性 ${rankBadge(potentialOverall(p))}</div>` : `<div class="abil">${reportAbilities(rivalReport(w, p))}</div>`}
+    ${mine ? `<div class="small">総合 <b>${Math.round(overall(p))}</b>　将来性 ${rankBadge(potentialOverall(p))}</div>` : `<div class="abil">${reportAbilities(rivalReport(w, p))}</div>${fitHtml(w, p)}`}
     ${blocked ? `<div class="muted small">${blocked}</div>` : ''}</div></label>`;
 }
 
@@ -50,7 +51,7 @@ function offerPlayer(w: World, id: number, mine: boolean): string {
   const p = w.players.find((x) => x.id === id);
   if (!p) return '';
   return `<div class="prow">${faceOf(p)}<div class="grow"><div><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''} <span class="muted small">${posOf(p)}｜${p.age}歳｜年俸${moneyLabel(p.salary)}${dealLabel(w, p) ? `｜${dealLabel(w, p)}` : ''}${mine ? `｜${p.level === 'first' ? '一軍' : '二軍'}` : ''}</span></div>
-    <div class="abil">${mine ? `${abilityLine(p)} <span class="ab1">将来性${rankBadge(potentialOverall(p))}</span>` : reportAbilities(rivalReport(w, p))}</div></div></div>`;
+    <div class="abil">${mine ? `${abilityLine(p)} <span class="ab1">将来性${rankBadge(potentialOverall(p))}</span>` : `${reportAbilities(rivalReport(w, p))}${fitHtml(w, p)}`}</div></div></div>`;
 }
 
 export function renderTradeTab(w: World): string {

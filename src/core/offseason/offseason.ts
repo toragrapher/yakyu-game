@@ -1,4 +1,5 @@
 // オフシーズンの流れ：年度を締める（表彰・引退・成長）→ 契約更改 → 戦力の整理 → キャンプ → 翌年のシーズン
+import { closeAdapt } from '../awakening';
 import { ensureNumbers } from '../numbers';
 import { careerOpening, closeCareerYear, nominateHall, noteMove, updateCareerRecords } from '../career';
 import { MIN_SALARY_IKUSEI, MIN_SALARY_ROSTER } from '../../config/budget';
@@ -104,6 +105,7 @@ export function closeYear(w: World): OffseasonState {
   const retired: OffseasonState['retired'] = [];
   const hall: Player[] = [];
   const growth: NonNullable<OffseasonState['growth']> = [];
+  closeAdapt(w, s.postseason.date);
   const abilityBefore = snapshotAbilities(w);
   withRng(w, (rng) => {
     const players = w.players.filter((p) => p.teamId != null && !p.retired && !draftees.has(p.id));

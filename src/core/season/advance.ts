@@ -11,6 +11,7 @@ import { makeSchedule } from '../schedule/schedule';
 import { simulateGame } from '../sim/game';
 import { summaryFor } from '../sim/summary';
 import type { GameResult, GameTeam } from '../sim/types';
+import { monthlyAwakening } from '../awakening';
 import { checkFeats, initCareer } from '../career';
 import { addGate, awayGoods, computeGate, initFans, updateFans } from '../gate';
 import { initClub, noteFacilityDay, recoveryFactor } from '../facilities';
@@ -279,6 +280,7 @@ export function advanceDay(w: World, keepResult = false): DayOutcome | null {
   processTalks(w, rng, day.date);
   if (prev && monthOf(prev) !== monthOf(day.date)) {
     monthlyTraining(w, rng, day.date);
+    monthlyAwakening(w, rng, day.date);
     aiForeignMonthly(w, rng, day.date);
     monthlyTradeOffers(w, rng);
   }

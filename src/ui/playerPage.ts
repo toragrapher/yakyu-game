@@ -1,4 +1,5 @@
 // 選手のページ：顔・能力・契約・年度別成績・タイトル・移籍の歩み。顔や名前（data-player）を押すと、どの画面からでも開く
+import { adaptLabel, fitNotes } from '../core/awakening';
 import { careerOf, batOf, pitchOf } from '../core/career';
 import { dealLabel } from '../core/deal';
 import { fullName, handLabel, POS_LABEL, ROLE_LABEL, salaryLabel } from '../core/labels';
@@ -14,6 +15,9 @@ import { faceOf } from './face';
 import { reportAbilities } from './report';
 
 const team = (w: World, id: number | null | undefined) => w.teams.find((t) => t.id === id);
+
+/** 自球団に来たときの、目に見える相性 */
+export const fitHtml = (w: World, p: Player): string => fitNotes(w, p, w.userTeamId).map((x) => `<span class="fit ${x.good ? 'good' : 'bad'}">${x.text}</span>`).join('');
 
 /** 名前を押せる文字にする */
 export const playerLink = (p: Player, text = fullName(p)): string => `<span class="pl-link" role="button" tabindex="0" data-player="${p.id}">${esc(text)}</span>`;
@@ -61,6 +65,8 @@ export function showPlayer(id: number): void {
       <div class="small muted">${esc(p.birthPref)}出身・プロ${p.proYears + (active && !w.offseason ? 1 : 0)}年目</div></div></div>
     ${active ? `<div class="card"><div class="abil">${mine ? `${abilityLine(p)} <span>将来性${rankBadge(potentialOverall(p))}</span>` : reportAbilities(rivalReport(w, p))}</div>
       <p class="small">年俸 <b>${salaryLabel(p.salary)}</b>${p.contract === 'ikusei' ? '（育成）' : ''}${dealLabel(w, p) ? `　契約：<b>${dealLabel(w, p)}</b>` : ''}${p.injury ? `　<span class="inj">${esc(p.injury.name)}（約${p.injury.days}日）</span>` : ''}</p>
+      ${mine && p.adapt ? `<p class="small ${p.adapt.kind === 'bloom' ? 'up' : 'down'}">${esc(adaptLabel(p))}</p>` : ''}${mine && p.omen ? `<p class="small">${esc(p.omen.say)}</p>` : ''}
+      ${mine ? '' : fitHtml(w, p)}
       ${free.length ? `<label class="small">背番号 <select id="pp-no">${free.map((n) => `<option value="${n}" ${n === p.no ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}</div>` : ''}
     <h2>一軍の成績</h2><div class="card">${yearsTable(w, p, !active)}</div>
     ${titles.length ? `<h2>タイトル（${titles.length}）</h2><div class="card small pp-titles">${titles.map((x) => `<span>${esc(x)}</span>`).join('')}</div>` : ''}

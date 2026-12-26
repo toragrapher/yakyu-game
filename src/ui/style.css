@@ -562,3 +562,19 @@ svg.face[data-player] { cursor: pointer; }
 .hs-nos b { display: inline-block; margin-right: 14px; font-size: 30px; font-style: italic; color: var(--gold); }
 .pp-table { font-size: 12.5px; }
 .pp-table th, .pp-table td { padding: 5px 3px; white-space: nowrap; }
+
+/* 覚醒・移籍の結果 */
+.mo-over { z-index: 140; }
+.mo-in { justify-content: center; align-items: center; text-align: center; gap: 8px; }
+.mo-title { font-size: 38px; font-weight: 900; font-style: italic; color: var(--gold); text-shadow: 0 0 24px rgba(255,197,46,.7); animation: mo-pop .45s ease-out; }
+.mo-misfit .mo-title { font-size: 28px; color: #9db4e0; text-shadow: none; }
+.mo-bloom .mo-title { font-size: 32px; }
+.mo-awake { background: radial-gradient(circle at 50% 38%, #5a4208, #0a1124 60%, #05080f); }
+.mo-face svg { border: 3px solid var(--gold); }
+.mo-misfit .mo-face svg { border-color: #9db4e0; }
+.mo-line { font-size: 16px; font-weight: 800; }
+.mo-say { margin-top: 6px; padding: 10px 14px; background: rgba(255,255,255,.07); font-size: 15px; }
+@keyframes mo-pop { from { transform: scale(1.8); opacity: 0; } to { transform: none; opacity: 1; } }
+.fit { display: inline-block; margin: 2px 6px 0 0; padding: 0 7px; font-size: 11px; font-weight: 700; }
+.fit.good { background: rgba(79,214,122,.2); color: #6fe598; }
+.fit.bad { background: rgba(255,122,122,.18); color: #ff9a9a; }

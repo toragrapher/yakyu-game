@@ -10,6 +10,7 @@ import { app } from './app';
 import { esc } from './common';
 import { talkOf, wishView } from '../core/negotiation';
 import { moneyLabel } from './money';
+import { fitHtml } from './playerPage';
 import { bindMoneyInputs } from './moneyInput';
 import { bindOffBar, bindTalks, deadlineNotice, offBar, talkHtml } from './negotiation';
 import { reportAbilities } from './report';
@@ -43,7 +44,7 @@ export function renderForeignTab(w: World): string {
     <div class="card">${cands.map(({ p, rep }) => {
       return `<div class="prow ng-row">${faceOf(p)}<div class="grow">
         <div><b>${esc(fullName(p))}</b> <span class="muted small">${p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos]}｜${p.age}歳｜${esc(p.birthPref)}</span></div>
-        <div class="abil">${reportAbilities(rep)}</div>
+        <div class="abil">${reportAbilities(rep)}</div>${fitHtml(w, p)}
         ${talkHtml(w, p.id, !!closed)}</div></div>`;
     }).join('') || '<p class="muted">該当する候補はいません</p>'}</div>`}`;
 }

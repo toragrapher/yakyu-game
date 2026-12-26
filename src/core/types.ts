@@ -96,6 +96,13 @@ export interface Player {
   years?: YearLine[];
   /** 記録を取り始める前の通算（推定） */
   past?: { n: number; b?: number[]; p?: number[] };
+  /** 覚醒した年と、覚醒の前ぶれ（次に月が替わる日に結果が出る） */
+  awakes?: number[];
+  omen?: { date: string; say: string };
+  /** 移籍したばかりで、合うかどうかがまだわからない（farm は前の球団で二軍だった） */
+  fresh?: { date: string; farm?: boolean };
+  /** 移籍による開花・不適応。forever でなければ、年度を締めるときに d の分を戻す */
+  adapt?: { kind: 'bloom' | 'misfit'; y: number; d: Record<string, number>; forever?: boolean };
   /** 入団と移籍の歩み（古い順） */
   moves?: { y: number; t: number; how: string }[];
 }

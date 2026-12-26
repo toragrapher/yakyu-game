@@ -29,13 +29,35 @@ function performance(w: World, p: Player): number {
   return clamp(1 + (ops(s.bat) - 0.7) * CONTRACT.opsWeight, CONTRACT.perfMin, CONTRACT.perfMax);
 }
 
-/** 希望額（万円）：能力と在籍年数の相場 × その年の成績。今の年俸から大きく離れない */
+/** その年の一軍の出番の割合（0＝出ていない、1＝主力） */
+export function usage(w: World, p: Player): number {
+  const s = w.season.stats.first[p.id];
+  if (!s) return 0;
+  if (p.mainPos === 'P') {
+    const ip = s.pitch.outs / 3;
+    return clamp(p.role === 'SP' ? ip / CONTRACT.fullIpStarter : Math.max(ip / CONTRACT.fullIpReliever, s.pitch.g / CONTRACT.fullGamesReliever), 0, 1);
+  }
+  return clamp(Math.max(s.bat.pa / CONTRACT.fullPa, s.bat.g / CONTRACT.fullGames), 0, 1);
+}
+
+/** 希望額（万円）：能力と在籍年数の相場 × その年の成績。今の年俸から大きく離れない。一軍の出番が少ないほど昇給の幅は小さく、出ていなければ今の年俸まで */
 export function computeWish(w: World, p: Player, faRight = false): number {
   if (p.contract === 'ikusei') return MIN_SALARY_IKUSEI;
+  const u = usage(w, p);
   const market = salaryFor(p) * performance(w, p) * (faRight ? FA_WISH_PREMIUM : 1);
   const lo = p.salary * CONTRACT.wishMinRatio;
-  const hi = p.salary * CONTRACT.wishMaxRatio + CONTRACT.wishMaxAdd;
+  const hi = p.salary * (1 + (CONTRACT.wishMaxRatio - 1) * u) + CONTRACT.wishMaxAdd * u;
   return round10(clamp(market, Math.max(MIN_SALARY_ROSTER, lo), Math.min(MAX_SALARY, hi)));
+}
+
+/** 契約更改の途中のセーブ：まだ合意していない選手の希望額を、今の決め方で計算し直す（上がることはない） */
+export function refreshWishes(w: World): void {
+  const off = w.offseason;
+  if (off?.phase !== 'contracts') return;
+  for (const c of Object.values(off.contracts)) {
+    const p = c.status === 'pending' ? w.players.find((x) => x.id === c.playerId) : undefined;
+    if (p) c.wish = Math.min(c.wish, computeWish(w, p, !!off.faInfo?.[p.id]));
+  }
 }
 
 /** 減額の下限（NPBの減額制限：1億円以下は25%、1億円超は40%まで） */
@@ -44,11 +66,12 @@ export function minOffer(current: number): number {
   return Math.max(MIN_SALARY_ROSTER, round10(current * (1 - rate)));
 }
 
-/** 合意する確率 */
-export function acceptChance(p: Player, offer: number, wish: number): number {
+/** 合意する確率。played は一軍の出番の割合（少ないほど強く出ない） */
+export function acceptChance(p: Player, offer: number, wish: number, played = 1): number {
   const ratio = offer / wish;
   if (ratio >= 1) return 1;
-  let c = (ratio - CONTRACT.refuseBelow) / (1 - CONTRACT.refuseBelow);
+  const below = CONTRACT.refuseBelowNoPlay + (CONTRACT.refuseBelow - CONTRACT.refuseBelowNoPlay) * played;
+  let c = (ratio - below) / (1 - below) + CONTRACT.noPlayBonus * (1 - played);
   if (p.personality === 'money') c -= CONTRACT.moneyPenalty;
   if (p.personality === 'loyal') c += CONTRACT.loyalBonus;
   c += (p.attachment - 50) * CONTRACT.attachmentWeight;
@@ -63,8 +86,10 @@ export function offer(w: World, rng: Rng, talk: ContractTalk, amount: number, fa
   // FA権を持つ選手は、希望どおりの額でも他球団の評価を聞きたがることがある
   // 複数年・契約金・一軍確約を付けると、年俸の見え方も、残ってもよいと思う確率も上がる
   const value = extra && faRight ? talk.wish * (1 + termsOnly(w, p.id, { ...extra, salary: amt })) : amt;
-  const limit = faRight ? Math.min(0.97, stayLimit(p) + (extra ? (extra.years - 1) * STAY_PER_YEAR + (extra.firstTeam ? STAY_PROMISE : 0) : 0)) : 1;
-  if (rng.chance(Math.min(acceptChance(p, value, talk.wish), limit))) {
+  const played = usage(w, p);
+  let limit = faRight ? Math.min(0.97, stayLimit(p) + (extra ? (extra.years - 1) * STAY_PER_YEAR + (extra.firstTeam ? STAY_PROMISE : 0) : 0)) : 1;
+  if (faRight && limit < 0.97) limit += (0.97 - limit) * CONTRACT.noPlayStay * (1 - played);
+  if (rng.chance(Math.min(acceptChance(p, value, talk.wish, played), limit))) {
     talk.status = 'agreed';
     talk.salary = amt;
     p.salary = amt;

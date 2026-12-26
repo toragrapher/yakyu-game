@@ -467,6 +467,17 @@ export interface TradeState {
   moved: number[];
 }
 
+/** 画面いっぱいに見せる出来事（見せたら消す） */
+export interface Moment {
+  kind: 'awake' | 'bloom' | 'misfit';
+  playerId: number;
+  date: string;
+  title: string;
+  lines: string[];
+  /** コーチの言葉 */
+  say?: string;
+}
+
 /** 記録の1件（v は値。y は年度） */
 export interface RecordEntry {
   id: number;
@@ -516,6 +527,8 @@ export interface World {
   offseason?: OffseasonState | null;
   /** 年ごとの記録 */
   history?: YearRecord[];
+  /** まだ見せていない出来事 */
+  moments?: Moment[];
   /** 歴代の記録と殿堂 */
   records?: RecordBook;
   /** 自球団のお金 */

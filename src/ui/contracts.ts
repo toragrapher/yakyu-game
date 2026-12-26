@@ -5,7 +5,7 @@ import { OPENING_MIN, ROSTER_LIMIT } from '../config/league';
 import { annualCosts, availableFunds, expectedIncome, OFF_SEASON, BEFORE_OPENING, payroll, remainingPayroll } from '../core/finance';
 import { buyout, dealLabel } from '../core/deal';
 import { fullName, POS_LABEL, ROLE_LABEL } from '../core/labels';
-import { minOffer } from '../core/offseason/contract';
+import { minOffer, usage } from '../core/offseason/contract';
 import { bindMarketPhase, renderMarketPhase } from './fa';
 import { letDeclareFa, demoteToIkusei, finishContracts, finishRoster, makeOffer, promoteIkusei, releasePlayer, userRosterCount } from '../core/offseason/offseason';
 import { FAN_PENALTY, SEATS, type SeatKey } from '../config/gate';
@@ -162,7 +162,7 @@ export function renderContractTab(w: World): string {
       <div class="card">
         <p><b>契約更改</b>　残り${pending.length}人 / ${talks.length}人</p>
         <p class="small">使える資金：<b>${moneyLabel(funds)}</b></p>
-        <p class="muted small">希望額より低い提示は断られることがあります。断られるたびに愛着が下がり、<b>${CONTRACT.maxRefusals}回断られると退団</b>（自由契約）します。減額は1億円以下で25%、1億円超で40%までです。</p>
+        <p class="muted small">一軍の出番が少ない選手は、大きな昇給を求めず、提示も受けやすくなります。希望額より低い提示は断られることがあります。断られるたびに愛着が下がり、<b>${CONTRACT.maxRefusals}回断られると退団</b>（自由契約）します。減額は1億円以下で25%、1億円超で40%までです。</p>
         <p class="muted small"><b>FA権</b>の印がある選手は希望額が高く、希望どおりでも保留することがあります。3回断られるか「宣言を認める」を押すと、FAを宣言します。</p>
         <div class="row"><button class="sub" id="ct-all" ${pending.length ? '' : 'disabled'}>残り全員に希望額で提示</button>
         <button id="ct-done" ${pending.length ? 'disabled' : ''}>契約更改を終える</button></div>
@@ -173,7 +173,7 @@ export function renderContractTab(w: World): string {
         return `<div class="prow" style="flex-wrap:wrap">
           ${faceOf(p)}<div class="grow"><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''} <span class="muted small">${posOf(p)} ${p.age}歳 総合${Math.round(overall(p))}</span>${off.faInfo?.[p.id] ? ` <span class="fa-mark">FA権・${off.faInfo[p.id].rank}</span>` : ''} ${status}
             <div class="small muted">${seasonLine(w, p)}</div>
-            <div class="small">今 ${moneyLabel(c.current)} → 希望 <b>${moneyLabel(c.wish)}</b></div></div>
+            <div class="small">今 ${moneyLabel(c.current)} → 希望 <b>${moneyLabel(c.wish)}</b>${usage(w, p) < 0.1 ? ' <span class="muted">一軍の出番が少ない</span>' : ''}</div></div>
           ${c.status === 'pending' ? `<div class="row" style="width:100%;gap:4px;margin-top:4px">
             ${moneyInput(`data-offer="${p.id}"`, val)}万円
             <button class="sub" data-adj="${p.id}" data-rate="-0.1">-10%</button>

@@ -38,6 +38,9 @@ import { nearMilestones } from '../../core/career';
 import { NEAR_SHOWN } from '../../config/career';
 import { backupCard, bindBackup } from '../backup';
 import { bindHall, hallDecision } from '../hall';
+import { omens } from '../../core/awakening';
+import { faceOf } from '../face';
+import { showMoments } from '../moment';
 import { playerLink } from '../playerPage';
 import { todayOf, visitsOpen } from '../../core/draft';
 
@@ -150,6 +153,13 @@ const featLines = (feats?: string[]): string => (feats ?? []).map((t) => `<div c
 function nearCard(w: World): string {
   const list = nearMilestones(w).slice(0, NEAR_SHOWN);
   return list.length ? `<h2>もうすぐ記録</h2><div class="card small">${list.map((x) => `<div class="near">${playerLink(x.player)}<span>${esc(x.text)}</span></div>`).join('')}</div>` : '';
+}
+
+/** 覚醒の前ぶれが出ている選手（コーチの声） */
+function omenCard(w: World): string {
+  const list = omens(w);
+  return list.length ? `<h2>コーチの声</h2><div class="card">${list.map((p) => `<div class="prow">${faceOf(p, 48)}<div class="grow"><b>${playerLink(p)}</b> <span class="muted small">${p.level === 'first' ? '一軍' : '二軍'}</span><div class="small">${esc(p.omen!.say)}</div></div></div>`).join('')}
+    <p class="muted small">次に月が替わるとき、大きく伸びることがあります。一軍で使う、強化指定にすると、起きやすくなります。</p></div>` : '';
 }
 
 /** 試合の精算の表示（席種の内訳がないとき） */
@@ -609,7 +619,7 @@ export function renderHome(el: HTMLElement): void {
     ${w.season.postseason && lg?.label ? `<h2>直近の試合（${esc(lg.label.replace(/^.+リーグ /, ''))}）</h2>${renderGameResult(lg.result, lg.away, lg.home, me.id)}${w.season.gameMoney?.at(-1)?.post ? `<div class="card">${moneyBox(w.season.gameMoney.at(-1)!)}</div>` : ''}` : ''}
 
     ${lastCard}
-    ${nearCard(w)}
+    ${omenCard(w)}${nearCard(w)}
 
     <h2>${LEAGUE_NAMES[me.league]}</h2>
     <div class="card bc-standings"><table class="box">
@@ -648,6 +658,7 @@ export function renderHome(el: HTMLElement): void {
   el.querySelector<HTMLDetailsElement>('#news')?.addEventListener('toggle', (e) => { newsOpen = (e.target as HTMLDetailsElement).open; });
   el.querySelectorAll<HTMLButtonElement>('[data-news]').forEach((b) => b.addEventListener('click', () => { newsFilter = b.dataset.news as NewsFilter; newsShown = 15; app.refresh(); }));
   el.querySelector('#news-more')?.addEventListener('click', () => { newsShown += 30; app.refresh(); });
+  showMoments(w);
   bindOffBar(el, w);
   bindHall(el, w);
   el.querySelector('#go-visit')?.addEventListener('click', () => { if (app.busy) return; openReinforceTab('draft'); app.screen = 'reinforce'; app.refresh(); });

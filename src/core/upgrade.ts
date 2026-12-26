@@ -5,6 +5,7 @@ import { initCareer } from './career';
 import { initScouts } from './scouts';
 import { initClub } from './facilities';
 import { refreshForeignPool } from './foreign';
+import { refreshWishes } from './offseason/contract';
 import { Rng } from './rng';
 import { openYearlyTryout, topUpCatchers } from './tryout';
 import { initCoaches } from './training';
@@ -46,5 +47,6 @@ export function upgradeWorld(w: World): World {
     w.rngState = rng.state;
   }
   initCareer(w);
+  refreshWishes(w);
   return w;
 }

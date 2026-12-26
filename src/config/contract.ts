@@ -17,12 +17,23 @@ export const CONTRACT = {
   wishMinRatio: 0.7,
   wishMaxRatio: 2.5,
   wishMaxAdd: 1000,
+  /** 一軍の出番の割合（0〜1）：この打席・試合、投球回・登板で満額。出番が少ないほど、昇給を求めにくく、断りにくい */
+  fullPa: 300,
+  fullGames: 120,
+  fullIpStarter: 80,
+  fullIpReliever: 35,
+  fullGamesReliever: 40,
   /** 減額制限：1億円以下は25%、1億円超は40%まで */
   bigSalary: 10000,
   cutLimit: 0.25,
   bigCutLimit: 0.4,
   /** 提示額÷希望額がこれ以下だと必ず断る */
   refuseBelow: 0.8,
+  /** 一軍の出番がまったくない選手の、上の値と、合意のしやすさの上乗せ */
+  refuseBelowNoPlay: 0.65,
+  noPlayBonus: 0.2,
+  /** 出番の少ないFA権の選手が、希望どおりなら残る確率に近づく割合 */
+  noPlayStay: 0.7,
   /** 性格と愛着による合意のしやすさ */
   moneyPenalty: 0.15,
   loyalBonus: 0.15,

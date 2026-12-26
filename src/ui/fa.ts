@@ -1,4 +1,5 @@
 // 補強の画面の「契約更改」のタブのうち、FAと現役ドラフトの段階
+import { fitHtml } from './playerPage';
 import { bindMoneyInputs } from './moneyInput';
 import { bindOffBar, bindTalks, offBar, talkHtml } from './negotiation';
 import { showSkipSummary } from './skipSummary';
@@ -49,7 +50,7 @@ function faView(w: World): string {
         const done = x.status !== 'open';
         return `<div class="prow ng-row" style="${done ? 'opacity:.6' : ''}">${faceOf(p)}<div class="grow">
             <div>${head(p)}</div><div class="small">${teamChip(teamOf(w, info.from))} <b>${info.rank}ランク</b>${info.rank === 'C' ? '（補償なし）' : `（補償 ${moneyLabel(money)}、または選手1人＋${moneyLabel(plus)}）`}</div>
-            ${ability(w, p)}
+            ${ability(w, p)}${info.from === w.userTeamId ? '' : fitHtml(w, p)}
             ${done ? `<div class="small">→ ${x.to == null ? '自由契約' : x.to === info.from ? '残留' : `${teamChip(teamOf(w, x.to))}へ`}</div>` : talkHtml(w, p.id, false)}</div></div>`;
       }).join('') || '<p class="muted">今年、宣言した選手はいません。</p>'}</div>
       ${logCard('ここまでの動き', fa.log)}`;

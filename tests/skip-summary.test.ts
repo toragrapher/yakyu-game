@@ -24,7 +24,7 @@ describe('日を飛ばしたあとのまとめ', () => {
     expect(e.rank.every((r) => r >= 1 && r <= 6)).toBe(true);
     // 同じ出来事が2つの欄に出ない
     expect(e.replies).toEqual([]);
-    const all = [...e.injuries, ...e.moves, ...e.others, ...e.feats.map((t) => `【記録】${t}`)];
+    const all = [...e.injuries, ...e.moves, ...e.others, ...e.turns, ...e.feats.map((t) => `【記録】${t}`)];
     expect(all.length).toBe(w.season.news.length - s.news - w.season.news.slice(0, w.season.news.length - s.news).filter((n) => n.kind).length);
   });
 
