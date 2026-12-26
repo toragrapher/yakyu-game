@@ -24,6 +24,9 @@ export const YOUNG_GROWTH_BY_LEVEL: readonly number[] = [1, 1.05, 1.1, 1.15, 1.2
 export const YOUNG_AGE = 23;
 /** 疲労の回復の倍率（ストレッチルーム） */
 export const RECOVERY_BY_LEVEL: readonly number[] = [1, 1.05, 1.1, 1.15, 1.2];
+/** 故障の起きやすさの倍率（ストレッチルーム）と、離脱の日数の倍率（医療室） */
+export const INJURY_BY_LEVEL: readonly number[] = [1, 0.93, 0.86, 0.79, 0.72];
+export const HEAL_BY_LEVEL: readonly number[] = [1, 0.93, 0.86, 0.79, 0.72];
 /** スカウトの能力の幅の倍率（スカウトルーム）と、1か月の視察回数の上乗せ */
 export const SCOUT_WIDTH_BY_LEVEL: readonly number[] = [1, 0.93, 0.86, 0.79, 0.72];
 export const SCOUT_VISITS_BY_LEVEL: readonly number[] = [0, 0, 1, 1, 2];
@@ -37,7 +40,8 @@ export const FACILITIES: readonly FacilityDef[] = [
   { key: 'batting', name: '打撃練習場', note: '野手の成長', effect: pct(GROWTH_BY_LEVEL).map((x) => `野手の伸び ${x}`) },
   { key: 'pitching', name: '投手練習場', note: '投手の成長', effect: pct(GROWTH_BY_LEVEL).map((x) => `投手の伸び ${x}`) },
   { key: 'farm', name: '二軍球場・寮', note: `${YOUNG_AGE}歳以下の成長`, effect: pct(YOUNG_GROWTH_BY_LEVEL).map((x) => `${YOUNG_AGE}歳以下の伸び ${x}`) },
-  { key: 'stretch', name: 'ストレッチルーム', note: '疲労の回復', effect: pct(RECOVERY_BY_LEVEL).map((x) => `疲労の回復 ${x}`) },
+  { key: 'stretch', name: 'ストレッチルーム', note: '疲労の回復、故障の予防', effect: pct(RECOVERY_BY_LEVEL).map((x, i) => `疲労の回復 ${x}・故障 −${Math.round((1 - INJURY_BY_LEVEL[i]) * 100)}%`) },
+  { key: 'medical', name: '医療室', note: '故障からの復帰', effect: HEAL_BY_LEVEL.map((x) => `離脱の日数 −${Math.round((1 - x) * 100)}%`) },
   { key: 'scout', name: 'スカウトルーム', note: 'ドラフト候補の見極め', effect: SCOUT_WIDTH_BY_LEVEL.map((x, i) => `能力の幅 −${Math.round((1 - x) * 100)}%・視察 月+${SCOUT_VISITS_BY_LEVEL[i]}回`) },
   { key: 'stadium', name: '球場設備（売店・ビジョン）', note: 'グッズ・飲食の売上、ファンの増え方', effect: GOODS_BY_LEVEL.map((x, i) => `売上 +${Math.round((x - 1) * 100)}%・勝利時のファン増 +${Math.round((LIGHT_BY_LEVEL[i] - 1) * 100)}%`) },
 ];

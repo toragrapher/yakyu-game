@@ -38,6 +38,7 @@ export function canPromote(w: World, p: Player, date: string): string | null {
   const ids = w.season.firstTeam[p.teamId!] ?? [];
   if (ids.includes(p.id)) return 'すでに一軍です';
   if (p.contract !== 'roster') return '育成選手は一軍に登録できません';
+  if (p.injury) return '故障中の選手は一軍に登録できません';
   if (ids.length >= FIRST_TEAM_SIZE) return `一軍は${FIRST_TEAM_SIZE}人までです`;
   const after = w.season.recallAfter[p.id];
   if (after && date < after) return `${after.slice(5).replace('-', '/')}まで一軍に戻せません`;
@@ -81,7 +82,7 @@ export function reviewRoster(w: World, teamId: number, date: string): { up: Play
   for (const g of ['SP', 'RP', 'F'] as const) {
     const firsts = all.filter((p) => ids.has(p.id) && moveGroup(p) === g).sort((a, b) => rosterValue(w, a) - rosterValue(w, b));
     const farms = all
-      .filter((p) => !ids.has(p.id) && p.contract === 'roster' && moveGroup(p) === g && !(w.season.recallAfter[p.id] && date < w.season.recallAfter[p.id]))
+      .filter((p) => !ids.has(p.id) && p.contract === 'roster' && !p.injury && moveGroup(p) === g && !(w.season.recallAfter[p.id] && date < w.season.recallAfter[p.id]))
       .sort((a, b) => rosterValue(w, b) - rosterValue(w, a));
     let fi = 0;
     group: for (const up of farms) {

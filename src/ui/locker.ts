@@ -83,10 +83,10 @@ function card(p: Player, slot: string, extra = '', draggable = true): string {
   const narrow = !!extra;
   const age = `<span class="lk-age">${p.age}歳</span>`;
   const pot = `<span class="lk-pot">将${rankBadge(potentialOverall(p))}</span>`;
-  return `<div class="lk-card ${colorClass(p)} ${selected === slot ? 'lk-sel' : ''} ${p.contract === 'ikusei' ? 'lk-ikusei' : ''}" data-slot="${slot}" ${draggable ? 'data-drag' : ''}>
+  return `<div class="lk-card ${colorClass(p)} ${selected === slot ? 'lk-sel' : ''} ${p.contract === 'ikusei' ? 'lk-ikusei' : ''} ${p.injury ? 'lk-hurt' : ''}" data-slot="${slot}" ${draggable ? 'data-drag' : ''}>
     ${extra}
     <div class="lk-main"><div class="lk-name"><span class="lk-nm"><span class="lk-fam">${esc(p.familyName)}</span>${narrow ? '' : `<span class="lk-given">${esc(p.givenName.slice(0, 2))}</span>`}</span>${narrow ? '' : age}${pot}</div>
-    <div class="lk-sub">${narrow ? age : role} <b>${Math.round(overall(p))}</b> ${conditionIcon(p)} ${fatigueBar(p)}</div></div>
+    <div class="lk-sub">${narrow ? age : role} <b>${Math.round(overall(p))}</b> ${p.injury ? `<span class="inj">故障 ${p.injury.days}日</span>` : `${conditionIcon(p)} ${fatigueBar(p)}`}</div></div>
     ${miniAbilities(p)}
   </div>`;
 }
@@ -170,7 +170,7 @@ export function renderLocker(el: HTMLElement): void {
     const id = slot.k === 'lineup' ? L.lineup[slot.i].playerId : slot.k === 'rot' ? L.rotation[slot.i] : slot.k === 'setup' ? L.setup[slot.i] : slot.k === 'closer' ? L.closer : 'id' in slot ? slot.id : null;
     if (id != null) {
       const p = pp(id);
-      detail = `<div class="card small lk-detail"><b>${esc(fullName(p))}</b> ${p.age}歳 ${p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos]}<div class="abil">${abilityLine(p)}</div><div>${statShort(p) || '<span class="muted">一軍の成績なし</span>'}</div><div class="muted">入れ替える相手を押すか、長押しして重ねてください。</div></div>`;
+      detail = `<div class="card small lk-detail"><b>${esc(fullName(p))}</b> ${p.age}歳 ${p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos]}<div class="abil">${abilityLine(p)}</div><div>${statShort(p) || '<span class="muted">一軍の成績なし</span>'}</div>${p.injury ? `<div class="lose">${esc(p.injury.name)}で離脱中（復帰まで約${p.injury.days}日）</div>` : ''}<div class="muted">入れ替える相手を押すか、長押しして重ねてください。</div></div>`;
     }
   }
 

@@ -14,7 +14,11 @@ export interface FirstTeam {
 
 /** 支配下選手から一軍を選ぶ（投手13人：先発6＋中継ぎ7、野手16人：捕手2人以上） */
 export function selectFirstTeam(players: Player[]): FirstTeam {
-  const roster = players.filter((p) => p.contract === 'roster' && !p.retired);
+  const all = players.filter((p) => p.contract === 'roster' && !p.retired);
+  // 故障中の選手は後回し（元気な選手だけで一軍が組めないときは入れる）
+  const fit = all.filter((p) => !p.injury);
+  const ok = fit.length >= FIRST_TEAM_SIZE && fit.filter((p) => p.mainPos === 'P').length >= FIRST_TEAM_PITCHERS && fit.filter((p) => p.mainPos === 'C').length >= 2;
+  const roster = ok ? fit : all;
   const pitchers = roster.filter((p) => p.mainPos === 'P');
   const sps = pitchers.filter((p) => p.role === 'SP').sort((a, b) => pOv(b) - pOv(a));
   const rotation = sps.slice(0, ROTATION_SIZE);

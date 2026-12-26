@@ -167,6 +167,7 @@ export function swapSlots(w: World, L: LockerState, a: Slot, b: Slot, date: stri
     if (kind === 'pitcher' && !isP(p)) return '野手は投手の枠に入れられません';
     if (kind !== 'farm') {
       if (p.contract !== 'roster') return '育成選手は一軍に登録できません';
+      if (p.injury) return `${p.familyName}は故障中です（復帰まで約${p.injury.days}日）`;
       // 確定済みで二軍にいる選手は、再登録の制限を確かめる（仮に落とした選手はリセット扱いなので戻せる）
       const wasFirst = (w.season.firstTeam[L.teamId] ?? []).includes(id);
       const after = w.season.recallAfter[id];

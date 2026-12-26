@@ -1,6 +1,6 @@
 // 球団施設：レベル、工事、効果（自球団だけが持つ。AI球団は Lv1 と同じ扱い）
 import {
-  FACILITIES, FACILITY_MAX, GOODS_BY_LEVEL, GROWTH_BY_LEVEL, LIGHT_BY_LEVEL, RECOVERY_BY_LEVEL, RUNNING_COST, SCOUT_VISITS_BY_LEVEL,
+  FACILITIES, FACILITY_MAX, GOODS_BY_LEVEL, GROWTH_BY_LEVEL, HEAL_BY_LEVEL, INJURY_BY_LEVEL, LIGHT_BY_LEVEL, RECOVERY_BY_LEVEL, RUNNING_COST, SCOUT_VISITS_BY_LEVEL,
   SCOUT_WIDTH_BY_LEVEL, UPGRADE_COST, YOUNG_AGE, YOUNG_GROWTH_BY_LEVEL, type FacilityKey,
 } from '../config/facilities';
 import { canAfford, pay } from './finance';
@@ -99,6 +99,9 @@ export function facilityGrowth(w: World, p: Player): number {
 }
 
 export const recoveryFactor = (w: World, teamId: number | null) => (teamId === w.userTeamId ? at(RECOVERY_BY_LEVEL, facilityLevel(w, 'stretch')) : 1);
+/** 故障の起きやすさと、離脱の日数の倍率 */
+export const injuryFactor = (w: World, teamId: number | null) => (teamId === w.userTeamId ? at(INJURY_BY_LEVEL, facilityLevel(w, 'stretch')) : 1);
+export const healFactor = (w: World, teamId: number | null) => (teamId === w.userTeamId ? at(HEAL_BY_LEVEL, facilityLevel(w, 'medical')) : 1);
 export const goodsFactor = (w: World, teamId: number) => at(GOODS_BY_LEVEL, facilityLevel(w, 'stadium', teamId));
 export const lightWinFactor = (w: World, teamId: number) => at(LIGHT_BY_LEVEL, facilityLevel(w, 'stadium', teamId));
 export const scoutWidthFactor = (w: World) => at(SCOUT_WIDTH_BY_LEVEL, facilityLevel(w, 'scout'));

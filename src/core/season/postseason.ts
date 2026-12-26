@@ -10,6 +10,7 @@ import { simulateGame } from '../sim/game';
 import { summaryFor } from '../sim/summary';
 import type { GameResult, GameTeam } from '../sim/types';
 import type { Player } from '../types';
+import { coverInjuries } from '../injury';
 import { afterFirstTeamGame, applyGameLoad, passDays } from './advance';
 import { addDays, daysBetween, monthOf } from './dates';
 import { makeGameTeam } from './gameTeam';
@@ -137,7 +138,8 @@ export function advancePostseasonDay(w: World): PostDayOutcome | null {
   // 次に試合のある日まで進める
   const nextStart = active.map((x) => x.startDate).sort()[0];
   const date = nextStart > addDays(ps.date, 1) ? nextStart : addDays(ps.date, 1);
-  passDays(w, rng, daysBetween(ps.date, date));
+  passDays(w, rng, daysBetween(ps.date, date), date);
+  for (const id of ps.seeds.flat()) coverInjuries(w, id, date);
   ps.date = date;
 
   const players = new Map(w.players.map((p) => [p.id, p] as [number, Player]));

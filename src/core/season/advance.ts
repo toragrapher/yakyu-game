@@ -11,6 +11,7 @@ import type { GameResult, GameTeam } from '../sim/types';
 import { addGate, computeGate, initFans, updateFans } from '../gate';
 import { initClub, noteFacilityDay, recoveryFactor } from '../facilities';
 import { initCoaches, monthlyTraining } from '../training';
+import { coverInjuries, healInjuries, rollInjuries } from '../injury';
 import { payAccum } from '../finance';
 import { weatherLabel } from '../sim/weather';
 import { generateAiTeams } from '../generate/team';
@@ -108,8 +109,9 @@ export function setStartFirstYearHook(fn: (w: World) => void): void {
 }
 
 /** 日をまたぐ処理：疲労の回復、調子の波、登板記録のずれ、登録日数 */
-export function passDays(w: World, rng: Rng, days: number): void {
+export function passDays(w: World, rng: Rng, days: number, date: string): void {
   if (days <= 0) return;
+  healInjuries(w, days, date);
   const reg = new Set(Object.values(w.season.firstTeam).flat());
   for (const p of w.players) {
     if (p.retired || p.teamId == null) continue;
@@ -138,7 +140,8 @@ export function passDays(w: World, rng: Rng, days: number): void {
 }
 
 /** 試合に出た選手の疲労と、投手の登板記録を更新する（ポストシーズンでも使う） */
-export function applyGameLoad(w: World, r: GameResult, date: string, players: Map<number, Player>): void {
+export function applyGameLoad(w: World, r: GameResult, date: string, players: Map<number, Player>, level: LevelKey = 'first'): void {
+  rollInjuries(w, r, date, players, level);
   for (const s of [0, 1] as const) {
     for (const b of r.batting[s]) {
       const p = players.get(b.playerId);
@@ -176,7 +179,7 @@ function recordGame(w: World, level: LevelKey, r: GameResult, date: string, play
       addPitch(stats[pl.playerId].pitch, pl);
     }
   }
-  applyGameLoad(w, r, date, players);
+  applyGameLoad(w, r, date, players, level);
   // 自球団の試合は記録を残す
   if (r.awayId === w.userTeamId || r.homeId === w.userTeamId) {
     const userSide: 0 | 1 = r.awayId === w.userTeamId ? 0 : 1;
@@ -244,7 +247,7 @@ export function advanceDay(w: World, keepResult = false): DayOutcome | null {
   rng.state = w.rngState;
 
   const prev = s.dayIndex > 0 ? s.schedule.days[s.dayIndex - 1].date : null;
-  passDays(w, rng, prev ? daysBetween(prev, day.date) : 0);
+  passDays(w, rng, prev ? daysBetween(prev, day.date) : 0, day.date);
   if (prev && monthOf(prev) !== monthOf(day.date)) monthlyTraining(w, rng, day.date);
 
   // 入れ替えの見直し（AI球団と、自動にしている自球団）
@@ -259,6 +262,8 @@ export function advanceDay(w: World, keepResult = false): DayOutcome | null {
       for (const m of moves) s.news.unshift({ date: day.date, text: `${fullName(m.up)}を一軍に登録し、${fullName(m.down)}を二軍に落としました` });
     }
   }
+
+  for (const t of w.teams) coverInjuries(w, t.id, day.date);
 
   const players = new Map(w.players.map((p) => [p.id, p]));
   const teamById = new Map(w.teams.map((t) => [t.id, t]));

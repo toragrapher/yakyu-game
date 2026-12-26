@@ -36,7 +36,11 @@ export function rotationOf(w: World, teamId: number, level: LevelKey, players: P
 }
 
 export function makeGameTeam(w: World, team: Team, level: LevelKey, dh: boolean): GameTeam | null {
-  const players = levelPlayers(w, team.id, level);
+  const all = levelPlayers(w, team.id, level);
+  // 故障中の選手は出さない（人数が足りなくなるときだけ、故障者も数える）
+  const fit = all.filter((p) => !p.injury);
+  const enough = fit.filter((p) => p.mainPos === 'P').length >= 5 && fit.filter((p) => p.mainPos !== 'P').length >= 9;
+  const players = enough ? fit : all;
   const pitchers = players.filter((p) => p.mainPos === 'P');
   const fielders = players.filter((p) => p.mainPos !== 'P');
   if (pitchers.length === 0 || fielders.length < 9) return null;

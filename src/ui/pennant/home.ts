@@ -360,6 +360,7 @@ export function renderHome(el: HTMLElement): void {
   const hot = first.filter((p) => p.condition === 5);
   const cold = first.filter((p) => p.condition === 1);
   const tired = first.filter((p) => p.fatigue >= TIRED_NOTICE);
+  const hurt = w.players.filter((p) => p.teamId === me.id && !p.retired && p.injury).sort((a, b) => a.injury!.days - b.injury!.days);
   const lg = app.lastGame;
   const lastLog = logs[0];
 
@@ -463,10 +464,11 @@ export function renderHome(el: HTMLElement): void {
     ${leaders.length ? `<h2>チームの成績上位</h2>
     <div class="tiles">${leaders.map((l) => `<div class="tile"><div class="tile-k">${l.label}</div><div class="tile-v">${l.value}</div><div class="small">${esc(fullName(l.player))}</div></div>`).join('')}</div>` : ''}
 
-    ${hot.length || cold.length || tired.length ? `<h2>選手の様子</h2><div class="card small">
+    ${hot.length || cold.length || tired.length || hurt.length ? `<h2>選手の様子</h2><div class="card small">
       ${hot.length ? `<p><span class="cond cond-5">⬆ 絶好調</span>　${hot.map((p) => esc(fullName(p))).join('、')}</p>` : ''}
       ${cold.length ? `<p><span class="cond cond-1">⬇ 絶不調</span>　${cold.map((p) => esc(fullName(p))).join('、')}</p>` : ''}
       ${tired.length ? `<p><span class="lose">疲れ気味</span>　${tired.map((p) => esc(fullName(p))).join('、')}</p>` : ''}
+      ${hurt.length ? `<p><span class="inj">故障</span>　${hurt.map((p) => `${esc(fullName(p))}（${esc(p.injury!.name)}・約${p.injury!.days}日）`).join('、')}</p>` : ''}
       <p class="muted">打順や一軍・二軍の入れ替えは「ロッカー」で変えられます。</p>
     </div>` : ''}
 

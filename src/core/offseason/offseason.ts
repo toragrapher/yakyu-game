@@ -22,6 +22,7 @@ import { applyCamp, chooseAiCamp } from './camp';
 import { computeWish } from './contract';
 import { applyGrowth } from './growth';
 import { availableFunds, settleYear } from '../finance';
+import { healOffseason } from '../injury';
 import { resetFacilityYear } from '../facilities';
 import { refreshCoachPool, resetTrainingYear } from '../training';
 import { offer } from './contract';
@@ -322,6 +323,7 @@ export function startNextSeason(w: World): void {
   withRng(w, (rng) => {
     w.season = newSeason(rng, w.teams, w.players, w.config, year, prevSettings);
   });
+  healOffseason(w);
   resetFacilityYear(w);
   resetTrainingYear(w);
   w.offseason = null;

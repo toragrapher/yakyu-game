@@ -76,6 +76,8 @@ export interface Player {
   teamId: number | null; // 所属球団（null＝無所属）
   level: Level;
   retired: boolean;
+  /** 故障中なら、その内容と復帰までの日数 */
+  injury?: { name: string; days: number };
   /** 前の年の終わりの総合評価（引退の判定に使う） */
   prevOverall?: number;
 }
