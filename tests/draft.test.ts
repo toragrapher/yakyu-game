@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_REGULAR_PICKS } from '../src/config/draft';
 import {
-  beginRound1, scoutReport, scoutWidth, startDraft, todayOf, visit,
+  beginRound1, scoutReport, scoutWidth, startDraft, todayOf, visit, visitsOpen,
 } from '../src/core/draft';
 import { overall, potentialOverall } from '../src/core/ratings';
 import { advanceDay, advanceDays, createWorld } from '../src/core/season/advance';
@@ -93,5 +93,17 @@ describe('ドラフト', () => {
       return JSON.stringify(w.draft!.picks);
     };
     expect(run()).toBe(run());
+  });
+
+  it('スカウトルームのレベルで増えた回数まで視察でき、使い切ると知らせが消える', () => {
+    const w = createWorld(5, { teamCounts: [6, 6], games: 60, interleague: { mode: 'none', games: 0 }, dh: [true, true], postseason: { teams: [3, 3], advantage: true } }, 2027);
+    w.club!.facilities.scout = 5;
+    expect(visitsOpen(w)).toBe(5);
+    for (const p of w.draft!.candidates.slice(0, 5)) expect(visit(w, p.id)).toBeNull();
+    expect(visitsOpen(w)).toBe(0);
+    expect(visit(w, w.draft!.candidates[6].id)).toContain('5回まで');
+    w.draft!.phase = 'round1';
+    w.draft!.visitLog = {};
+    expect(visitsOpen(w)).toBe(0);
   });
 });

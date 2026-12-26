@@ -1,7 +1,7 @@
 // ホーム画面：自球団の今の様子、次の試合、日送りのボタン、直近の試合、順位、成績上位、選手の様子
 import { DEFAULT_INTERLEAGUE_GAMES, DEFAULT_INTERLEAGUE_MODE, DEFAULT_TEAM_COUNTS, LEAGUE_NAMES } from '../../config/league';
 import { advanceDay, createWorld, currentDate } from '../../core/season/advance';
-import { dateLabel, daysBetween } from '../../core/season/dates';
+import { addDays, dateLabel, daysBetween } from '../../core/season/dates';
 import { levelPlayers } from '../../core/season/gameTeam';
 import { rankOfTeam, standingsTable } from '../../core/season/standings';
 import { era } from '../../core/season/stats';
@@ -34,7 +34,7 @@ import { openReinforceTab } from '../reinforce';
 import { deleteSave, listSaves, loadWorld } from '../../save/db';
 import { saveNow, saveStatus } from '../../save/autosave';
 import { commitLocker } from '../../core/locker';
-import { todayOf } from '../../core/draft';
+import { todayOf, visitsOpen } from '../../core/draft';
 
 function defaultConfig(): LeagueConfig {
   return {
@@ -179,11 +179,22 @@ function settleLocker(): boolean {
   return true;
 }
 
+/** 進むと月が替わって、今月の視察が無駄になるときに確かめる。進めてよければ true */
+function confirmVisits(w: World, days: number | 'end'): boolean {
+  const left = visitsOpen(w);
+  if (!left) return true;
+  const now = currentDate(w);
+  const next = w.season.schedule.days[w.season.dayIndex + 1]?.date;
+  const to = days === 'end' ? null : days === 1 ? next : addDays(now, days);
+  if (to && to.slice(0, 7) === now.slice(0, 7)) return true;
+  return confirm(`${Number(now.slice(5, 7))}月のドラフト候補の視察が、まだ${left}回残っています。\n月が替わると、残りの回数は使えなくなります。\n視察をせずに進みますか？`);
+}
+
 /** 日数を指定して進める（途中で画面を更新し、固まらないようにする） */
 function run(days: number | 'end'): void {
   const w = app.world!;
   if (app.busy || w.season.finished) return;
-  if (!settleLocker()) return;
+  if (!confirmVisits(w, days) || !settleLocker()) return;
   const startDate = currentDate(w);
   app.busy = true;
   let played = false;
@@ -437,6 +448,13 @@ function renderFired(el: HTMLElement, w: World): void {
   });
 }
 
+/** 今月の視察が残っていることの知らせ */
+function visitCard(w: World): string {
+  const left = visitsOpen(w);
+  if (!left || w.offseason?.firstYear) return '';
+  return `<button class="visit-card" id="go-visit"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.5" cy="15.5" r="4"/><circle cx="17.5" cy="15.5" r="4"/><path d="M10.5 15.5h3M3 14 5.5 6h3l1 6M21 14l-2.5-8h-3l-1 6"/></svg><span>${Number(todayOf(w).slice(5, 7))}月のドラフト候補の視察：<b>残り${left}回</b></span><i>▶</i></button>`;
+}
+
 type NewsFilter = 'all' | 'ability' | 'other';
 let newsFilter: NewsFilter = 'all';
 let newsShown = 15;
@@ -549,7 +567,7 @@ export function renderHome(el: HTMLElement): void {
 
     ${news.length ? `<div class="bc-ticker"><span class="bc-ticker-label">速報</span><div class="bc-ticker-track"><span>${news.map((n) => `${dateLabel(n.date)}　${esc(n.text)}`).join('　　◆　　')}</span></div></div>` : ''}
 
-    ${deadlineNotice(w)}
+    ${visitCard(w)}${deadlineNotice(w)}
     <div class="card bc-next">
       ${w.offseason?.firstYear ? firstYearPanel(w) : next && opp ? matchup : w.season.finished ? postseasonPanel(w, myRow + 1) : ''}
       ${app.busy && !w.season.finished ? `<div class="progress" style="margin-top:10px"><span style="width:${Math.round(app.progress * 100)}%"></span></div><p class="muted">進めています…</p>` : ''}
@@ -612,6 +630,7 @@ export function renderHome(el: HTMLElement): void {
   el.querySelectorAll<HTMLButtonElement>('[data-news]').forEach((b) => b.addEventListener('click', () => { newsFilter = b.dataset.news as NewsFilter; newsShown = 15; app.refresh(); }));
   el.querySelector('#news-more')?.addEventListener('click', () => { newsShown += 30; app.refresh(); });
   bindOffBar(el, w);
+  el.querySelector('#go-visit')?.addEventListener('click', () => { if (app.busy) return; openReinforceTab('draft'); app.screen = 'reinforce'; app.refresh(); });
   el.querySelector('#go-draft')?.addEventListener('click', () => { openReinforceTab('draft'); app.screen = 'reinforce'; app.refresh(); });
   el.querySelector('#go-contract')?.addEventListener('click', () => { openReinforceTab('contract'); app.screen = 'reinforce'; app.refresh(); });
   el.querySelector('#os-close')?.addEventListener('click', () => {

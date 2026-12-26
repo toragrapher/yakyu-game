@@ -160,6 +160,9 @@ export function visitsLeftThisMonth(w: World): number {
   return SCOUT_VISITS_PER_MONTH + extraVisits(w) - (d.visitLog[month]?.length ?? 0);
 }
 
+/** 今すぐできる視察の回数（ドラフト会議が始まっているなど、視察できない時期は0） */
+export const visitsOpen = (w: World): number => (w.draft?.phase === 'scouting' ? Math.max(0, visitsLeftThisMonth(w)) : 0);
+
 /** 今月すでに視察した候補か */
 export function visitedThisMonth(w: World, id: number): boolean {
   return (w.draft!.visitLog[todayOf(w).slice(0, 7)] ?? []).includes(id);
@@ -172,7 +175,9 @@ export function visit(w: World, id: number): string | null {
   if (!d.candidates.some((p) => p.id === id)) return '候補にいない選手です';
   const month = todayOf(w).slice(0, 7);
   const log = (d.visitLog[month] ??= []);
-  if (log.length >= SCOUT_VISITS_PER_MONTH) return `今月の視察は${SCOUT_VISITS_PER_MONTH}回までです`;
+  // スカウトルームのレベルで増えた回数も数える
+  const max = SCOUT_VISITS_PER_MONTH + extraVisits(w);
+  if (log.length >= max) return `今月の視察は${max}回までです`;
   if (log.includes(id)) return 'この選手は今月すでに視察しました';
   log.push(id);
   d.scout[id].visits++;

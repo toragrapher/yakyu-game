@@ -1,4 +1,5 @@
 // アプリの入口：下のメニューで画面を切り替える
+import { visitsOpen } from './core/draft';
 import { app, DEV_MODE, type ScreenName } from './ui/app';
 import { mountDev } from './ui/dev';
 import { renderWizard } from './ui/founding/wizard';
@@ -57,7 +58,9 @@ function refresh(): void {
   if (needWorld && !app.world) app.screen = 'home';
   // 球団設立の途中は、下のメニューを隠す
   nav.style.display = app.screen === 'found' || fired ? 'none' : '';
-  nav.innerHTML = MENU.map(([k, icon, label]) => `<button class="${app.screen === k ? 'on' : ''}" data-nav="${k}" ${app.busy && k !== app.screen ? 'disabled' : ''}><svg viewBox="0 0 24 24">${icon}</svg>${label}${k === 'locker' && app.locker?.dirty ? '<span class="nav-dot"></span>' : ''}</button>`).join('');
+  // 今月の視察が残っていれば、「補強」に残りの回数を出す
+  const visits = app.world && !fired ? visitsOpen(app.world) : 0;
+  nav.innerHTML = MENU.map(([k, icon, label]) => `<button class="${app.screen === k ? 'on' : ''}" data-nav="${k}" ${app.busy && k !== app.screen ? 'disabled' : ''}><svg viewBox="0 0 24 24">${icon}</svg>${label}${k === 'locker' && app.locker?.dirty ? '<span class="nav-dot"></span>' : ''}${k === 'reinforce' && visits ? `<span class="nav-count" aria-label="視察 残り${visits}回">${visits}</span>` : ''}</button>`).join('');
   nav.querySelectorAll<HTMLButtonElement>('[data-nav]').forEach((b) =>
     b.addEventListener('click', () => {
       app.screen = b.dataset.nav as ScreenName;

@@ -178,6 +178,13 @@ export function swapSlots(w: World, L: LockerState, a: Slot, b: Slot, date: stri
   };
   const why = check(ida, b) ?? check(idb, a);
   if (why) return why;
+  if (a.k === 'lineup' && b.k === 'lineup') {
+    // スタメンどうしは打順だけを入れ替える（守備位置は選手に付いていく）
+    [L.lineup[a.i], L.lineup[b.i]] = [L.lineup[b.i], L.lineup[a.i]];
+    L.lineupManual = true;
+    L.dirty = true;
+    return null;
+  }
   if (ida != null) detach(L, ida);
   if (idb != null) detach(L, idb);
   // 一軍の登録人数は、確定のときにまとめて確かめる

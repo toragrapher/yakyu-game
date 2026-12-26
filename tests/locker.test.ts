@@ -90,4 +90,22 @@ describe('ロッカールーム', () => {
     }
     expect(lockerProblem(w, L2)).not.toBeNull();
   });
+
+  it('打順を入れ替えると、守備位置も選手と一緒に動く。確定した設定にも残る', () => {
+    const w = createWorld(9, cfg(), 2027);
+    const L = openLocker(w);
+    const [a, b] = [{ ...L.lineup[0] }, { ...L.lineup[4] }];
+    const posOf = new Map(L.lineup.map((x) => [x.playerId, x.pos]));
+    expect(swapSlots(w, L, { k: 'lineup', i: 0 }, { k: 'lineup', i: 4 }, date(w))).toBeNull();
+    expect(L.lineup[0]).toEqual(b);
+    expect(L.lineup[4]).toEqual(a);
+    expect(commitLocker(w, L, date(w))).toBeNull();
+    for (const x of w.season.settings[w.userTeamId].lineup!) expect(x.pos).toBe(posOf.get(x.playerId));
+    // 控えと入れ替えたときは、空いた守備位置に入る
+    const M = openLocker(w);
+    const bench = benchOf(w, M)[0];
+    const pos = M.lineup[2].pos;
+    expect(swapSlots(w, M, { k: 'bench', id: bench }, { k: 'lineup', i: 2 }, date(w))).toBeNull();
+    expect(M.lineup[2]).toEqual({ playerId: bench, pos });
+  });
 });

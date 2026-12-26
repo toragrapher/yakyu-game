@@ -5,7 +5,7 @@ import { regionOf } from '../core/scouts';
 import { extraVisits } from '../core/facilities';
 import {
   available, beginRound1, currentTeam, drawLottery, ensureDraftCandidates, passRound1, scoutReport, submitRound1, widthFactor, takeDraftEvents, userPass, userPick, visit,
-  visitedThisMonth, visitsLeftThisMonth,
+  visitedThisMonth, visitsLeftThisMonth, visitsOpen,
 } from '../core/draft';
 import type { World } from '../core/season/types';
 import { fullName, POS_LABEL, ROLE_LABEL } from '../core/labels';
@@ -62,7 +62,7 @@ export function renderReinforce(el: HTMLElement): void {
   const w = app.world!;
   const items: [typeof tab, string][] = [['draft', 'ドラフト'], ['contract', w.offseason?.phase === 'fa' ? 'FA' : w.offseason?.phase === 'active' ? '現役ドラフト' : w.offseason?.phase === 'roster' ? '戦力の整理' : '契約更改'], ['trade', 'トレード'], ['foreign', '助っ人外国人'], ['scout', 'スカウト配置']];
   const tabs = `<h1>補強</h1>
-    <div class="teamtabs tabs-wrap" style="margin-bottom:10px">${items.map(([k, l]) => `<button class="${tab === k ? '' : 'sub'}" data-tab="${k}">${l}${k === 'contract' && w.offseason && w.offseason.phase !== 'camp' ? '<span class="nav-dot" style="top:2px;right:2px"></span>' : ''}${k === 'trade' && w.trade?.offers.length ? '<span class="nav-dot" style="top:2px;right:2px"></span>' : ''}</button>`).join('')}</div>
+    <div class="teamtabs tabs-wrap" style="margin-bottom:10px">${items.map(([k, l]) => `<button class="${tab === k ? '' : 'sub'}" data-tab="${k}">${l}${k === 'contract' && w.offseason && w.offseason.phase !== 'camp' ? '<span class="nav-dot" style="top:2px;right:2px"></span>' : ''}${k === 'draft' && visitsOpen(w) ? `<span class="nav-count tab-count" aria-label="視察 残り${visitsOpen(w)}回">${visitsOpen(w)}</span>` : ''}${k === 'trade' && w.trade?.offers.length ? '<span class="nav-dot" style="top:2px;right:2px"></span>' : ''}</button>`).join('')}</div>
     ${rosterSummary(w)}`;
   const bindTabs = () => el.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab as typeof tab; app.refresh(); }));
   if (tab === 'contract') {
