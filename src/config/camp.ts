@@ -40,5 +40,3 @@ export const CAMP_ALL_FACTOR = 0.5;
 export const CAMP_AGE_FACTOR: readonly [number, number][] = [
   [23, 1.2], [27, 1.0], [31, 0.7], [99, 0.4],
 ];
-/** AI球団が選ぶランク */
-export const AI_CAMP_RANKS: CampRank[] = ['A', 'B'];

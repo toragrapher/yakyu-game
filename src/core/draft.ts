@@ -1,6 +1,9 @@
 // ドラフト会議：候補の生成、スカウト（能力の幅）、1位の抽選、2位以降と育成の指名、入団
+import { POLICIES } from '../config/aiClub';
+import { clubPay } from './clubs';
+import { teamNeed, tradeGroup } from './trade';
 import {
-  AI_EVAL_NOISE, AI_IKUSEI_PICKS_MAX, AI_REGULAR_PICKS, CANDIDATES_PER_TEAM, CAREER_MIX, DRAFT_POSITION_WEIGHTS,
+  AI_EVAL_NOISE, AI_MIN_PICKS, AI_NEED_COUNT, AI_NEED_STRENGTH, AI_IKUSEI_PICKS_MAX, AI_REGULAR_PICKS, CANDIDATES_PER_TEAM, CAREER_MIX, DRAFT_POSITION_WEIGHTS,
   IKUSEI_BONUS, IKUSEI_SALARY, MAX_IKUSEI_PICKS, MAX_REGULAR_PICKS, PROSPECT_TIERS, ROOKIE_SALARY,
   SCOUT_BASE_WIDTH, SCOUT_MIN_WIDTH, SCOUT_NARROW_RATE, SCOUT_VISITS_PER_MONTH, SIGNING_BONUS,
 } from '../config/draft';
@@ -13,7 +16,7 @@ import { Rng } from './rng';
 import { winPct } from './season/standings';
 import { extraVisits, scoutWidthFactor } from './facilities';
 import { regionOf, regionWidth } from './scouts';
-import { pay, registerJoin } from './finance';
+import { availableFunds, pay, registerJoin } from './finance';
 import { canAffordMember } from './tryout';
 import type { DraftEvent, DraftLottery, DraftState, World } from './season/types';
 import type { BatAbilities, FieldPos, MainPos, PitchAbilities, PitcherRole, Player } from './types';
@@ -182,21 +185,27 @@ export function available(d: DraftState): Player[] {
 
 const slotOf = (p: Player) => (p.mainPos === 'P' ? `P:${p.role === 'SP' ? 'SP' : 'RP'}` : p.mainPos);
 
-/** AIの評価：将来性を重く、足りないポジションに上乗せ、見る目のぶれ */
-function aiValue(w: World, rng: Rng, teamId: number, p: Player): number {
-  const roster = w.players.filter((x) => x.teamId === teamId && !x.retired && x.contract === 'roster');
-  const need = ROSTER_TEMPLATE.filter((t) => slotOf({ mainPos: t.pos, role: t.role ?? null } as Player) === slotOf(p)).reduce((s, t) => s + t.count, 0);
-  const have = roster.filter((x) => slotOf(x) === slotOf(p)).length;
-  const needBonus = have < need ? 3 : 0;
-  return overall(p) * 0.4 + potentialOverall(p) * 0.6 + needBonus + rng.normal(0, AI_EVAL_NOISE);
-}
-
+/** 他球団の指名：将来性と今の力（重みは方針しだい）に、足りないポジションの上乗せと、見る目のぶれ（スカウトルームで小さくなる） */
 function aiChoose(w: World, rng: Rng, teamId: number): Player | null {
-  const list = available(w.draft!);
+  const policy = w.clubs?.[teamId] ? POLICIES[w.clubs[teamId].policy] : POLICIES.steady;
+  const roster = w.players.filter((x) => x.teamId === teamId && !x.retired && x.contract === 'roster');
+  const picked = w.draft!.picks.filter((x) => x.teamId === teamId).map((x) => w.draft!.candidates.find((p) => p.id === x.playerId)!);
+  const bonus = new Map<string, number>();
+  const bonusOf = (p: Player) => {
+    const slot = slotOf(p);
+    if (!bonus.has(slot)) {
+      const need = ROSTER_TEMPLATE.filter((t) => slotOf({ mainPos: t.pos, role: t.role ?? null } as Player) === slot).reduce((s, t) => s + t.count, 0);
+      const have = roster.filter((x) => slotOf(x) === slot).length + picked.filter((x) => slotOf(x) === slot).length;
+      const already = picked.filter((x) => tradeGroup(x) === tradeGroup(p)).length;
+      bonus.set(slot, (have < need ? AI_NEED_COUNT : 0) + (teamNeed(w, teamId, tradeGroup(p)) - 1) * AI_NEED_STRENGTH - already);
+    }
+    return bonus.get(slot)!;
+  };
+  const noise = AI_EVAL_NOISE * scoutWidthFactor(w, teamId);
   let best: Player | null = null;
   let bestV = -Infinity;
-  for (const p of list) {
-    const v = aiValue(w, rng, teamId, p);
+  for (const p of available(w.draft!)) {
+    const v = overall(p) * (1 - policy.potential) + potentialOverall(p) * policy.potential + bonusOf(p) + rng.normal(0, noise);
     if (v > bestV) {
       bestV = v;
       best = p;
@@ -224,6 +233,7 @@ function addPick(w: World, teamId: number, p: Player, round: number, ikusei: boo
   });
   // 自球団は指名のときに契約金を払う
   if (teamId === w.userTeamId) pay(w, `ドラフト契約金（${fullName(p)}）`, -bonus);
+  else clubPay(w, teamId, 'draft', -bonus);
   d.log.push(`${ikusei ? `育成${round}位` : `${round}位`}：${teamName(w, teamId)} → ${fullName(p)}`);
 }
 
@@ -431,7 +441,9 @@ export function advanceDraft(w: World): void {
       const ik = d.phase === 'ikusei';
       const target = d.aiTargets[t][ik ? 1 : 0] + (ik ? 0 : 1); // 支配下は1位の分を足す
       const have = countPicks(d, t, ik);
-      const p = have < target ? aiChoose(w, rng, t) : null;
+      // 契約金を払えなければ、最低限の人数で指名を終える
+      const poor = !ik && have >= AI_MIN_PICKS && availableFunds(w, t) < bonusFor(d.round, ik);
+      const p = have < target && !poor ? aiChoose(w, rng, t) : null;
       if (p) addPick(w, t, p, ik ? have + 1 : d.round, ik);
       else d.passed.push(t);
       nextTurn(w);

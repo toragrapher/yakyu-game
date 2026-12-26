@@ -24,6 +24,8 @@ beforeAll(() => {
   runPostseason(w);
   playDraft(w, 2, 0);
   w.finance!.balance = 5e6;
+  // FAの仕組みを見るテストなので、他球団のお金も足りることにする
+  for (const c of Object.values(w.clubs!)) c.balance = 5e6;
   base = JSON.stringify(w);
 });
 const closed = (seed = 0): World => {

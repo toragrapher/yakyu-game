@@ -1,10 +1,11 @@
 // 助っ人外国人：候補の用意、能力の報告、獲得（自球団・AI球団）
 import {
-  AI_FOREIGN_KEEP, AI_FOREIGN_MIDSEASON, AI_FOREIGN_NOISE, AI_FOREIGN_TARGET, FOREIGN_AGE, FOREIGN_BONUS_RATE, FOREIGN_CAP_SD, FOREIGN_CAP_SHIFT, FOREIGN_EVAL_NOISE,
+  AI_FOREIGN_EARLY, AI_FOREIGN_KEEP, AI_FOREIGN_MIDSEASON, AI_FOREIGN_NEED, AI_FOREIGN_OVERPAID, AI_FOREIGN_PRICE, AI_FOREIGN_NOISE, AI_FOREIGN_TARGET, FOREIGN_AGE, FOREIGN_BONUS_RATE, FOREIGN_CAP_SD, FOREIGN_CAP_SHIFT, FOREIGN_EVAL_NOISE,
   FOREIGN_POOL, FOREIGN_POSITIONS, FOREIGN_WIDTH, SIGNING_DEADLINE,
 } from '../config/foreign';
 import { ROSTER_LIMIT } from '../config/league';
 import { scoutReport, todayOf, type ScoutReport } from './draft';
+import { clubPay } from './clubs';
 import { dataWidthFactor } from './facilities';
 import { availableFunds, pay, registerJoin } from './finance';
 import { generatePlayer } from './generate/player';
@@ -14,6 +15,7 @@ import { overall } from './ratings';
 import type { Rng } from './rng';
 import { foreignSalary } from './salary';
 import { regionWidth } from './scouts';
+import { teamNeed, tradeGroup } from './trade';
 import { aiTrimRoster, rosterOf } from './transfer';
 import type { ScoutInfo, World } from './season/types';
 import type { MainPos, PitcherRole, Player } from './types';
@@ -81,25 +83,31 @@ export function signForeigner(w: World, id: number): string | null {
   return null;
 }
 
-/** AI球団が助っ人を1人獲る（足りないほうの、投手か野手から選ぶ） */
+/** 他球団が助っ人を1人獲る：契約金と年俸を払える中から、足りないポジションを重く見て選ぶ */
 function aiSign(w: World, rng: Rng, teamId: number): boolean {
-  const mine = rosterOf(w, teamId);
-  const have = mine.filter((p) => p.foreign);
-  const needPitcher = have.filter((p) => p.pitch).length <= have.filter((p) => !p.pitch).length;
-  const pool = (w.foreign?.candidates ?? []).filter((p) => !!p.pitch === needPitcher);
+  const have = rosterOf(w, teamId).filter((p) => p.foreign);
+  const pitchers = have.filter((p) => p.pitch).length;
+  const funds = availableFunds(w, teamId);
+  // 投手と野手が片寄らないようにする（一軍の外国人枠を使い切れるように）
+  const pool = (w.foreign?.candidates ?? []).filter((p) => p.salary + foreignBonus(p) <= funds && (p.pitch ? pitchers < 3 : have.length - pitchers < 3));
   if (!pool.length) return false;
-  const best = pool.map((p) => ({ p, v: overall(p) + rng.normal(0, AI_FOREIGN_NOISE) })).sort((a, b) => b.v - a.v)[0];
-  if (best.v < AI_FOREIGN_KEEP) return false;
+  const noise = AI_FOREIGN_NOISE * dataWidthFactor(w, teamId);
+  const best = pool.map((p) => {
+    const seen = overall(p) + rng.normal(0, noise);
+    return { p, seen, v: seen + (teamNeed(w, teamId, tradeGroup(p)) - 1) * AI_FOREIGN_NEED - p.salary / AI_FOREIGN_PRICE };
+  }).filter((x) => x.seen >= AI_FOREIGN_KEEP).sort((a, b) => b.v - a.v)[0];
+  if (!best) return false;
   join(w, best.p, teamId);
+  clubPay(w, teamId, 'market', -foreignBonus(best.p));
   // 枠を超えたら、総合のいちばん低い選手を外す
   aiTrimRoster(w, teamId);
   return true;
 }
 
-/** AI球団の補強：ストーブリーグ（自球団が終えた後）は目標の人数まで */
-export function aiForeignOffseason(w: World, rng: Rng): void {
+/** 他球団の補強（ストーブリーグ）：目標の人数まで。early なら自球団と並行して動く分（1枠ごとに決まった確率で先に獲る） */
+export function aiForeignOffseason(w: World, rng: Rng, early = false): void {
   for (const t of rng.shuffle(w.teams.filter((x) => x.id !== w.userTeamId))) {
-    for (let i = foreignCount(w, t.id); i < AI_FOREIGN_TARGET; i++) if (!aiSign(w, rng, t.id)) break;
+    for (let i = foreignCount(w, t.id); i < AI_FOREIGN_TARGET; i++) if ((!early || rng.chance(AI_FOREIGN_EARLY)) && !aiSign(w, rng, t.id)) break;
   }
 }
 
@@ -110,5 +118,5 @@ export function aiForeignMonthly(w: World, rng: Rng, date: string): void {
   for (const t of w.teams) if (t.id !== w.userTeamId && foreignCount(w, t.id) < AI_FOREIGN_TARGET && rng.chance(AI_FOREIGN_MIDSEASON)) aiSign(w, rng, t.id);
 }
 
-/** AI球団が手放す助っ人か（総合が低い） */
-export const aiDropsForeigner = (p: Player) => !!p.foreign && overall(p) < AI_FOREIGN_KEEP;
+/** 他球団が手放す助っ人か（総合が低いか、力に対して年俸が高すぎる） */
+export const aiDropsForeigner = (p: Player) => !!p.foreign && (overall(p) < AI_FOREIGN_KEEP || p.salary > foreignSalary(overall(p)) * AI_FOREIGN_OVERPAID);

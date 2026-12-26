@@ -1,16 +1,23 @@
 // スカウト配置：地域ごとの人数と、能力の幅への効果
 import { REGIONS, SCOUT_MAX, SCOUT_MAX_PER_REGION, SCOUT_SALARY, SCOUT_START, WIDTH_BY_SCOUTS, type RegionKey } from '../config/scouts';
+import { clubOf } from './clubs';
 import type { World } from './season/types';
 
 export type ScoutPlan = Record<RegionKey, number>;
 
+/** 最初の配置 */
+export const startPlan = () => Object.fromEntries(REGIONS.map((r) => [r.key, SCOUT_START[r.key] ?? 0])) as ScoutPlan;
+
 export function initScouts(w: World): void {
-  if (w.club && !w.club.scouts) w.club.scouts = Object.fromEntries(REGIONS.map((r) => [r.key, SCOUT_START[r.key] ?? 0])) as ScoutPlan;
+  if (w.club && !w.club.scouts) w.club.scouts = startPlan();
 }
 
 export const regionOf = (pref: string): RegionKey => REGIONS.find((r) => r.prefs.includes(pref))?.key ?? 'overseas';
 export const scoutTotal = (p: ScoutPlan) => Object.values(p).reduce((a, b) => a + b, 0);
-export const scoutCost = (w: World) => (w.club?.scouts ? scoutTotal(w.club.scouts) * SCOUT_SALARY : 0);
+export const scoutCost = (w: World, teamId = w.userTeamId) => {
+  const plan = clubOf(w, teamId)?.scouts;
+  return plan ? scoutTotal(plan) * SCOUT_SALARY : 0;
+};
 
 /** 地域の能力の幅の倍率（人数が多いほど狭い） */
 export const regionWidth = (w: World, key: RegionKey) => (w.club?.scouts ? WIDTH_BY_SCOUTS[w.club.scouts[key]] : 1);

@@ -21,6 +21,7 @@ import { activeSeries, advancePostseasonDay, startPostseason } from '../../core/
 import { renderPostseason } from './postseasonView';
 import { CAMP_RANKS, CAMP_SITES } from '../../config/camp';
 import { SEATS } from '../../config/gate';
+import { initAiClubs } from '../../core/aiClub';
 import { availableFunds } from '../../core/finance';
 import { tenureRecord } from '../../core/gameover';
 import { closeYear, finishCamp, syncFirstYear } from '../../core/offseason/offseason';
@@ -606,6 +607,9 @@ export function renderHome(el: HTMLElement): void {
     const id = Number((e.target as HTMLSelectElement).value);
     for (const t of w.teams) t.isUser = t.id === id;
     w.userTeamId = id;
+    // 他球団の経営は、選び直した球団に合わせて作り直す（開発用）
+    w.clubs = undefined;
+    initAiClubs(w);
     app.refresh();
   });
   el.querySelector('#new-season')!.addEventListener('click', () => {

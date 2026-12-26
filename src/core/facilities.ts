@@ -1,15 +1,16 @@
-// 球団施設：レベル、工事、効果（自球団だけが持つ。AI球団は Lv1 と同じ扱い）
+// 球団施設：レベル、工事、効果（どの球団も同じ仕組み。他球団の分は aiClub.ts が決める）
 import {
   DATA_WIDTH_BY_LEVEL, FACILITIES, FACILITY_MAX, GOODS_BY_LEVEL, GROWTH_BY_LEVEL, HEAL_BY_LEVEL, INJURY_BY_LEVEL, LIGHT_BY_LEVEL, RECOVERY_BY_LEVEL, RUNNING_COST, SCOUT_VISITS_BY_LEVEL,
   SCOUT_WIDTH_BY_LEVEL, UPGRADE_COST, YOUNG_AGE, YOUNG_GROWTH_BY_LEVEL, type FacilityKey,
 } from '../config/facilities';
+import { clubOf } from './clubs';
 import { canAfford, pay } from './finance';
 import { scoutCost } from './scouts';
 import type { World } from './season/types';
 import type { Player } from './types';
 
 const KEYS: readonly FacilityKey[] = ['batting', 'pitching', 'farm', 'stretch', 'medical', 'scout', 'data', 'stadium'];
-const filled = (v: number) => Object.fromEntries(KEYS.map((k) => [k, v])) as Record<FacilityKey, number>;
+export const filled = (v: number) => Object.fromEntries(KEYS.map((k) => [k, v])) as Record<FacilityKey, number>;
 
 /** 自球団の運営の記録を用意する（古いセーブにも足す） */
 export function initClub(w: World): void {
@@ -18,7 +19,7 @@ export function initClub(w: World): void {
 }
 
 export function facilityLevel(w: World, key: FacilityKey, teamId = w.userTeamId): number {
-  return teamId === w.userTeamId ? (w.club?.facilities[key] ?? 1) : 1;
+  return clubOf(w, teamId)?.facilities[key] ?? 1;
 }
 
 /** レベルごとの値を引く（年平均のレベルのように、間の値なら前後から求める） */
@@ -29,9 +30,9 @@ function at(table: readonly number[], level: number): number {
 }
 
 /** 今ある施設の、1年の運用費（万円） */
-export function facilityCost(w: World): number {
-  if (!w.club) return 0;
-  return FACILITIES.reduce((s, f) => s + RUNNING_COST[facilityLevel(w, f.key) - 1], 0);
+export function facilityCost(w: World, teamId = w.userTeamId): number {
+  const c = clubOf(w, teamId);
+  return c ? KEYS.reduce((s, k) => s + RUNNING_COST[c.facilities[k] - 1], 0) : 0;
 }
 
 /** 1つ上げる。できないときは理由 */
@@ -58,20 +59,22 @@ export function downgradeFacility(w: World, key: FacilityKey): string | null {
 
 /** 1日分のレベルを記録する（年平均を出すため） */
 export function noteFacilityDay(w: World): void {
-  const c = w.club;
-  if (!c) return;
-  c.facilityAcc.days++;
-  for (const k of KEYS) c.facilityAcc.sum[k] += c.facilities[k];
-  c.facilityAcc.facilityCost = (c.facilityAcc.facilityCost ?? 0) + facilityCost(w);
-  c.facilityAcc.scoutCost = (c.facilityAcc.scoutCost ?? 0) + scoutCost(w);
+  for (const t of w.teams) {
+    const c = clubOf(w, t.id);
+    if (!c) continue;
+    c.facilityAcc.days++;
+    for (const k of KEYS) c.facilityAcc.sum[k] += c.facilities[k];
+    c.facilityAcc.facilityCost = (c.facilityAcc.facilityCost ?? 0) + facilityCost(w, t.id);
+    c.facilityAcc.scoutCost = (c.facilityAcc.scoutCost ?? 0) + scoutCost(w, t.id);
+  }
 }
 
 /**
  * 途中で増減する費用の、今年の分：これまでの日ごとの額と、残りの日は今の額で計算する
  * （年度を締める直前に減らしても、それまでの分は払う）
  */
-export function yearCost(w: World, key: 'facilityCost' | 'scoutCost', now: number): number {
-  const a = w.club?.facilityAcc;
+export function yearCost(w: World, key: 'facilityCost' | 'scoutCost', now: number, teamId = w.userTeamId): number {
+  const a = clubOf(w, teamId)?.facilityAcc;
   if (w.offseason || !a || a.days === 0) return now;
   const total = w.season.schedule.days.length;
   const left = Math.max(0, total - w.season.dayIndex);
@@ -79,31 +82,35 @@ export function yearCost(w: World, key: 'facilityCost' | 'scoutCost', now: numbe
 }
 
 /** 今年の平均のレベル */
-export function yearLevel(w: World, key: FacilityKey): number {
-  const a = w.club?.facilityAcc;
-  return a && a.days > 0 ? a.sum[key] / a.days : facilityLevel(w, key);
+export function yearLevel(w: World, key: FacilityKey, teamId = w.userTeamId): number {
+  const a = clubOf(w, teamId)?.facilityAcc;
+  return a && a.days > 0 ? a.sum[key] / a.days : facilityLevel(w, key, teamId);
 }
 
 /** 新しい年：記録を空にする */
 export function resetFacilityYear(w: World): void {
-  if (w.club) w.club.facilityAcc = { days: 0, sum: filled(0) };
+  for (const t of w.teams) {
+    const c = clubOf(w, t.id);
+    if (c) c.facilityAcc = { days: 0, sum: filled(0) };
+  }
 }
 
 // ---------- 効果 ----------
 
 /** 成長の倍率（その年の平均のレベルで決まる） */
 export function facilityGrowth(w: World, p: Player): number {
-  if (p.teamId !== w.userTeamId || !w.club) return 1;
-  const main = at(GROWTH_BY_LEVEL, yearLevel(w, p.mainPos === 'P' ? 'pitching' : 'batting'));
-  return main * (p.age <= YOUNG_AGE ? at(YOUNG_GROWTH_BY_LEVEL, yearLevel(w, 'farm')) : 1);
+  if (!clubOf(w, p.teamId)) return 1;
+  const id = p.teamId!;
+  const main = at(GROWTH_BY_LEVEL, yearLevel(w, p.mainPos === 'P' ? 'pitching' : 'batting', id));
+  return main * (p.age <= YOUNG_AGE ? at(YOUNG_GROWTH_BY_LEVEL, yearLevel(w, 'farm', id)) : 1);
 }
 
-export const recoveryFactor = (w: World, teamId: number | null) => (teamId === w.userTeamId ? at(RECOVERY_BY_LEVEL, facilityLevel(w, 'stretch')) : 1);
+export const recoveryFactor = (w: World, teamId: number | null) => (teamId == null ? 1 : at(RECOVERY_BY_LEVEL, facilityLevel(w, 'stretch', teamId)));
 /** 故障の起きやすさと、離脱の日数の倍率 */
-export const injuryFactor = (w: World, teamId: number | null) => (teamId === w.userTeamId ? at(INJURY_BY_LEVEL, facilityLevel(w, 'stretch')) : 1);
-export const healFactor = (w: World, teamId: number | null) => (teamId === w.userTeamId ? at(HEAL_BY_LEVEL, facilityLevel(w, 'medical')) : 1);
+export const injuryFactor = (w: World, teamId: number | null) => (teamId == null ? 1 : at(INJURY_BY_LEVEL, facilityLevel(w, 'stretch', teamId)));
+export const healFactor = (w: World, teamId: number | null) => (teamId == null ? 1 : at(HEAL_BY_LEVEL, facilityLevel(w, 'medical', teamId)));
 export const goodsFactor = (w: World, teamId: number) => at(GOODS_BY_LEVEL, facilityLevel(w, 'stadium', teamId));
 export const lightWinFactor = (w: World, teamId: number) => at(LIGHT_BY_LEVEL, facilityLevel(w, 'stadium', teamId));
-export const scoutWidthFactor = (w: World) => at(SCOUT_WIDTH_BY_LEVEL, facilityLevel(w, 'scout'));
-export const dataWidthFactor = (w: World) => at(DATA_WIDTH_BY_LEVEL, facilityLevel(w, 'data'));
+export const scoutWidthFactor = (w: World, teamId = w.userTeamId) => at(SCOUT_WIDTH_BY_LEVEL, facilityLevel(w, 'scout', teamId));
+export const dataWidthFactor = (w: World, teamId = w.userTeamId) => at(DATA_WIDTH_BY_LEVEL, facilityLevel(w, 'data', teamId));
 export const extraVisits = (w: World) => SCOUT_VISITS_BY_LEVEL[facilityLevel(w, 'scout') - 1];

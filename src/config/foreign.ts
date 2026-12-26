@@ -48,5 +48,11 @@ export const SIGNING_DEADLINE = '07-31';
 export const AI_FOREIGN_TARGET = 4;
 export const AI_FOREIGN_KEEP = 62;
 export const AI_FOREIGN_MIDSEASON = 0.25;
-/** AI球団の見る目のぶれ（総合のポイント） */
-export const AI_FOREIGN_NOISE = 9;
+/** 他球団の見る目のぶれ（総合のポイント）。自球団が報告の幅の真ん中で選ぶときの誤差と、同じくらいにする */
+export const AI_FOREIGN_NOISE = 4;
+/** 他球団の選び方：弱いポジションの上乗せ、年俸（万円）を1ポイントに換算する額、力に対して高すぎると見る倍率 */
+export const AI_FOREIGN_NEED = 16;
+export const AI_FOREIGN_PRICE = 10000;
+export const AI_FOREIGN_OVERPAID = 1.6;
+/** 他球団が、自球団の「戦力の整理」より先に助っ人を獲る確率（空いている1枠ごと。残りは自球団の後） */
+export const AI_FOREIGN_EARLY = 0.5;

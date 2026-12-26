@@ -39,7 +39,12 @@ export const MAX_IKUSEI_PICKS = 6;
 export const AI_REGULAR_PICKS: [number, number] = [5, 8];
 export const AI_IKUSEI_PICKS_MAX = 4;
 /** AIの見る目のぶれ（評価に足す乱数の大きさ） */
-export const AI_EVAL_NOISE = 6;
+export const AI_EVAL_NOISE = 4;
+/** 他球団の指名：人数の足りないポジションの上乗せと、弱いポジションの上乗せ（リーグ平均との差による。最大で約±25%の分） */
+export const AI_NEED_COUNT = 3;
+export const AI_NEED_STRENGTH = 16;
+/** お金がなくても指名する人数（支配下） */
+export const AI_MIN_PICKS = 3;
 
 /** 契約金と年俸（万円）。指名の巡ごと、最後の値はそれ以降すべて */
 export const SIGNING_BONUS = [10000, 7000, 5000, 4000, 3000, 2500];

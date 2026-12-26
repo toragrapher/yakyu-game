@@ -37,6 +37,8 @@ describe('球団設立の年', () => {
   it('2位以降は新球団が最初で、巡ごとに折り返す（3巡目は最後、4巡目はまた最初）', () => {
     const w = createWorld(2, cfg(), 2027, 1, true);
     w.finance!.balance = 1000000; // 指名の順番を見るテストなので、お金は足りることにする
+    for (const c of Object.values(w.clubs!)) c.balance = 1000000;
+    for (const p of w.players) if (p.teamId !== w.userTeamId) p.salary = 440;
     playDraft(w, 4, 0);
     const d = w.draft!;
     const reg = (r: number) => d.picks.filter((x) => x.round === r && !x.ikusei);

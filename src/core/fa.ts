@@ -3,6 +3,8 @@ import {
   FA_AI_BID, FA_AI_BIDDERS, FA_AI_WANTS_PLAYER, FA_COMPENSATION, FA_DAYS_PER_YEAR, FA_DECLARE, FA_DECLARE_BY_PERSONALITY, FA_HOME_BID, FA_MAX_SIGN, FA_MIN_OVERALL,
   FA_MIN_RATIO, FA_PROTECT, FA_RANK_A, FA_RANK_B, FA_SCORE, FA_STAY_BY_PERSONALITY, FA_STAY_MAX, FA_STAY_PER_ATTACHMENT, FA_YEARS_AGAIN, FA_YEARS_HIGH_SCHOOL, FA_YEARS_OTHERS,
 } from '../config/fa';
+import { POLICIES } from '../config/aiClub';
+import { clubPay } from './clubs';
 import { availableFunds, pay } from './finance';
 import { fullName } from './labels';
 import { overall } from './ratings';
@@ -153,10 +155,12 @@ export function resolveFa(w: World, rng: Rng): void {
     const info = off.faInfo![p.id];
     const bids: { teamId: number; amount: number }[] = [];
     if (fa.offers[p.id]) bids.push({ teamId: w.userTeamId, amount: fa.offers[p.id] });
-    if (info.from !== w.userTeamId) bids.push({ teamId: info.from, amount: x.wish * (FA_HOME_BID[0] + rng.next() * (FA_HOME_BID[1] - FA_HOME_BID[0])) });
+    // 元の球団：今の年俸からの上がる分を払えれば、残留の条件を出す
+    const homeBid = x.wish * (FA_HOME_BID[0] + rng.next() * (FA_HOME_BID[1] - FA_HOME_BID[0]));
+    if (info.from !== w.userTeamId && availableFunds(w, info.from) >= homeBid - p.salary) bids.push({ teamId: info.from, amount: homeBid });
     const want = w.teams
-      .filter((t) => t.id !== w.userTeamId && t.id !== info.from && (signed[t.id] ?? 0) < FA_MAX_SIGN)
-      .map((t) => ({ t, v: teamNeed(w, t.id, tradeGroup(p)) + rng.normal(0, 0.1) }))
+      .filter((t) => t.id !== w.userTeamId && t.id !== info.from && (signed[t.id] ?? 0) < FA_MAX_SIGN && availableFunds(w, t.id) >= faCost(w, p.id, x.wish * FA_AI_BID[1]))
+      .map((t) => ({ t, v: teamNeed(w, t.id, tradeGroup(p)) + (w.clubs?.[t.id] ? POLICIES[w.clubs[t.id].policy].fa : 0) + rng.normal(0, 0.1) }))
       .sort((a, b) => b.v - a.v)
       .slice(0, rng.int(info.from === w.userTeamId ? 1 : 0, FA_AI_BIDDERS));
     for (const { t } of want) bids.push({ teamId: t.id, amount: x.wish * (FA_AI_BID[0] + rng.next() * (FA_AI_BID[1] - FA_AI_BID[0])) });
@@ -209,6 +213,8 @@ function takeCompensation(w: World, d: { playerId: number; from: number; to: num
   const star = fullName(pById(w, d.playerId));
   if (d.from === w.userTeamId) pay(w, `FAの補償金（${star}）`, money);
   if (d.to === w.userTeamId) pay(w, `FAの補償金（${star}）`, -money);
+  clubPay(w, d.from, 'market', money);
+  clubPay(w, d.to, 'market', -money);
   if (playerId != null) {
     const p = pById(w, playerId);
     move(w, p, d.from);

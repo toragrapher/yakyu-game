@@ -27,6 +27,7 @@ import { offseasonTradeOffers, tradeValue } from '../trade';
 import { addFaDays, faPending, openFa, receiveCompensation, recordFaInfo, resolveFa, submitProtect } from '../fa';
 import { activeChoices, advanceActive, openActiveDraft, pickActive, voteActive } from '../activeDraft';
 import { reportAbilityChanges, snapshotAbilities } from '../abilityNews';
+import { aiCutPayroll, aiInvest, aiPickup, startAiYear } from '../aiClub';
 import { judgeTenure } from '../gameover';
 import { healOffseason } from '../injury';
 import { resetFacilityYear } from '../facilities';
@@ -258,8 +259,11 @@ export function finishActive(w: World): string | null {
   const off = w.offseason!;
   if (off.active?.phase !== 'done') return '現役ドラフトが終わっていません';
   withRng(w, (rng) => {
+    for (const t of w.teams) if (t.id !== w.userTeamId) aiCutPayroll(w, t.id);
     for (const t of w.teams) if (t.id !== w.userTeamId) aiRosterManage(w, rng, t.id);
     openYearlyTryout(w, rng);
+    aiPickup(w, rng);
+    aiForeignOffseason(w, rng, true);
   });
   off.phase = 'roster';
   withRng(w, (rng) => offseasonTradeOffers(w, rng));
@@ -349,8 +353,9 @@ export function finishRoster(w: World): string | null {
 export function finishCamp(w: World, userSiteId: string | null): string | null {
   const before = snapshotAbilities(w);
   const why = withRng(w, (rng) => {
+    aiInvest(w, rng);
     for (const t of w.teams) {
-      const site = t.id === w.userTeamId ? userSiteId : chooseAiCamp(rng);
+      const site = t.id === w.userTeamId ? userSiteId : chooseAiCamp(w, rng, t.id);
       if (site) {
         const err = applyCamp(w, rng, t.id, site);
         if (err) return err;
@@ -404,6 +409,7 @@ export function startNextSeason(w: World): void {
   healOffseason(w);
   resetFacilityYear(w);
   resetTrainingYear(w);
+  startAiYear(w);
   w.offseason = null;
   w.draft = null;
   ensureDraftCandidates(w);

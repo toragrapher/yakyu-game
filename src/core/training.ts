@@ -9,6 +9,7 @@ import { PEAK_AGES } from '../config/generate';
 import { DECLINE_MONTHLY_SHARE, SEASON_MONTH_CHANGES } from '../config/growth';
 import { abilitiesOf } from './abilities';
 import { reportAbilityChanges, snapshotAbilities } from './abilityNews';
+import { clubOf } from './clubs';
 import { declinePerYear } from './ageing';
 import { facilityGrowth } from './facilities';
 
@@ -23,8 +24,9 @@ const PITCH_KEYS: AbilityKey[] = ['velocity', 'control', 'breaking', 'stamina'];
 
 export const coachSalary = (skill: number) => Math.round((COACH_SALARY * Math.exp((skill - 50) / COACH_SALARY_SCALE)) / 100) * 100;
 
-function makeCoach(rng: Rng, names: NameRegistry, id: number, kind: CoachKind, skill: number): Coach {
-  const n = names.create(rng);
+/** コーチを1人作る（names が null なら名前なし。画面に出ない他球団のコーチ用） */
+export function makeCoach(rng: Rng, names: NameRegistry | null, id: number, kind: CoachKind, skill: number): Coach {
+  const n = names?.create(rng) ?? { familyName: '', givenName: '' };
   const s = Math.max(20, Math.min(98, Math.round(skill)));
   return { id, name: `${n.familyName} ${n.givenName}`, kind, skill: s, focus: rng.pick(COACH_DEFS.find((d) => d.kind === kind)!.focus), age: rng.int(38, 64), salary: coachSalary(s) };
 }
@@ -75,7 +77,7 @@ export function fireCoach(w: World, kind: CoachKind): string | null {
   return null;
 }
 
-export const coachCost = (w: World) => Object.values(w.club?.coaches ?? {}).reduce((s, x) => s + x.salary, 0);
+export const coachCost = (w: World, teamId = w.userTeamId) => Object.values(clubOf(w, teamId)?.coaches ?? {}).reduce((s, x) => s + x.salary, 0);
 
 /** その選手のその能力を教えるコーチの役割 */
 function kindsFor(p: Player, key: AbilityKey): CoachKind[] {
@@ -91,12 +93,13 @@ function kindsFor(p: Player, key: AbilityKey): CoachKind[] {
   return out;
 }
 
-/** コーチによる伸びの倍率（自球団だけ。ほかの球団は1） */
+/** コーチによる伸びの倍率（コーチの記録がなければ1） */
 export function coachFactor(w: World, p: Player, key: AbilityKey): number {
-  if (p.teamId !== w.userTeamId || !w.club?.coaches) return 1;
+  const coaches = clubOf(w, p.teamId)?.coaches;
+  if (!coaches) return 1;
   let f = 1;
   for (const k of kindsFor(p, key)) {
-    const c = w.club.coaches[k];
+    const c = coaches[k];
     f += c ? (c.skill - 50) * (c.focus === key ? COACH_EFFECT_FOCUS : COACH_EFFECT_OTHER) : (COACH_VACANT_SKILL - 50) * COACH_EFFECT_OTHER;
   }
   return Math.max(0.5, f);
@@ -104,8 +107,7 @@ export function coachFactor(w: World, p: Player, key: AbilityKey): number {
 
 /** 年度末の伸びの倍率（施設・コーチ・強化指定） */
 export function growthBoost(w: World, p: Player, key: AbilityKey): number {
-  if (p.teamId !== w.userTeamId) return 1;
-  const months = w.club?.focusMonths?.[p.id] ?? 0;
+  const months = clubOf(w, p.teamId)?.focusMonths?.[p.id] ?? 0;
   return facilityGrowth(w, p) * coachFactor(w, p, key) * (1 + FOCUS_YEARLY * Math.min(1, months / FOCUS_FULL_MONTHS));
 }
 
@@ -133,7 +135,10 @@ export function monthlyTraining(w: World, rng: Rng, date: string): void {
   const gains: { playerId: number; key: AbilityKey }[] = [];
   const c = w.club;
   const before = snapshotAbilities(w);
-  for (const id of c?.focus ?? []) if (c) (c.focusMonths ??= {})[id] = (c.focusMonths[id] ?? 0) + 1;
+  for (const t of w.teams) {
+    const x = clubOf(w, t.id);
+    for (const id of x?.focus ?? []) (x!.focusMonths ??= {})[id] = (x!.focusMonths[id] ?? 0) + 1;
+  }
   for (const p of w.players) {
     if (p.teamId == null || p.retired) continue;
     const [peakStart, peakEnd] = PEAK_AGES[p.growthType];
@@ -152,7 +157,7 @@ export function monthlyTraining(w: World, rng: Rng, date: string): void {
     const mine = p.teamId === w.userTeamId && !!c;
     const cap = (p.pitchCap ?? p.batCap) as unknown as Record<string, number>;
     for (const k of keys) {
-      const boost = mine ? facilityGrowth(w, p) * coachFactor(w, p, k) * (isFocus(w, p.id) ? FOCUS_MONTHLY : 1) : 1;
+      const boost = facilityGrowth(w, p) * coachFactor(w, p, k) * (clubOf(w, p.teamId)?.focus?.includes(p.id) ? FOCUS_MONTHLY : 1);
       if (!rng.chance(Math.min(0.9, MONTHLY_GAIN_CHANCE * boost)) || cur[k] >= cap[k]) continue;
       cur[k]++;
       if (mine) gains.push({ playerId: p.id, key: k });

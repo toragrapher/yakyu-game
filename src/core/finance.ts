@@ -3,6 +3,7 @@ import {
   GATE_FORECAST_RATE, INITIAL_FUNDS, SPONSOR_BASE, SPONSOR_CHAMPION, SPONSOR_LEAGUE_WIN, SPONSOR_PER_STAR, SPONSOR_PER_TITLE,
   SPONSOR_POSTSEASON, SPONSOR_RANK_BONUS, SPONSOR_STAR_OVERALL, STADIUM_COST, TRAVEL_OFFICE_COST,
 } from '../config/budget';
+import { clubPay } from './clubs';
 import { facilityCost, yearCost } from './facilities';
 import { scoutCost } from './scouts';
 import { estimateAwayGoods, estimateGateNet } from './gate';
@@ -14,9 +15,9 @@ import { standingsTable } from './season/standings';
 import { coachCost } from './training';
 import type { Award, Finance, MonthMoney, World } from './season/types';
 
-/** 自球団の支配下・育成の年俸総額（万円） */
-export function payroll(w: World): number {
-  return w.players.filter((p) => p.teamId === w.userTeamId && !p.retired).reduce((s, p) => s + p.salary, 0);
+/** 球団の支配下・育成の年俸総額（万円） */
+export function payroll(w: World, teamId = w.userTeamId): number {
+  return w.players.filter((p) => p.teamId === teamId && !p.retired).reduce((s, p) => s + p.salary, 0);
 }
 
 /** お金の記録を始める（自球団があるときだけ） */
@@ -82,18 +83,18 @@ function firstMonthOf(w: World, playerId: number): number {
 }
 
 /** 選手の年俸のうち、from か月目の後から to か月目までに払う額（今在籍している選手） */
-function salaryBetween(w: World, from: number, to: number): number {
+function salaryBetween(w: World, teamId: number, from: number, to: number): number {
   let sum = 0;
   for (const p of w.players) {
-    if (p.teamId !== w.userTeamId || p.retired) continue;
+    if (p.teamId !== teamId || p.retired) continue;
     sum += (p.salary * Math.max(0, to - Math.max(from, firstMonthOf(w, p.id)))) / PAY_MONTHS;
   }
   return Math.round(sum);
 }
 
 /** 今年まだ払っていない年俸（10月分まで） */
-export function remainingPayroll(w: World): number {
-  return salaryBetween(w, w.season.paidMonths ?? 0, PAY_MONTHS) + Math.round(w.season.leftPay ?? 0);
+export function remainingPayroll(w: World, teamId = w.userTeamId): number {
+  return salaryBetween(w, teamId, w.season.paidMonths ?? 0, PAY_MONTHS) + (teamId === w.userTeamId ? Math.round(w.season.leftPay ?? 0) : 0);
 }
 
 /** 次に払う年俸（何月分と額）。今年の分を払い終えていれば null */
@@ -103,22 +104,23 @@ export function nextSalary(w: World): { month: number; amount: number } | null {
   // 月払いになる前のセーブでは、過ぎた月の分もまとめて払う
   const s = w.season;
   const to = Math.min(PAY_MONTHS, Math.max(paid + 1, monthsDue(s.schedule.days[Math.min(s.dayIndex, s.schedule.days.length - 1)].date)));
-  return { month: FIRST_PAY_MONTH + to - 1, amount: salaryBetween(w, paid, to) };
+  return { month: FIRST_PAY_MONTH + to - 1, amount: salaryBetween(w, w.userTeamId, paid, to) };
 }
 
 /** 月が替わっていたら、前の月までの年俸を払う（毎日呼んでよい） */
 export function payMonthlySalary(w: World, date: string, due = monthsDue(date)): void {
-  if (!w.finance) return;
   const s = w.season;
   const from = s.paidMonths ?? 0;
   if (due <= from) return;
+  for (const id of Object.keys(w.clubs ?? {}).map(Number)) clubPay(w, id, 'salary', -salaryBetween(w, id, from, due));
+  s.paidMonths = due;
+  if (!w.finance) return;
   let total = 0;
   for (let m = from; m < due; m++) {
-    const amount = salaryBetween(w, m, m + 1);
+    const amount = salaryBetween(w, w.userTeamId, m, m + 1);
     total += amount;
     payAccum(w, '選手の年俸（月払い）', -amount, 'salary', FIRST_PAY_MONTH + m);
   }
-  s.paidMonths = due;
   const first = FIRST_PAY_MONTH + from;
   const last = FIRST_PAY_MONTH + due - 1;
   s.news.unshift({ date, text: `【お金】${first === last ? '' : `${first}〜`}${last}月分の選手の年俸 ${moneyLabel(total)}を払いました` });
@@ -133,23 +135,22 @@ export function registerJoin(w: World, playerId: number, teamId: number): void {
 }
 
 /** 選手の年俸のほかに、1年にかかる費用の内訳（年度を締めるときに払う） */
-export function annualCosts(w: World): { label: string; amount: number }[] {
+export function annualCosts(w: World, teamId = w.userTeamId): { label: string; amount: number }[] {
   // 古いセーブの途中の年は、球場運営費のうち、もう試合ごとに払った分を除く
-  const from = w.offseason ? 0 : (w.season.stadiumFrom ?? 0);
+  const from = w.offseason || teamId !== w.userTeamId ? 0 : (w.season.stadiumFrom ?? 0);
   const stadium = Math.round(STADIUM_COST * (1 - from / w.season.schedule.games));
   return [
     { label: '球場運営費', amount: stadium },
-    { label: '球団施設の運用費', amount: yearCost(w, 'facilityCost', facilityCost(w)) },
-    { label: 'コーチの年俸', amount: coachCost(w) },
-    { label: 'スカウトの年俸', amount: yearCost(w, 'scoutCost', scoutCost(w)) },
+    { label: '球団施設の運用費', amount: yearCost(w, 'facilityCost', facilityCost(w, teamId), teamId) },
+    { label: 'コーチの年俸', amount: coachCost(w, teamId) },
+    { label: 'スカウトの年俸', amount: yearCost(w, 'scoutCost', scoutCost(w, teamId), teamId) },
     { label: '遠征費・事務費', amount: TRAVEL_OFFICE_COST },
   ].filter((x) => x.amount > 0);
 }
 
 /** これから入る収入の見込み（残りの試合の収支と、スポンサーの基本額） */
-export function expectedIncome(w: World): number {
+export function expectedIncome(w: World, me = w.userTeamId): number {
   const s = w.season;
-  const me = w.userTeamId;
   // オフシーズンに入ったら、次のシーズン（全試合の半分がホーム）で考える
   const rest = s.schedule.days.slice(s.dayIndex).flatMap((d) => d.games);
   const homeGames = w.offseason ? Math.floor(s.schedule.games / 2) : rest.filter((g) => g.homeId === me).length;
@@ -158,14 +159,15 @@ export function expectedIncome(w: World): number {
 }
 
 /** これから払う支出の見込み：年俸（シーズン中は、まだ払っていない月の分）と、年間の費用 */
-export function pendingCosts(w: World): number {
-  return (w.offseason ? payroll(w) : remainingPayroll(w)) + annualCosts(w).reduce((a, x) => a + x.amount, 0);
+export function pendingCosts(w: World, teamId = w.userTeamId): number {
+  return (w.offseason ? payroll(w, teamId) : remainingPayroll(w, teamId)) + annualCosts(w, teamId).reduce((a, x) => a + x.amount, 0);
 }
 
 /** 使える資金 ＝ 残高 ＋ これから入る見込みの収入 − これから払う年俸と費用（手元の残高は超えない） */
-export function availableFunds(w: World): number {
-  if (!w.finance) return Infinity;
-  return Math.min(w.finance.balance, w.finance.balance + expectedIncome(w) - pendingCosts(w));
+export function availableFunds(w: World, teamId = w.userTeamId): number {
+  const balance = teamId === w.userTeamId ? w.finance?.balance : w.clubs?.[teamId]?.balance;
+  if (balance == null) return Infinity;
+  return Math.min(balance, balance + expectedIncome(w, teamId) - pendingCosts(w, teamId));
 }
 
 export function canAfford(w: World, cost: number): boolean {
@@ -194,8 +196,12 @@ export function sponsorIncome(w: World, awards: Award[], teamId = w.userTeamId):
 
 /** 決算：年俸と年間の費用を払い、スポンサー収益を受け取る */
 export function settleYear(w: World, awards: Award[]): void {
-  if (!w.finance) return;
   payMonthlySalary(w, w.season.postseason?.date ?? '', PAY_MONTHS);
+  for (const id of Object.keys(w.clubs ?? {}).map(Number)) {
+    clubPay(w, id, 'costs', -annualCosts(w, id).reduce((a, x) => a + x.amount, 0));
+    clubPay(w, id, 'sponsor', sponsorIncome(w, awards, id).reduce((a, x) => a + x.amount, 0));
+  }
+  if (!w.finance) return;
   // 月払いになる前のセーブで、途中で出た選手に払うことになっていた分
   if (w.season.leftPay) payAccum(w, '選手の年俸（月払い）', -Math.round(w.season.leftPay), 'salary', OFF_SEASON);
   w.season.leftPay = undefined;

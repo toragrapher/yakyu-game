@@ -13,7 +13,7 @@ const cfg = () => ({ teamCounts: [6, 6] as [number, number], games: 60, interlea
 /** 前の版のセーブの形にする（あとから増えた記録を取り除く） */
 function toOld(w: World): World {
   const o = JSON.parse(JSON.stringify(w)) as World;
-  for (const k of ['club', 'foreign', 'trade', 'tenure', 'tryout'] as const) delete o[k];
+  for (const k of ['club', 'clubs', 'foreign', 'trade', 'tenure', 'tryout'] as const) delete o[k];
   for (const k of ['paidMonths', 'payFrom', 'months', 'gameMoney'] as const) delete o.season[k];
   for (const p of o.players) { delete p.foreign; delete p.injury; delete p.faDays; delete p.faMark; delete p.faCount; }
   if (o.offseason) for (const k of ['faInfo', 'fa', 'active', 'growth', 'cutIds'] as const) delete o.offseason[k];

@@ -1,4 +1,6 @@
 // ペナントの進行（日送り）
+import { initAiClubs } from '../aiClub';
+import { clubPay } from '../clubs';
 import { initScouts } from '../scouts';
 import { CONDITION, FARM_DH, FATIGUE, KEEP_RECENT_GAMES, ROSTER_MOVES } from '../../config/season';
 import { fullName } from '../labels';
@@ -100,6 +102,7 @@ export function createWorld(seed: number, config: LeagueConfig, year: number, us
   initClub(w);
   initCoaches(w);
   initScouts(w);
+  initAiClubs(w);
   if (firstYear) startFirstYearHook?.(w);
   return w;
 }
@@ -223,6 +226,9 @@ export function afterFirstTeamGame(w: World, r: GameResult, date: string, label 
     payAccum(w, `${label}グッズ・飲食収入`, gate.goods, 'game', monthOf(date));
     payAccum(w, `${label}試合運営コスト`, -gate.cost, 'game', monthOf(date));
   }
+  // 他球団の収入（ホームは試合の収支、ビジターはグッズだけ）
+  clubPay(w, r.homeId, 'game', gate.net);
+  clubPay(w, r.awayId, 'game', awayGoods(gate.seats.OV));
   // 自球団の試合の精算を残す（ビジターは、応援に来たファンのグッズ収入だけ）
   let money: GameMoney | undefined;
   if (r.homeId === w.userTeamId || r.awayId === w.userTeamId) {

@@ -1,4 +1,5 @@
 // ペナントの状態（セーブするデータ）
+import type { PolicyKey } from '../../config/aiClub';
 import type { AbilityKey } from '../../config/camp';
 import type { CoachKind } from '../../config/coach';
 import type { RegionKey } from '../../config/scouts';
@@ -404,6 +405,15 @@ export interface ClubState {
   lastMonth?: { month: number; gains: { playerId: number; key: AbilityKey }[] };
 }
 
+/** 他球団の経営（画面には出さない）。施設やコーチは自球団と同じ形 */
+export interface AiClub extends ClubState {
+  policy: PolicyKey;
+  /** 資金（万円） */
+  balance: number;
+  /** 今年の出入り（万円。支払いはマイナス） */
+  flow: Record<'game' | 'sponsor' | 'salary' | 'costs' | 'draft' | 'market' | 'facility' | 'camp', number>;
+}
+
 /** GMの立場 */
 export interface TenureState {
   /** 今年のオーナーからの警告 */
@@ -449,6 +459,8 @@ export interface World {
   tryout?: { pool: number[]; signed: number[] };
   /** 自球団の運営（施設など） */
   club?: ClubState;
+  /** 他球団の経営（球団ID → 記録。画面には出さない） */
+  clubs?: Record<number, AiClub>;
   /** GMの立場（オーナーからの警告と解任） */
   tenure?: TenureState;
   /** トレード */

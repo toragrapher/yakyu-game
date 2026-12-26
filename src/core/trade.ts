@@ -6,6 +6,7 @@ import {
   TRADE_SCALE, TRADE_SLOT_COST, TRADE_YOUTH,
 } from '../config/trade';
 import { scoutReport, todayOf, type ScoutReport } from './draft';
+import { clubPay } from './clubs';
 import { dataWidthFactor } from './facilities';
 import { availableFunds, pay } from './finance';
 import { marketClosed } from './foreign';
@@ -95,6 +96,9 @@ export function aiJudge(w: World, plan: TradePlan): string | null {
   if (hurt) return `${fullName(hurt)}は離脱が長く、受け入れられません`;
   const thin = tooThin(w, plan.teamId, get, give);
   if (thin) return `${thin}の人数が足りなくなるので、応じられません`;
+  // 年俸の増える分と金銭を払えるか（自球団と同じ条件）
+  const cost = give.reduce((s, p) => s + p.salary, 0) - get.reduce((s, p) => s + p.salary, 0) - plan.cash;
+  if (cost > 0 && cost > Math.max(0, availableFunds(w, plan.teamId))) return '年俸の負担が増えすぎるので、応じられません';
   const cash = (plan.cash / 10000) * TRADE_POINTS_PER_OKU;
   const income = give.reduce((s, p) => s + tradeValue(p) * (tradeValue(p) > 0 ? teamNeed(w, plan.teamId, tradeGroup(p)) : 1) - TRADE_SLOT_COST, 0) + cash;
   const outgo = get.reduce((s, p) => s + Math.max(5, tradeValue(p)), 0);
@@ -154,6 +158,7 @@ function execute(w: World, plan: TradePlan): void {
   transferPlayers(w, [...give.map((player) => ({ player, to: plan.teamId })), ...get.map((player) => ({ player, to: w.userTeamId }))], date);
   aiTrimRoster(w, plan.teamId, give);
   if (plan.cash) pay(w, `トレードの金銭（${team.shortName}）`, -plan.cash);
+  clubPay(w, plan.teamId, 'market', plan.cash);
   const st = tradeState(w);
   st.moved.push(...plan.give, ...plan.get);
   st.offers = st.offers.filter((o) => ![...o.give, ...o.get].some((id) => st.moved.includes(id)));

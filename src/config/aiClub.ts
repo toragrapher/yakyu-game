@@ -1,0 +1,45 @@
+// 他球団の経営の設定（仮置き。2026-12-26 決定。画面には出さない）。収入・費用・契約金・工事費は自球団と同じ設定を使う
+import type { FacilityKey } from './facilities';
+
+export type PolicyKey = 'growth' | 'market' | 'steady' | 'winner';
+
+export interface Policy {
+  /** 手元に残しておくお金（万円） */
+  reserve: number;
+  /** FAで手を挙げる積極さ（足りないポジションの度合いに足す） */
+  fa: number;
+  /** ドラフトで将来性を見る重み（残りは今の力） */
+  potential: number;
+  /** 施設を上げる順番の好み（大きいほど先に上げる） */
+  facility: Partial<Record<FacilityKey, number>>;
+}
+
+/** 方針：育成型・補強型・堅実型・常勝型 */
+export const POLICIES: Record<PolicyKey, Policy> = {
+  growth: { reserve: 50000, fa: 0, potential: 0.7, facility: { farm: 1.5, batting: 1.2, pitching: 1.2, scout: 0.6 } },
+  market: { reserve: 30000, fa: 0.12, potential: 0.55, facility: { data: 1.2, stadium: 1.2, batting: 0.5, pitching: 0.5 } },
+  steady: { reserve: 80000, fa: 0.02, potential: 0.6, facility: { stadium: 1, batting: 0.8, pitching: 0.8, medical: 0.4 } },
+  winner: { reserve: 30000, fa: 0.16, potential: 0.5, facility: { batting: 1, pitching: 1, stretch: 0.6, stadium: 0.8 } },
+};
+
+/** 年俸を減らすとき：1年に手放す人数の上限と、残す支配下の人数 */
+export const AI_CUT_MAX = 6;
+export const AI_CUT_FLOOR = 62;
+/** 手元に余分があるとき、1年に赤字にしてよい割合 */
+export const AI_SPEND_DOWN = 0.35;
+/** 自由契約の選手を獲る人数の上限（1球団・1年）と、今いる主力より上回っていてほしいポイント */
+export const AI_PICKUP_MAX = 3;
+export const AI_PICKUP_GAIN = 1;
+/** コーチ：毎年の追加の候補の数（役割ごと）と、替えるのに必要な育成力の差、1年の費用に使う資金の割合 */
+export const AI_COACH_EXTRA = 6;
+export const AI_COACH_GAIN = 4;
+export const AI_COACH_SHARE = 0.15;
+/** キャンプに使う資金の割合 */
+export const AI_CAMP_SHARE = 0.3;
+/** 使える資金がこれより少なければ、施設のレベルを下げる（万円） */
+export const AI_DOWNGRADE_AT = -50000;
+/** 施設のレベルの平均がこの値になるまで、毎年この額（万円）を工事に回す（その分、年俸を抑える） */
+export const AI_BUILD_UNTIL = 4;
+export const AI_BUILD_YEARLY = 50000;
+/** 強化指定にする年齢の上限 */
+export const AI_FOCUS_AGE = 24;

@@ -1,14 +1,18 @@
 // キャンプ：キャンプ地の能力アップ（能力上限は超えない）
 import {
-  AI_CAMP_RANKS, CAMP_AGE_FACTOR, CAMP_ALL_FACTOR, CAMP_BASE_GAIN, CAMP_RANKS, CAMP_SITES, type AbilityKey,
+  CAMP_AGE_FACTOR, CAMP_ALL_FACTOR, CAMP_BASE_GAIN, CAMP_RANKS, CAMP_SITES, type AbilityKey,
 } from '../../config/camp';
-import { canAfford, pay } from '../finance';
+import { AI_CAMP_SHARE } from '../../config/aiClub';
+import { clubPay } from '../clubs';
+import { availableFunds, canAfford, pay } from '../finance';
 import type { Rng } from '../rng';
 import type { World } from '../season/types';
 
-/** AI球団のキャンプ地 */
-export function chooseAiCamp(rng: Rng): string {
-  return rng.pick(CAMP_SITES.filter((s) => AI_CAMP_RANKS.includes(s.rank))).id;
+/** 他球団のキャンプ地：使える資金の決めた割合で払える、いちばん上のランクから選ぶ */
+export function chooseAiCamp(w: World, rng: Rng, teamId: number): string {
+  const limit = Math.max(0, availableFunds(w, teamId)) * AI_CAMP_SHARE;
+  const rank = (['S', 'A', 'B'] as const).find((r) => CAMP_RANKS[r].cost <= limit) ?? 'C';
+  return rng.pick(CAMP_SITES.filter((s) => s.rank === rank)).id;
 }
 
 /** キャンプを行う（自球団なら費用を払う） */
@@ -19,7 +23,7 @@ export function applyCamp(w: World, rng: Rng, teamId: number, siteId: string): s
   if (teamId === w.userTeamId) {
     if (site.rank !== 'C' && !canAfford(w, cost)) return 'お金が足りません';
     pay(w, `キャンプ（${site.name}）`, -cost);
-  }
+  } else clubPay(w, teamId, 'camp', -cost);
   for (const p of w.players.filter((x) => x.teamId === teamId && !x.retired)) {
     const ageF = CAMP_AGE_FACTOR.find(([a]) => p.age <= a)?.[1] ?? 0.4;
     const isP = !!p.pitch;

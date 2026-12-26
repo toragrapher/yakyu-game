@@ -22,7 +22,7 @@ describe('コーチと育成', () => {
     expect(w.club!.coaches![c.kind]).toBeUndefined();
   });
 
-  it('育成力の高いコーチほど伸びやすく、得意な分野はさらに伸びる。ほかの球団には効かない', () => {
+  it('育成力の高いコーチほど伸びやすく、得意な分野はさらに伸びる。ほかの球団はその球団のコーチで決まる', () => {
     const w = createWorld(2, cfg(), 2027);
     const p = w.players.find((x) => x.teamId === w.userTeamId && x.mainPos === 'OF' && x.level === 'first')!;
     w.club!.coaches!.batting = { id: 999, name: '試験 太郎', kind: 'batting', skill: 90, focus: 'power', age: 50, salary: 1 };
@@ -30,7 +30,11 @@ describe('コーチと育成', () => {
     expect(coachFactor(w, p, 'contact')).toBeGreaterThan(1);
     delete w.club!.coaches!.batting;
     expect(coachFactor(w, p, 'contact')).toBeLessThan(1);
-    expect(growthBoost(w, w.players.find((x) => x.teamId !== w.userTeamId)!, 'power')).toBe(1);
+    // 自球団のコーチは、ほかの球団の選手に影響しない
+    const other = w.players.find((x) => x.teamId !== w.userTeamId && x.mainPos === 'OF')!;
+    const before = growthBoost(w, other, 'power');
+    w.club!.coaches!.batting = { id: 999, name: '試験 太郎', kind: 'batting', skill: 90, focus: 'power', age: 50, salary: 1 };
+    expect(growthBoost(w, other, 'power')).toBe(before);
   });
 
   it('月が替わると若手が伸び、能力上限は超えない', () => {
