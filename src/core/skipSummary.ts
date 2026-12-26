@@ -69,6 +69,8 @@ export interface SkipSummary {
   /** FAの動き（オフ） */
   fa: string[];
   moves: string[];
+  /** 達成した記録 */
+  feats: string[];
   others: string[];
 }
 
@@ -96,7 +98,8 @@ export function endSkip(w: World, s: SkipStart): SkipSummary {
     offers: (w.trade?.offers ?? []).filter((o) => !s.offers.has(o)).length,
     replies: newReplies(w, s).map((t) => ({ text: `${t.name}：${t.message}`, kind: t.kind })),
     ups: changed.filter((c) => c.up).map((c) => c.text), downs: changed.filter((c) => !c.up).map((c) => c.text),
-    injuries: news.filter(injury), moves: news.filter(move), others: news.filter((t) => !injury(t) && !move(t) && !t.startsWith('【交渉】') && !t.startsWith('【FA】')),
+    injuries: news.filter(injury), moves: news.filter(move), others: news.filter((t) => !injury(t) && !move(t) && !t.startsWith('【記録】') && !t.startsWith('【交渉】') && !t.startsWith('【FA】')),
+    feats: news.filter((t) => t.startsWith('【記録】')).map((t) => t.slice(4)),
     fa: w.offseason?.fa?.log.slice(s.faLog) ?? [],
   };
 }

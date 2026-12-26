@@ -1,4 +1,6 @@
 // オフシーズンの流れ：年度を締める（表彰・引退・成長）→ 契約更改 → 戦力の整理 → キャンプ → 翌年のシーズン
+import { ensureNumbers } from '../numbers';
+import { careerOpening, closeCareerYear, nominateHall, noteMove, updateCareerRecords } from '../career';
 import { MIN_SALARY_IKUSEI, MIN_SALARY_ROSTER } from '../../config/budget';
 import { ROSTER_TEMPLATE } from '../../config/generate';
 import {
@@ -71,6 +73,7 @@ export function closeYear(w: World): OffseasonState {
   if (w.offseason && w.offseason.year === s.year) return w.offseason;
 
   const awards = computeAwards(w);
+  closeCareerYear(w, awards);
   // 年ごとの記録
   const me = w.teams.find((t) => t.id === w.userTeamId);
   const standings = [0, 1].map((lg) => standingsTable(w, 'first', lg as 0 | 1).map((r) => r.teamId)) as [number[], number[]];
@@ -82,6 +85,7 @@ export function closeYear(w: World): OffseasonState {
     leagueWinners: s.postseason.leagueWinners,
     awards,
     user: me && st ? { w: st.w, l: st.l, t: st.t, rank: standings[me.league].indexOf(me.id) + 1 } : null,
+    wl: Object.fromEntries(Object.entries(s.standings.first).map(([id, x]) => [id, [x.w, x.l, x.t]])),
   });
 
   // 決算（自球団のお金）と、ファンの入れ替わり（ライト層の一部がコア層に）
@@ -98,6 +102,7 @@ export function closeYear(w: World): OffseasonState {
   for (const p of w.players) if (p.deal && p.deal.until <= s.year) delete p.deal;
   const faInfo = recordFaInfo(w, draftees);
   const retired: OffseasonState['retired'] = [];
+  const hall: Player[] = [];
   const growth: NonNullable<OffseasonState['growth']> = [];
   const abilityBefore = snapshotAbilities(w);
   withRng(w, (rng) => {
@@ -116,11 +121,13 @@ export function closeYear(w: World): OffseasonState {
         const st2 = s.stats.first[p.id];
         const note = st2 ? (p.mainPos === 'P' ? `一軍${st2.pitch.g}登板` : `一軍${st2.bat.g}試合`) : '一軍出場なし';
         retired.push({ name: fullName(p), teamId: p.teamId!, age: p.age, note });
+        if (p.teamId === w.userTeamId) hall.push(p);
         p.retired = true;
         p.teamId = null;
       }
     }
   });
+  for (const p of hall) if (nominateHall(w, p)) s.news.unshift({ date: s.postseason.date, text: `【殿堂】引退した${fullName(p)}が、名選手の殿堂の候補になりました` });
   reportAbilityChanges(w, abilityBefore, s.postseason.date, `${s.year}年度末`);
   for (const r of retired.filter((x) => x.teamId === w.userTeamId)) {
     s.news.unshift({ date: s.postseason.date, text: `${r.name}（${r.age}歳）が引退しました` });
@@ -402,7 +409,12 @@ export function finishRoster(w: World): string | null {
   }
   // 待っている交渉は打ち切り、残りの日は他球団だけが動く
   dropTalks(w, w.offseason!.date ?? '');
+  for (const id of w.tryout?.signed ?? []) {
+    const p = w.players.find((x) => x.id === id);
+    if (p) noteMove(w, p, w.userTeamId, '合同トライアウト');
+  }
   closeTryout(w);
+  ensureNumbers(w);
   withRng(w, (rng) => aiForeignOffseason(w, rng));
   enterPhase(w, 'camp');
   return null;
@@ -429,6 +441,7 @@ export function finishCamp(w: World, userSiteId: string | null): string | null {
     w.offseason = null;
     w.talks = {};
     refreshFirstTeams(w);
+    careerOpening(w);
     ensureDraftCandidates(w);
     reportAbilityChanges(w, before, w.season.schedule.days[0].date, 'キャンプ');
     return null;
@@ -456,6 +469,8 @@ function refreshFirstTeams(w: World): void {
 export function startNextSeason(w: World): void {
   const year = w.season.year + 1;
   const prevSettings = w.season.settings;
+  // 消える選手の通算も残るように、歴代の記録を更新してから片付ける
+  updateCareerRecords(w);
   // 引退・退団した選手は消す（名前は使用済みとして残す）
   w.players = w.players.filter((p) => !p.retired && p.teamId != null);
   for (const p of w.players) {
@@ -473,6 +488,7 @@ export function startNextSeason(w: World): void {
   w.offseason = null;
   w.talks = {};
   w.draft = null;
+  careerOpening(w);
   ensureDraftCandidates(w);
 }
 

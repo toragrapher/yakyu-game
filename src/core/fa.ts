@@ -122,7 +122,7 @@ export function unprotected(w: World, teamId: number): Player[] {
 
 const dateOf = todayOf;
 function move(w: World, p: Player, to: number): void {
-  transferPlayers(w, [{ player: p, to }], dateOf(w));
+  transferPlayers(w, [{ player: p, to }], dateOf(w), 'FA');
   tradeState(w).moved.push(p.id);
 }
 

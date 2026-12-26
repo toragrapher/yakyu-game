@@ -89,6 +89,26 @@ export interface Player {
   injury?: { name: string; days: number };
   /** 前の年の終わりの総合評価（引退の判定に使う） */
   prevOverall?: number;
+  /** 背番号（育成は100から）と、その番号を付けた球団 */
+  no?: number;
+  noTeam?: number;
+  /** 一軍の年度別成績（古い順。出場した年だけ） */
+  years?: YearLine[];
+  /** 記録を取り始める前の通算（推定） */
+  past?: { n: number; b?: number[]; p?: number[] };
+  /** 入団と移籍の歩み（古い順） */
+  moves?: { y: number; t: number; how: string }[];
+}
+
+/** 1年分の一軍の成績。b・p は打撃・投球の数字を決まった順（core/career.ts）に並べたもの */
+export interface YearLine {
+  y: number;
+  /** その年の終わりの所属球団 */
+  t: number | null;
+  b?: number[];
+  p?: number[];
+  /** タイトル */
+  a?: string[];
 }
 
 /** 球場の特性 */

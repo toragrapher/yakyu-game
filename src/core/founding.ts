@@ -1,4 +1,5 @@
 // 球団設立：リーグ設定・新球団・AI球団・初期メンバー（3方式）を決めて、最初のシーズンを始める
+import { initCareer } from './career';
 import { initAiClubs } from './aiClub';
 import { initScouts } from './scouts';
 import {
@@ -358,6 +359,7 @@ export function finishFounding(f: Founding): World {
   initCoaches(w);
   initScouts(w);
   initAiClubs(w);
+  initCareer(w);
   // 開幕前に、ドラフト → 戦力の整理 → キャンプを行う
   startFirstYear(w);
   return w;

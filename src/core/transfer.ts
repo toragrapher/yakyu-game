@@ -1,7 +1,9 @@
 // 選手の移籍（トレード・FA・現役ドラフト）：所属の変更、年俸を払い始める月の記録、一軍の穴埋め
 import { FOREIGN_FIRST_TEAM_LIMIT, ROSTER_LIMIT } from '../config/league';
 import { TRANSFER_ATTACHMENT } from '../config/trade';
+import { noteMove } from './career';
 import { registerJoin } from './finance';
+import { ensureNumbers } from './numbers';
 import { promised } from './deal';
 import { overall } from './ratings';
 import { foreignOnFirst, rosterValue } from './season/roster';
@@ -28,7 +30,7 @@ export function pickReplacement(w: World, teamId: number, down: Player, date: st
 }
 
 /** 選手を移籍させる（複数をまとめて。シーズン中は一軍の穴も埋める） */
-export function transferPlayers(w: World, moves: { player: Player; to: number }[], date: string): void {
+export function transferPlayers(w: World, moves: { player: Player; to: number }[], date: string, how = 'トレード'): void {
   const left: { player: Player; from: number }[] = [];
   for (const { player: p, to } of moves) {
     const from = p.teamId;
@@ -37,8 +39,10 @@ export function transferPlayers(w: World, moves: { player: Player; to: number }[
     p.level = 'farm';
     p.attachment = TRANSFER_ATTACHMENT;
     delete w.season.recallAfter[p.id];
+    noteMove(w, p, to, how);
     if (!w.offseason || w.offseason.firstYear) registerJoin(w, p.id, to);
   }
+  ensureNumbers(w);
   for (const { player, from } of left) {
     const ids = w.season.firstTeam[from];
     const up = pickReplacement(w, from, player, date);

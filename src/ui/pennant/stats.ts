@@ -1,11 +1,11 @@
 // 成績の画面（打撃・投手、一軍・二軍、リーグ・自球団）
 import { LEAGUE_NAMES, QUALIFY_IP_PER_GAME, QUALIFY_PA_PER_GAME } from '../../config/league';
-import { fullName } from '../../core/labels';
 import { avg, era, holdPoints, ipLabel, ops, rate3 } from '../../core/season/stats';
 import type { BatTotals, LevelKey, PitchTotals } from '../../core/season/types';
 import type { Player } from '../../core/types';
 import { app } from '../app';
-import { esc, posShort, teamChip } from '../common';
+import { posShort, teamChip } from '../common';
+import { playerLink } from '../playerPage';
 
 let level: LevelKey = 'first';
 let kind: 'bat' | 'pitch' = 'bat';
@@ -47,7 +47,7 @@ export function renderStats(el: HTMLElement): void {
     list.sort((a, b) => key(b) - key(a) || b.bat.pa - a.bat.pa);
     if (scope === 'mine') list.sort((a, b) => b.bat.pa - a.bat.pa);
     table = `<table class="box"><tr><th class="tl">選手</th><th>試</th><th>打率</th><th>本</th><th>点</th><th>盗</th><th>OPS</th><th>打席</th></tr>
-      ${list.slice(0, 40).map((r) => `<tr class="${r.p.teamId === w.userTeamId && scope !== 'mine' ? 'mine' : ''}"><td class="tl">${scope === 'mine' ? '' : teamChip(teamOf(r.p)) + ' '}${esc(fullName(r.p))}<span class="muted small"> ${posShort(r.p)}</span></td><td>${r.bat.g}</td><td>${rate3(avg(r.bat))}</td><td>${r.bat.hr}</td><td>${r.bat.rbi}</td><td>${r.bat.sb}</td><td>${rate3(ops(r.bat))}</td><td>${r.bat.pa}${scope === 'mine' && !qualified(r) ? '' : ''}</td></tr>`).join('')}
+      ${list.slice(0, 40).map((r) => `<tr class="${r.p.teamId === w.userTeamId && scope !== 'mine' ? 'mine' : ''}"><td class="tl">${scope === 'mine' ? '' : teamChip(teamOf(r.p)) + ' '}${playerLink(r.p)}<span class="muted small"> ${posShort(r.p)}</span></td><td>${r.bat.g}</td><td>${rate3(avg(r.bat))}</td><td>${r.bat.hr}</td><td>${r.bat.rbi}</td><td>${r.bat.sb}</td><td>${rate3(ops(r.bat))}</td><td>${r.bat.pa}${scope === 'mine' && !qualified(r) ? '' : ''}</td></tr>`).join('')}
     </table>`;
   } else {
     let list = rows.filter((r) => r.pitch.g > 0);
@@ -57,7 +57,7 @@ export function renderStats(el: HTMLElement): void {
     list.sort((a, b) => key(b) - key(a) || b.pitch.outs - a.pitch.outs);
     if (scope === 'mine') list.sort((a, b) => b.pitch.outs - a.pitch.outs);
     table = `<table class="box"><tr><th class="tl">投手</th><th>登</th><th>勝</th><th>敗</th><th>S</th><th>H</th><th>HP</th><th>防御率</th><th>回</th><th>振</th></tr>
-      ${list.slice(0, 40).map((r) => `<tr class="${r.p.teamId === w.userTeamId && scope !== 'mine' ? 'mine' : ''}"><td class="tl">${scope === 'mine' ? '' : teamChip(teamOf(r.p)) + ' '}${esc(fullName(r.p))}</td><td>${r.pitch.g}</td><td>${r.pitch.w}</td><td>${r.pitch.l}</td><td>${r.pitch.sv}</td><td>${r.pitch.hld}</td><td>${holdPoints(r.pitch)}</td><td>${era(r.pitch).toFixed(2)}</td><td>${ipLabel(r.pitch.outs)}</td><td>${r.pitch.k}</td></tr>`).join('')}
+      ${list.slice(0, 40).map((r) => `<tr class="${r.p.teamId === w.userTeamId && scope !== 'mine' ? 'mine' : ''}"><td class="tl">${scope === 'mine' ? '' : teamChip(teamOf(r.p)) + ' '}${playerLink(r.p)}</td><td>${r.pitch.g}</td><td>${r.pitch.w}</td><td>${r.pitch.l}</td><td>${r.pitch.sv}</td><td>${r.pitch.hld}</td><td>${holdPoints(r.pitch)}</td><td>${era(r.pitch).toFixed(2)}</td><td>${ipLabel(r.pitch.outs)}</td><td>${r.pitch.k}</td></tr>`).join('')}
     </table>`;
   }
 

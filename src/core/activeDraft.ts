@@ -110,7 +110,7 @@ function doPick(w: World, playerId: number): void {
   if (a.turn != null) return;
   a.phase = 'done';
   const date = todayOf(w);
-  transferPlayers(w, a.picks.map((x) => ({ player: pById(w, x.playerId), to: x.teamId })), date);
+  transferPlayers(w, a.picks.map((x) => ({ player: pById(w, x.playerId), to: x.teamId })), date, '現役ドラフト');
   tradeState(w).moved.push(...a.picks.map((x) => x.playerId));
   const got = a.picks.find((x) => x.teamId === w.userTeamId);
   const lost = a.picks.find((x) => x.from === w.userTeamId);

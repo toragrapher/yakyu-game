@@ -34,6 +34,11 @@ import { openReinforceTab } from '../reinforce';
 import { deleteSave, listSaves, loadWorld } from '../../save/db';
 import { saveNow, saveStatus } from '../../save/autosave';
 import { commitLocker } from '../../core/locker';
+import { nearMilestones } from '../../core/career';
+import { NEAR_SHOWN } from '../../config/career';
+import { backupCard, bindBackup } from '../backup';
+import { bindHall, hallDecision } from '../hall';
+import { playerLink } from '../playerPage';
 import { todayOf, visitsOpen } from '../../core/draft';
 
 function defaultConfig(): LeagueConfig {
@@ -78,6 +83,7 @@ function renderStart(el: HTMLElement): void {
         </div>
       </div>`;
     }).join('')}
+    ${backupCard()}
     ${DEV_MODE ? `<div class="card">
       <p class="muted small">開発用：AIが作った球団の1つを自球団にして、空いている枠ですぐ始めます。</p>
       <div class="row"><label>シード番号 <input id="st-seed" type="number" inputmode="numeric" value="${Math.floor(Math.random() * 100000)}" style="width:8em"></label>
@@ -116,6 +122,7 @@ function renderStart(el: HTMLElement): void {
     app.saves = null;
     app.refresh();
   }));
+  bindBackup(el);
   el.querySelector('#st-go')?.addEventListener('click', () => {
     const seed = Number((el.querySelector('#st-seed') as HTMLInputElement).value) || 1;
     app.slot = firstEmpty;
@@ -133,7 +140,16 @@ function playLive(): void {
   const m = w.season.gameMoney?.at(-1);
   const log = lg.label ? null : firstTeamLogs(w)[0];
   const money = log?.gate ? gateBox(log.gate) : m ? moneyBox(m) : '';
-  showLiveGame({ ...lg, userTeamId: w.userTeamId, after: money });
+  showLiveGame({ ...lg, userTeamId: w.userTeamId, after: featLines(log?.feats) + money });
+}
+
+/** この試合で達成した記録 */
+const featLines = (feats?: string[]): string => (feats ?? []).map((t) => `<div class="feat">記録　${esc(t)}</div>`).join('');
+
+/** もうすぐ節目の記録を迎える選手 */
+function nearCard(w: World): string {
+  const list = nearMilestones(w).slice(0, NEAR_SHOWN);
+  return list.length ? `<h2>もうすぐ記録</h2><div class="card small">${list.map((x) => `<div class="near">${playerLink(x.player)}<span>${esc(x.text)}</span></div>`).join('')}</div>` : '';
 }
 
 /** 試合の精算の表示（席種の内訳がないとき） */
@@ -542,6 +558,7 @@ export function renderHome(el: HTMLElement): void {
       </div>
       <div class="muted small" style="margin-top:4px">${esc(homeT.stadium.name)}${lastLog.home ? '' : '（相手の本拠地）'}　${[lastLog.win ? `勝 ${esc(lastLog.win)}` : '', lastLog.loss ? `負 ${esc(lastLog.loss)}` : '', lastLog.save ? `S ${esc(lastLog.save)}` : ''].filter(Boolean).join('　')}</div>
       ${lastLog.summary.map((t) => `<div class="bc-telop ${lastLog.result === 'W' ? 'good' : lastLog.result === 'L' ? 'bad' : ''}">${esc(t)}</div>`).join('')}
+      ${featLines(lastLog.feats)}
       ${lastLog.fanDelta != null ? `<div class="small" style="margin-top:6px">ファン <b class="${lastLog.fanDelta >= 0 ? 'win' : 'lose'}">${lastLog.fanDelta >= 0 ? '+' : ''}${lastLog.fanDelta.toLocaleString()}人</b></div>` : ''}
       ${lastLog.gate ? gateBox(lastLog.gate) : lastLog.money ? awayBox(lastLog.money) : ''}
       ${lg && lg.result.awayId + lg.result.homeId === me.id + lastLog.opponentId ? `<details><summary class="small">スコアと成績を見る</summary>${renderGameResult(lg.result, lg.away, lg.home, me.id)}</details>` : ''}
@@ -580,6 +597,7 @@ export function renderHome(el: HTMLElement): void {
       </div>`}
     </div>
 
+    ${hallDecision(w)}
     ${w.offseason && !w.offseason.firstYear ? yearSummary(w) : w.season.postseason ? renderPostseason(w) : ''}
 
     ${w.quickStart && w.offseason?.firstYear && w.draft?.phase === 'scouting' ? `
@@ -591,6 +609,7 @@ export function renderHome(el: HTMLElement): void {
     ${w.season.postseason && lg?.label ? `<h2>直近の試合（${esc(lg.label.replace(/^.+リーグ /, ''))}）</h2>${renderGameResult(lg.result, lg.away, lg.home, me.id)}${w.season.gameMoney?.at(-1)?.post ? `<div class="card">${moneyBox(w.season.gameMoney.at(-1)!)}</div>` : ''}` : ''}
 
     ${lastCard}
+    ${nearCard(w)}
 
     <h2>${LEAGUE_NAMES[me.league]}</h2>
     <div class="card bc-standings"><table class="box">
@@ -602,7 +621,7 @@ export function renderHome(el: HTMLElement): void {
     </table></div>
 
     ${leaders.length ? `<h2>チームの成績上位</h2>
-    <div class="tiles">${leaders.map((l) => `<div class="tile"><div class="tile-k">${l.label}</div><div class="tile-v">${l.value}</div><div class="small">${esc(fullName(l.player))}</div></div>`).join('')}</div>` : ''}
+    <div class="tiles">${leaders.map((l) => `<div class="tile"><div class="tile-k">${l.label}</div><div class="tile-v">${l.value}</div><div class="small">${playerLink(l.player)}</div></div>`).join('')}</div>` : ''}
 
     ${w.tenure?.warnings.length ? `<div class="card small" style="border-left:4px solid #ff5a5a"><b style="color:#ff7a7a">オーナーからの警告</b>${w.tenure.warnings.map((x) => `<p>${esc(x)}</p>`).join('')}</div>` : ''}
     ${hot.length || cold.length || tired.length || hurt.length ? `<h2>選手の様子</h2><div class="card small">
@@ -630,6 +649,7 @@ export function renderHome(el: HTMLElement): void {
   el.querySelectorAll<HTMLButtonElement>('[data-news]').forEach((b) => b.addEventListener('click', () => { newsFilter = b.dataset.news as NewsFilter; newsShown = 15; app.refresh(); }));
   el.querySelector('#news-more')?.addEventListener('click', () => { newsShown += 30; app.refresh(); });
   bindOffBar(el, w);
+  bindHall(el, w);
   el.querySelector('#go-visit')?.addEventListener('click', () => { if (app.busy) return; openReinforceTab('draft'); app.screen = 'reinforce'; app.refresh(); });
   el.querySelector('#go-draft')?.addEventListener('click', () => { openReinforceTab('draft'); app.screen = 'reinforce'; app.refresh(); });
   el.querySelector('#go-contract')?.addEventListener('click', () => { openReinforceTab('contract'); app.screen = 'reinforce'; app.refresh(); });

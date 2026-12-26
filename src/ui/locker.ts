@@ -184,7 +184,7 @@ export function renderLocker(el: HTMLElement): void {
     const id = slot.k === 'lineup' ? L.lineup[slot.i].playerId : slot.k === 'rot' ? L.rotation[slot.i] : slot.k === 'setup' ? L.setup[slot.i] : slot.k === 'closer' ? L.closer : 'id' in slot ? slot.id : null;
     if (id != null) {
       const p = pp(id);
-      detail = `<div class="card small lk-detail"><div class="face-row">${faceOf(p, 88)}<div class="grow"><b>${esc(fullName(p))}</b> ${p.age}歳 ${p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos]}${dealLabel(w, p) ? `<div class="small">契約：<b>${dealLabel(w, p)}</b></div>` : ''}<div class="abil">${abilityLine(p)}</div><div>${statShort(p) || '<span class="muted">一軍の成績なし</span>'}</div>${p.injury ? `<div class="lose">${esc(p.injury.name)}で離脱中（復帰まで約${p.injury.days}日）</div>` : ''}</div></div><div class="muted">入れ替える相手を押すか、長押しして重ねてください。</div></div>`;
+      detail = `<div class="card small lk-detail"><div class="face-row">${faceOf(p, 88)}<div class="grow"><b>${esc(fullName(p))}</b> ${p.age}歳 ${p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos]}${dealLabel(w, p) ? `<div class="small">契約：<b>${dealLabel(w, p)}</b></div>` : ''}<div class="abil">${abilityLine(p)}</div><div>${statShort(p) || '<span class="muted">一軍の成績なし</span>'}</div>${p.injury ? `<div class="lose">${esc(p.injury.name)}で離脱中（復帰まで約${p.injury.days}日）</div>` : ''}</div></div><div class="row"><span class="muted grow">入れ替える相手を押すか、長押しして重ねてください。</span><button class="sub" data-player="${p.id}">選手のページ</button></div></div>`;
     }
   }
 

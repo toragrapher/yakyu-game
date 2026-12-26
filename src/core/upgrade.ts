@@ -1,6 +1,7 @@
 // 古いセーブに、あとから増えた機能の記録を補う（何度呼んでもよい）
 import { phaseFrom } from './calendar';
 import { initAiClubs } from './aiClub';
+import { initCareer } from './career';
 import { initScouts } from './scouts';
 import { initClub } from './facilities';
 import { refreshForeignPool } from './foreign';
@@ -44,5 +45,6 @@ export function upgradeWorld(w: World): World {
     refreshForeignPool(w, rng);
     w.rngState = rng.state;
   }
+  initCareer(w);
   return w;
 }

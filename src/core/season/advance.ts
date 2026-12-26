@@ -11,6 +11,7 @@ import { makeSchedule } from '../schedule/schedule';
 import { simulateGame } from '../sim/game';
 import { summaryFor } from '../sim/summary';
 import type { GameResult, GameTeam } from '../sim/types';
+import { checkFeats, initCareer } from '../career';
 import { addGate, awayGoods, computeGate, initFans, updateFans } from '../gate';
 import { initClub, noteFacilityDay, recoveryFactor } from '../facilities';
 import { initCoaches, monthlyTraining } from '../training';
@@ -106,6 +107,7 @@ export function createWorld(seed: number, config: LeagueConfig, year: number, us
   initCoaches(w);
   initScouts(w);
   initAiClubs(w);
+  initCareer(w);
   if (firstYear) startFirstYearHook?.(w);
   return w;
 }
@@ -188,6 +190,7 @@ function recordGame(w: World, level: LevelKey, r: GameResult, date: string, play
     }
   }
   applyGameLoad(w, r, date, players, level);
+  const feats = level === 'first' ? checkFeats(w, r, date, players) : [];
   // 自球団の試合は記録を残す
   if (r.awayId === w.userTeamId || r.homeId === w.userTeamId) {
     const userSide: 0 | 1 = r.awayId === w.userTeamId ? 0 : 1;
@@ -205,6 +208,7 @@ function recordGame(w: World, level: LevelKey, r: GameResult, date: string, play
       save: nm(r.save),
       summary: summaryFor(r, w.userTeamId),
       weather: weatherLabel(r.weather),
+      ...(feats.length ? { feats } : {}),
     };
     w.season.recentGames.unshift(log);
     w.season.recentGames.length = Math.min(w.season.recentGames.length, KEEP_RECENT_GAMES * 4);

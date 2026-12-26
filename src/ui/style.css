@@ -538,3 +538,27 @@ body.lv-open { overflow: hidden; }
 .visit-card svg { width: 26px; height: 26px; flex: none; fill: none; stroke: var(--gold); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .visit-card b { color: var(--gold); }
 .visit-card i { margin-left: auto; color: var(--gold); font-style: normal; }
+
+/* 選手のページと、押せる名前 */
+.pl-link { cursor: pointer; text-decoration: underline; text-decoration-color: rgba(34,184,255,.5); text-underline-offset: 3px; }
+svg.face[data-player] { cursor: pointer; }
+.pp-over { z-index: 170; }
+.pp-head { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; padding: 12px; background: linear-gradient(120deg, var(--tc), rgba(10,17,36,.9) 85%); }
+.pp-head .grow { flex: 1; min-width: 0; position: relative; }
+.pp-no { position: absolute; right: 4px; top: -8px; font-size: 44px; font-weight: 900; font-style: italic; color: rgba(255,255,255,.28); line-height: 1; }
+.pp-name { font-size: 20px; font-weight: 900; padding-right: 58px; }
+.pp-total td { font-weight: 800; color: var(--gold); border-top: 1px solid var(--line); }
+.pp-titles span { display: inline-block; margin: 2px 6px 2px 0; padding: 2px 8px; background: rgba(255,197,46,.16); color: var(--gold); font-weight: 700; }
+/* 記録と歴史 */
+.feat { margin: 6px 0; padding: 6px 10px; font-size: 14px; font-weight: 800; color: #1a1300; background: linear-gradient(90deg, #ffe07a, var(--gold)); }
+.near { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; }
+.near span:last-child { color: var(--gold); font-weight: 700; text-align: right; }
+.sk-feat { border-left: 4px solid var(--gold); }
+.hs-year summary { list-style-position: inside; }
+.hs-year h3 { margin: 10px 0 4px; font-size: 13px; }
+.hs-rank { color: var(--gold); }
+.hs-champ { padding: 0 6px; background: var(--gold); color: #1a1300; font-size: 12px; }
+.hs-tile { font-size: 15px; white-space: nowrap; }
+.hs-nos b { display: inline-block; margin-right: 14px; font-size: 30px; font-style: italic; color: var(--gold); }
+.pp-table { font-size: 12.5px; }
+.pp-table th, .pp-table td { padding: 5px 3px; white-space: nowrap; }

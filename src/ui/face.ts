@@ -77,5 +77,7 @@ const PLAIN = { main: '#3d4a68', sub: '#c3cde2', letter: '' };
 /** 選手の顔。帽子とユニフォームは所属球団の色（team を渡せばその球団、null なら無地） */
 export function faceOf(p: Player, size = 40, team: Team | null | undefined = app.world?.teams.find((t) => t.id === p.teamId)): string {
   const cap = team ? { main: team.colorMain, sub: team.colorSub, letter: team.shortName.slice(0, 1) } : PLAIN;
-  return drawFace({ id: p.id, age: p.age, foreign: !!p.foreign, ...cap }, size);
+  const svg = drawFace({ id: p.id, age: p.age, foreign: !!p.foreign, ...cap }, size);
+  // 所属のある選手の顔は、押すと選手のページが開く（playerPage.ts）
+  return p.teamId != null && app.world ? svg.replace('<svg ', `<svg data-player="${p.id}" `) : svg;
 }

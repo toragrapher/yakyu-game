@@ -16,7 +16,9 @@ import { Rng } from './rng';
 import { winPct } from './season/standings';
 import { extraVisits, scoutWidthFactor } from './facilities';
 import { regionOf, regionWidth } from './scouts';
+import { noteMove } from './career';
 import { availableFunds, pay, registerJoin } from './finance';
+import { ensureNumbers } from './numbers';
 import { canAffordMember } from './tryout';
 import type { DraftEvent, DraftLottery, DraftState, World } from './season/types';
 import type { BatAbilities, FieldPos, MainPos, PitchAbilities, PitcherRole, Player } from './types';
@@ -526,9 +528,11 @@ function finishDraft(w: World): void {
     p.salary = pk.salary;
     p.level = 'farm';
     w.players.push(p);
+    noteMove(w, p, pk.teamId, `${pk.ikusei ? '育成' : ''}${pk.round}位で入団`);
     // シーズン後の入団なので、その年の年俸は0（翌年から全額）
     registerJoin(w, p.id, pk.teamId);
   }
+  ensureNumbers(w);
   const mine = d.picks.filter((x) => x.teamId === w.userTeamId);
   const total = mine.reduce((s, x) => s + x.bonus, 0);
   w.season.news.unshift({

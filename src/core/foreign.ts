@@ -12,7 +12,9 @@ import { daysBetween } from './season/dates';
 import { scoutReport, todayOf, type ScoutReport } from './draft';
 import { clubPay } from './clubs';
 import { dataWidthFactor } from './facilities';
+import { noteMove } from './career';
 import { availableFunds, registerJoin } from './finance';
+import { ensureNumbers } from './numbers';
 import { generatePlayer } from './generate/player';
 import { NameRegistry } from './names';
 import { overall } from './ratings';
@@ -76,6 +78,8 @@ export function joinForeign(w: World, p: Player, teamId: number): void {
   p.teamId = teamId;
   p.level = 'farm';
   w.players.push(p);
+  noteMove(w, p, teamId, '入団');
+  ensureNumbers(w);
   registerJoin(w, p.id, teamId);
   w.foreign!.candidates = w.foreign!.candidates.filter((x) => x.id !== p.id);
 }

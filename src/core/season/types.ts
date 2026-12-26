@@ -116,6 +116,8 @@ export interface GameLog {
   money?: GameMoney;
   /** この試合でのファンの増減（コア＋ライト） */
   fanDelta?: number;
+  /** この試合で達成した記録 */
+  feats?: string[];
 }
 
 /** ポストシーズンの1試合 */
@@ -293,6 +295,8 @@ export interface YearRecord {
   awards: Award[];
   /** 自球団の成績 */
   user: { w: number; l: number; t: number; rank: number } | null;
+  /** 球団ごとの勝敗 [勝, 敗, 分]（古いセーブの年にはない） */
+  wl?: Record<number, [number, number, number]>;
 }
 
 /** 契約更改の1人分 */
@@ -463,6 +467,36 @@ export interface TradeState {
   moved: number[];
 }
 
+/** 記録の1件（v は値。y は年度） */
+export interface RecordEntry {
+  id: number;
+  name: string;
+  t: number | null;
+  v: number;
+  y?: number;
+}
+
+/** 歴代の記録（年度を締めるたびに更新する） */
+export interface RecordBook {
+  /** 記録を取り始めた年 */
+  from: number;
+  /** この番号より前の選手は、過去の成績の推定が済んでいる */
+  seen: number;
+  /** シーズン記録・通算記録（全球団）と、自球団だけのもの。キーは 'hr' など */
+  season: Record<string, RecordEntry[]>;
+  career: Record<string, RecordEntry[]>;
+  clubSeason: Record<string, RecordEntry[]>;
+  clubCareer: Record<string, RecordEntry[]>;
+  /** 自球団の1試合の記録 */
+  game: Record<string, { v: number; name: string; date: string; opp: number }>;
+  /** 自球団の選手の達成（新しい順） */
+  feats: { date: string; text: string }[];
+  /** 名選手の殿堂（引退したときの選手の控え） */
+  hall: { year: number; player: Player; no?: number; retiredNo?: boolean }[];
+  /** 殿堂に入れるか、まだ決めていない引退選手 */
+  pending: { year: number; player: Player; no?: number }[];
+}
+
 export interface World {
   seed: number;
   rngState: number;
@@ -482,6 +516,8 @@ export interface World {
   offseason?: OffseasonState | null;
   /** 年ごとの記録 */
   history?: YearRecord[];
+  /** 歴代の記録と殿堂 */
+  records?: RecordBook;
   /** 自球団のお金 */
   finance?: Finance;
   /** ストーブリーグの合同トライアウト（候補の選手ID。獲った選手もここに残し、戦力の整理を終えるまで取り消せる） */
