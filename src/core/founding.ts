@@ -3,7 +3,7 @@ import { initAiClubs } from './aiClub';
 import { initScouts } from './scouts';
 import {
   EXPANSION_MAX_PER_TEAM, EXPANSION_PROTECT, FILLER_CAP_SHIFT, INITIAL_MEMBERS, JOINT_TRYOUT_POOL, OMAKASE_PARITY, ROOKIE_AGE,
-  ROOKIE_CAP_SHIFT, ROOKIE_MAX, ROOKIE_POOL, SLOT_SLACK, TRYOUT_AGE, TRYOUT_CAP_SHIFT, TRYOUT_POOL,
+  ROOKIE_CAP_SHIFT, ROOKIE_MAX, ROOKIE_POOL, ROOKIE_RIVAL_MAX, ROOKIE_RIVAL_NOISE, ROOKIE_RIVALS_PER_PICK, SLOT_SLACK, TRYOUT_AGE, TRYOUT_CAP_SHIFT, TRYOUT_POOL,
 } from '../config/founding';
 import { ROSTER_LIMIT } from '../config/league';
 import { IKUSEI_TEMPLATE, ROSTER_TEMPLATE } from '../config/generate';
@@ -45,6 +45,10 @@ export interface Founding {
   pool: number[];
   /** 指名・獲得した選手ID */
   picks: number[];
+  /** 特別ドラフトの新人を獲った他球団（獲った順） */
+  rivals: { teamId: number; playerId: number }[];
+  /** この巡でまだ指名していない他球団 */
+  rivalOrder: number[];
 }
 
 /** 区分：テンプレートの枠（投手の役割・守備位置） */
@@ -89,6 +93,8 @@ export function startFounding(seed: number, year: number, config: LeagueConfig, 
     method: null,
     pool: [],
     picks: [],
+    rivals: [],
+    rivalOrder: [],
   };
 }
 
@@ -152,7 +158,33 @@ function resetMethod(f: Founding): void {
   }
   f.pool = [];
   f.picks = [];
+  f.rivals = [];
+  f.rivalOrder = [];
   f.method = null;
+}
+
+/**
+ * 他球団が特別ドラフトの新人を n 人指名する（今の力と将来性を見て、いちばんほしい選手から）。
+ * 順番は巡ごとにくじで決め、1球団の上限まで続く。指名した選手を返す
+ */
+function rivalPicks(f: Founding, n: number): Player[] {
+  const out: Player[] = [];
+  withRng(f, (rng) => {
+    for (let i = 0; i < n; i++) {
+      const count = (id: number) => f.rivals.filter((x) => x.teamId === id).length;
+      if (!f.rivalOrder.length) f.rivalOrder = rng.shuffle(f.teams.filter((t) => !t.isUser && count(t.id) < ROOKIE_RIVAL_MAX).map((t) => t.id));
+      const teamId = f.rivalOrder.shift();
+      if (teamId == null) return;
+      const best = f.players.filter((p) => p.teamId == null && isRookieCandidate(f, p))
+        .map((p) => ({ p, v: overall(p) * 0.4 + potentialOverall(p) * 0.6 + rng.normal(0, ROOKIE_RIVAL_NOISE) })).sort((a, b) => b.v - a.v)[0];
+      if (!best) return;
+      best.p.teamId = teamId;
+      best.p.draftTeamId = teamId;
+      f.rivals.push({ teamId, playerId: best.p.id });
+      out.push(best.p);
+    }
+  });
+  return out;
 }
 
 /** トライアウトの候補の中で、新人（特別ドラフト）かどうか */
@@ -165,6 +197,7 @@ export function canPick(f: Founding, id: number): string | null {
   if (!f.pool.includes(id)) return '候補にいない選手です';
   if (f.picks.includes(id)) return 'すでに獲得しています';
   const p = f.players.find((x) => x.id === id)!;
+  if (f.method === 'tryout' && p.teamId != null) return '他球団が獲得しました';
   const key = slotKey(p);
   const needs = slotNeeds(ROSTER_TEMPLATE).get(key);
   const sameSlot = f.picks.filter((x) => slotKey(f.players.find((y) => y.id === x)!) === key).length;
@@ -194,12 +227,17 @@ export function pick(f: Founding, id: number): string | null {
   if (f.method === 'expansion') p.draftTeamId = p.teamId; // 元の球団を覚えておく
   p.teamId = f.userTeamId;
   f.picks.push(id);
+  // 新人は取り合い：自球団が1人獲るたびに、他球団も指名する
+  if (isRookieCandidate(f, p)) rivalPicks(f, ROOKIE_RIVALS_PER_PICK);
   return null;
 }
 
+/** 取り消せるか（新人は、他球団の指名が進むので取り消せない） */
+export const canUnpick = (f: Founding, id: number) => f.picks.includes(id) && !isRookieCandidate(f, f.players.find((x) => x.id === id)!);
+
 export function unpick(f: Founding, id: number): void {
   const i = f.picks.indexOf(id);
-  if (i < 0) return;
+  if (i < 0 || !canUnpick(f, id)) return;
   f.picks.splice(i, 1);
   const p = f.players.find((x) => x.id === id)!;
   p.teamId = f.method === 'expansion' ? p.draftTeamId : null;
@@ -257,6 +295,24 @@ export function finishFounding(f: Founding): World {
   if (!f.method) throw new Error('初期メンバーの集め方を選んでください');
   if (f.method !== 'omakase' && f.picks.length !== INITIAL_MEMBERS) throw new Error(`初期メンバーはちょうど${INITIAL_MEMBERS}人選んでください（今${f.picks.length}人）`);
   const user = f.teams.find((t) => t.isUser)!;
+  if (f.method === 'tryout') {
+    // 自球団が新人をあまり獲らなくても、他球団は上限まで指名する
+    while (rivalPicks(f, 1).length) { /* 指名が終わるまで */ }
+    // 支配下の上限を超えた球団は、評価の低い選手を外す
+    const rookies = new Set(f.rivals.map((x) => x.playerId));
+    for (const t of f.teams.filter((x) => !x.isUser)) {
+      const roster = f.players.filter((p) => p.teamId === t.id && p.contract === 'roster').sort((a, b) => overall(a) - overall(b));
+      const need = slotNeeds(ROSTER_TEMPLATE);
+      let over = roster.length - ROSTER_LIMIT;
+      for (const p of roster) {
+        if (over <= 0) break;
+        const same = roster.filter((x) => x.teamId === t.id && slotKey(x) === slotKey(p)).length;
+        if (rookies.has(p.id) || same <= (need.get(slotKey(p))?.count ?? 0) - 1) continue;
+        p.teamId = null;
+        over--;
+      }
+    }
+  }
   let jointPool: number[] = [];
   withRng(f, (rng, names) => {
     if (f.method === 'omakase') {

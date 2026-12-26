@@ -4,7 +4,9 @@ import { autoPick, chooseMethod, finishFounding, startFounding, type NewTeamInpu
 import { autoActive, autoFa, closeYear, finishCamp, finishContracts, finishRoster, syncFirstYear } from '../src/core/offseason/offseason';
 import { advanceDays, createWorld } from '../src/core/season/advance';
 import { runPostseason } from '../src/core/season/postseason';
-import { autoFillTryout, openingShortfall, signTryout, tryoutCandidates, tryoutSigned, unsignTryout } from '../src/core/tryout';
+import { TRYOUT_MIN_CATCHERS } from '../src/config/founding';
+import { Rng } from '../src/core/rng';
+import { autoFillTryout, openingShortfall, signTryout, topUpCatchers, tryoutCandidates, tryoutSigned, unsignTryout } from '../src/core/tryout';
 import type { LeagueConfig } from '../src/core/types';
 import { playDraft } from './helpers';
 
@@ -84,5 +86,17 @@ describe('毎年の合同トライアウト', () => {
     expect(finishCamp(w, 'home-farm')).toBeNull();
     expect(w.tryout).toBeUndefined();
     expect(w.season.year).toBe(2028);
+  });
+
+  it('捕手の候補が足りなければ足すので、必ず開幕の人数をそろえられる', () => {
+    const w = createWorld(3, { teamCounts: [6, 6], games: 60, interleague: { mode: 'none', games: 0 }, dh: [true, true], postseason: { teams: [3, 3], advantage: true } }, 2027);
+    const cs = w.players.filter((p) => p.mainPos === 'C' && p.teamId === 2);
+    w.tryout = { pool: cs.slice(0, 1).map((p) => p.id), signed: [] };
+    cs[0].teamId = null;
+    topUpCatchers(w, new Rng(1));
+    expect(tryoutCandidates(w).filter((p) => p.mainPos === 'C').length).toBe(TRYOUT_MIN_CATCHERS);
+    const n = w.players.length;
+    topUpCatchers(w, new Rng(2));
+    expect(w.players.length).toBe(n);
   });
 });

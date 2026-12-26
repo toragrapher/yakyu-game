@@ -12,6 +12,10 @@ export const TRYOUT_POOL = 120;
 export const ROOKIE_POOL = 60;
 /** トライアウト＋新人で獲れる、特別ドラフトの新人の上限（合計は INITIAL_MEMBERS 人） */
 export const ROOKIE_MAX = 28;
+/** 特別ドラフトの新人は他球団と取り合う：自球団が1人獲るたびに他球団が指名する人数、1球団が獲る人数、見る目のぶれ */
+export const ROOKIE_RIVALS_PER_PICK = 3;
+export const ROOKIE_RIVAL_MAX = 3;
+export const ROOKIE_RIVAL_NOISE = 4;
 /** 自由契約の選手：年齢と、能力上限の補正 */
 export const TRYOUT_AGE: [number, number] = [26, 37];
 export const TRYOUT_CAP_SHIFT = -14;
@@ -27,6 +31,9 @@ export const JOINT_TRYOUT_POOL = 120;
 
 /** 毎年のストーブリーグの合同トライアウト：候補の数（ほかの球団を自由契約になった選手を入れ、足りない分を作る） */
 export const YEARLY_TRYOUT_POOL = 60;
+
+/** 合同トライアウトの候補に、最低でもいるようにする捕手の人数（少ないポジションなので、運が悪いと開幕の人数をそろえられなくなるため） */
+export const TRYOUT_MIN_CATCHERS = 6;
 
 /** ポジションごとに、1球団の基本人数より何人まで多く獲れるか */
 export const SLOT_SLACK = 3;

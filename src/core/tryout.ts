@@ -1,7 +1,7 @@
 // ストーブリーグの合同トライアウト（毎年、戦力の整理の間）：自由契約の候補から、足りない選手を獲る
 // あわせて、開幕に必要な人数（一軍と二軍の試合が組める人数）を確かめる
 import { MIN_SALARY_IKUSEI, MIN_SALARY_ROSTER } from '../config/budget';
-import { TRYOUT_AGE, TRYOUT_CAP_SHIFT, YEARLY_TRYOUT_POOL } from '../config/founding';
+import { TRYOUT_AGE, TRYOUT_CAP_SHIFT, TRYOUT_MIN_CATCHERS, YEARLY_TRYOUT_POOL } from '../config/founding';
 import { ROSTER_TEMPLATE } from '../config/generate';
 import { OPENING_MIN, ROSTER_LIMIT } from '../config/league';
 import { generatePlayer } from './generate/player';
@@ -146,6 +146,18 @@ export function openYearlyTryout(w: World, rng: Rng): void {
   }
   w.usedNames = names.toArray();
   w.tryout = { pool, signed: [] };
+}
+
+/** 合同トライアウトの候補の捕手が少なければ足す（何度呼んでもよい。途中のセーブにも使う） */
+export function topUpCatchers(w: World, rng: Rng): void {
+  if (!w.tryout) return;
+  const names = new NameRegistry(w.usedNames);
+  for (let have = tryoutCandidates(w).filter((p) => p.mainPos === 'C').length; have < TRYOUT_MIN_CATCHERS; have++) {
+    const p = generatePlayer(rng, names, w.nextPlayerId++, { pos: 'C', teamId: null, age: rng.int(TRYOUT_AGE[0], TRYOUT_AGE[1]), capShift: TRYOUT_CAP_SHIFT });
+    w.players.push(p);
+    w.tryout.pool.push(p.id);
+  }
+  w.usedNames = names.toArray();
 }
 
 /** 戦力の整理を終えるとき：獲らなかった候補はいなくなる（引退扱い） */

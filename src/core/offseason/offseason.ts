@@ -14,7 +14,7 @@ import { Rng } from '../rng';
 import { newSeason, setStartFirstYearHook } from '../season/advance';
 import { standingsTable } from '../season/standings';
 import { selectFirstTeam } from '../season/firstTeam';
-import { closeTryout, openingShortfall, openYearlyTryout } from '../tryout';
+import { closeTryout, openingShortfall, openYearlyTryout, topUpCatchers } from '../tryout';
 import type { OffseasonState, World } from '../season/types';
 import type { MainPos, Player, PitcherRole } from '../types';
 import { computeAwards } from './awards';
@@ -210,6 +210,7 @@ export function syncFirstYear(w: World): void {
   if (!off?.firstYear || off.phase !== 'draft' || w.draft?.phase !== 'done') return;
   withRng(w, (rng) => {
     for (const t of w.teams) if (t.id !== w.userTeamId) aiRosterManage(w, rng, t.id);
+    topUpCatchers(w, rng);
   });
   off.phase = 'roster';
   withRng(w, (rng) => offseasonTradeOffers(w, rng));
@@ -263,6 +264,7 @@ export function finishActive(w: World): string | null {
     for (const t of w.teams) if (t.id !== w.userTeamId) aiRosterManage(w, rng, t.id);
     openYearlyTryout(w, rng);
     aiPickup(w, rng);
+    topUpCatchers(w, rng);
     aiForeignOffseason(w, rng, true);
   });
   off.phase = 'roster';

@@ -20,8 +20,8 @@ export const BASE_RATES = {
 
 /** 打高・打低の全体係数（1より大きいと増える） */
 export const GLOBAL = {
-  hit: 1.155, // 単打・二塁打・三塁打
-  hr: 0.91, // 本塁打
+  hit: 1.19, // 単打・二塁打・三塁打
+  hr: 0.92, // 本塁打
   k: 1.04, // 三振
   bb: 0.78, // 四球
   /** 能力差の効き方の強さ（下の ELASTICITY 全体に掛ける）。大きいと強い選手・弱い選手の差が開く */
@@ -36,10 +36,10 @@ export const ELASTICITY = {
   K: { contact: -0.18, power: 0.06, velocity: 0.16, breaking: 0.1 },
   BB: { contact: 0.05, power: 0.08, control: -0.25 },
   HBP: { control: -0.15 },
-  S: { contact: 0.15, speed: 0.04, velocity: -0.04, breaking: -0.07, defense: -0.05 },
-  D: { contact: 0.08, power: 0.06, speed: 0.03, breaking: -0.07, defense: -0.04 },
+  S: { contact: 0.135, speed: 0.04, velocity: -0.04, breaking: -0.07, defense: -0.05 },
+  D: { contact: 0.072, power: 0.06, speed: 0.03, breaking: -0.07, defense: -0.04 },
   T: { power: 0.05, speed: 0.3, defense: -0.04 },
-  HR: { contact: 0.03, power: 0.9, velocity: -0.06, breaking: -0.06, control: -0.05 },
+  HR: { contact: 0.03, power: 0.8, velocity: -0.06, breaking: -0.06, control: -0.05 },
 };
 
 /**

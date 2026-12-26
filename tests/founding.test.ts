@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INITIAL_MEMBERS, ROOKIE_MAX } from '../src/config/founding';
+import { INITIAL_MEMBERS, ROOKIE_MAX, ROOKIE_RIVAL_MAX, ROOKIE_RIVALS_PER_PICK } from '../src/config/founding';
 import { ROSTER_LIMIT } from '../src/config/league';
 import { autoPick, canPick, chooseMethod, finishFounding, isRookieCandidate, pick, startFounding, unpick, type NewTeamInput } from '../src/core/founding';
 import { advanceDays } from '../src/core/season/advance';
@@ -75,6 +75,30 @@ describe('球団設立', () => {
     chooseMethod(f, 'omakase');
     expect(f.players.length).toBeLessThan(before);
     expect(f.players.filter((p) => p.teamId === f.userTeamId).length).toBe(0);
+  });
+
+  it('トライアウト：新人を獲るたびに他球団も獲り、同じ選手は獲れない。新人は取り消せないが、自由契約は取り消せる', () => {
+    const f = startFounding(5, 2027, cfg(6, 6), 0, team);
+    chooseMethod(f, 'tryout');
+    const rookies = () => f.pool.map((id) => f.players.find((p) => p.id === id)!).filter((p) => isRookieCandidate(f, p) && p.teamId == null);
+    const vet = f.pool.map((id) => f.players.find((p) => p.id === id)!).find((p) => !isRookieCandidate(f, p))!;
+    expect(pick(f, vet.id)).toBeNull();
+    expect(f.rivals.length).toBe(0);
+    unpick(f, vet.id);
+    expect(f.picks.length).toBe(0);
+    const mine = rookies()[0];
+    expect(pick(f, mine.id)).toBeNull();
+    expect(f.rivals.length).toBe(ROOKIE_RIVALS_PER_PICK);
+    expect(pick(f, f.rivals[0].playerId)).toContain('他球団');
+    unpick(f, mine.id);
+    expect(f.picks).toEqual([mine.id]);
+    autoPick(f);
+    const w = finishFounding(f);
+    for (const t of w.teams.filter((x) => !x.isUser)) {
+      const got = f.rivals.filter((x) => x.teamId === t.id);
+      expect(got.length).toBe(ROOKIE_RIVAL_MAX);
+      for (const x of got) expect(w.players.find((p) => p.id === x.playerId)!.teamId).toBe(t.id);
+    }
   });
 
   it('30人ちょうどでないと設立を終えられない', () => {

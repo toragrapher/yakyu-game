@@ -1,8 +1,8 @@
 // 一軍・二軍の登録と入れ替え
-import { FIRST_TEAM_SIZE, FOREIGN_FIRST_TEAM_LIMIT } from '../../config/league';
+import { FIRST_TEAM_MIN, FIRST_TEAM_SIZE, FOREIGN_FIRST_TEAM_LIMIT } from '../../config/league';
 import { ROSTER_MOVES } from '../../config/season';
 import { overall } from '../ratings';
-import type { Player } from '../types';
+import type { FieldPos, Player } from '../types';
 import { addDays } from './dates';
 import { era, ops } from './stats';
 import type { World } from './types';
@@ -81,11 +81,28 @@ function moveGroup(p: Player): 'SP' | 'RP' | 'F' {
   return p.role === 'SP' ? 'SP' : 'RP';
 }
 
+/** 今は一軍に上げられない選手か（育成・故障中・落としてから日が浅い） */
+const notReady = (w: World, p: Player, date: string) => p.contract !== 'roster' || !!p.injury || !!(w.season.recallAfter[p.id] && date < w.season.recallAfter[p.id]);
+
 /** AIの入れ替え：二軍のほうが評価の高い選手がいれば、同じ区分（先発・中継ぎ・野手）で入れ替える */
 export function reviewRoster(w: World, teamId: number, date: string): { up: Player; down: Player }[] {
   const all = teamPlayers(w, teamId);
   const ids = new Set(w.season.firstTeam[teamId]);
   const moves: { up: Player; down: Player }[] = [];
+  // 本職の足りない守備位置があれば、二軍から上げる（余っている位置の、評価の低い選手と入れ替える）
+  for (const [pos, n] of Object.entries(FIRST_TEAM_MIN)) {
+    const onFirst = () => all.filter((p) => ids.has(p.id) && p.mainPos !== 'P');
+    const count = (x: string) => onFirst().filter((p) => p.mainPos === x).length;
+    if (count(pos) >= n || moves.length >= ROSTER_MOVES.maxSwaps) continue;
+    const up = all.filter((p) => !ids.has(p.id) && p.mainPos === pos && !notReady(w, p, date)).sort((a, b) => rosterValue(w, b) - rosterValue(w, a))[0];
+    const down = onFirst().filter((p) => count(p.mainPos) > FIRST_TEAM_MIN[p.mainPos as FieldPos] && (!up?.foreign || p.foreign || foreignOnFirst(w, teamId) < FOREIGN_FIRST_TEAM_LIMIT)).sort((a, b) => rosterValue(w, a) - rosterValue(w, b))[0];
+    if (!up || !down) continue;
+    demote(w, down, date);
+    promote(w, up);
+    ids.delete(down.id);
+    ids.add(up.id);
+    moves.push({ up, down });
+  }
   for (const g of ['SP', 'RP', 'F'] as const) {
     const firsts = all.filter((p) => ids.has(p.id) && moveGroup(p) === g).sort((a, b) => rosterValue(w, a) - rosterValue(w, b));
     const farms = all
@@ -94,13 +111,14 @@ export function reviewRoster(w: World, teamId: number, date: string): { up: Play
     let fi = 0;
     group: for (const up of farms) {
       if (moves.length >= ROSTER_MOVES.maxSwaps) break;
-      // 落とす相手：評価の低い順。捕手は捕手どうしでしか入れ替えない（2人を下回らないように）
+      // 落とす相手：評価の低い順
       while (fi < firsts.length) {
         const down = firsts[fi];
         if (rosterValue(w, up) <= rosterValue(w, down) + ROSTER_MOVES.margin) break group;
-        const catcherOk = down.mainPos !== 'C' || up.mainPos === 'C' || firsts.filter((x) => x.mainPos === 'C').length > 2;
         fi++;
-        if (!catcherOk) continue;
+        // 守備位置ごとの最低人数を下回る入れ替えはしない（同じ位置どうしならよい）
+        const thin = g === 'F' && down.mainPos !== up.mainPos && firsts.filter((x) => ids.has(x.id) && x.mainPos === down.mainPos).length <= FIRST_TEAM_MIN[down.mainPos as FieldPos];
+        if (thin) continue;
         // 助っ人の枠がいっぱいなら、助っ人どうしでしか入れ替えない
         if (up.foreign && !down.foreign && foreignOnFirst(w, teamId) >= FOREIGN_FIRST_TEAM_LIMIT) continue;
         demote(w, down, date);

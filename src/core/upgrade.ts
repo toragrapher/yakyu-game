@@ -4,7 +4,7 @@ import { initScouts } from './scouts';
 import { initClub } from './facilities';
 import { refreshForeignPool } from './foreign';
 import { Rng } from './rng';
-import { openYearlyTryout } from './tryout';
+import { openYearlyTryout, topUpCatchers } from './tryout';
 import { initCoaches } from './training';
 import type { World } from './season/types';
 
@@ -24,6 +24,13 @@ export function upgradeWorld(w: World): World {
     const rng = new Rng(0);
     rng.state = w.rngState;
     openYearlyTryout(w, rng);
+    w.rngState = rng.state;
+  }
+  // 戦力の整理の途中のセーブ：捕手の候補が足りずに進めなくならないようにする
+  if (w.offseason?.phase === 'roster' && w.tryout) {
+    const rng = new Rng(0);
+    rng.state = w.rngState;
+    topUpCatchers(w, rng);
     w.rngState = rng.state;
   }
   // 助っ人ができる前のセーブ：候補を用意する（期限を過ぎていれば、翌月に片付く）

@@ -1,5 +1,5 @@
 // 一軍メンバーの選び方と、投手の登板間隔（AIと検証ツール用）
-import { FIRST_TEAM_PITCHERS, FIRST_TEAM_SIZE, FOREIGN_FIRST_TEAM_LIMIT, ROTATION_SIZE } from '../../config/league';
+import { FIRST_TEAM_MIN, FIRST_TEAM_PITCHERS, FIRST_TEAM_SIZE, FOREIGN_FIRST_TEAM_LIMIT, ROTATION_SIZE } from '../../config/league';
 import { batterOverall, pitcherOverall } from '../ratings';
 import type { FieldPos, Player } from '../types';
 
@@ -12,7 +12,7 @@ export interface FirstTeam {
   fielders: Player[];
 }
 
-/** 支配下選手から一軍を選ぶ（投手13人：先発6＋中継ぎ7、野手16人：捕手2人以上） */
+/** 支配下選手から一軍を選ぶ（投手13人：先発6＋中継ぎ7、野手16人：守備位置ごとの最低人数を守る） */
 export function selectFirstTeam(players: Player[]): FirstTeam {
   const all = players.filter((p) => p.contract === 'roster' && !p.retired);
   // 故障中の選手は後回し（元気な選手だけで一軍が組めないときは入れる）
@@ -29,8 +29,9 @@ export function selectFirstTeam(players: Player[]): FirstTeam {
   const relievers = rest.slice(0, FIRST_TEAM_PITCHERS - rotation.length);
 
   const fieldersAll = roster.filter((p) => p.mainPos !== 'P').sort((a, b) => fOv(b) - fOv(a));
-  const catchers = fieldersAll.filter((p) => p.mainPos === 'C').slice(0, 2);
-  const fielders = [...catchers];
+  // まず守備位置ごとに必要な人数を入れ、残りを総合の高い順に埋める
+  const fielders: Player[] = [];
+  for (const [pos, n] of Object.entries(FIRST_TEAM_MIN)) fielders.push(...fieldersAll.filter((p) => p.mainPos === pos).slice(0, n));
   for (const p of fieldersAll) {
     if (fielders.length >= FIRST_TEAM_SIZE - FIRST_TEAM_PITCHERS) break;
     if (!fielders.includes(p)) fielders.push(p);

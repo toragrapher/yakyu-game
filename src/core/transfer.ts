@@ -16,7 +16,9 @@ export function pickReplacement(w: World, teamId: number, down: Player, date: st
   const ids = w.season.firstTeam[teamId] ?? [];
   const free = rosterOf(w, teamId).filter((p) => p !== down && !ids.includes(p.id) && !p.injury && (p.mainPos === 'P') === (down.mainPos === 'P')
     && (!p.foreign || down.foreign || foreignOnFirst(w, teamId) < FOREIGN_FIRST_TEAM_LIMIT));
-  const same = free.filter((p) => groupOf(p) === groupOf(down));
+  // 野手は、同じ守備位置の選手をいちばん優先する
+  const samePos = down.mainPos === 'P' ? [] : free.filter((p) => p.mainPos === down.mainPos);
+  const same = samePos.length ? samePos : free.filter((p) => groupOf(p) === groupOf(down));
   // 捕手の代わりは捕手だけ。ほかは同じ役割を優先し、いなければ近い役割から選ぶ
   const cands = same.length ? same : down.mainPos === 'C' ? [] : free;
   // 二軍に落としてから日の浅い選手は、ほかにいないときだけ上げる

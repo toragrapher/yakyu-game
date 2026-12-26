@@ -42,6 +42,8 @@ export const OPENING_MIN = {
   roster: { total: 29, P: 10, C: 2, F: 10 },
 };
 /** そのうち投手の人数の目安 */
+/** 一軍の野手に、本職がこの人数はいるようにする（足りなければいるだけ） */
+export const FIRST_TEAM_MIN: Record<'C' | '1B' | '2B' | '3B' | 'SS' | 'OF', number> = { C: 2, '1B': 1, '2B': 2, '3B': 1, SS: 2, OF: 4 };
 export const FIRST_TEAM_PITCHERS = 13;
 /** 先発ローテーションの人数 */
 export const ROTATION_SIZE = 6;

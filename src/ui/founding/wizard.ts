@@ -1,7 +1,7 @@
 // 球団設立の画面：①リーグ設定 → ②球団（名前・本拠地・球場・ロゴ） → ③初期メンバー → ④確認
 import { faceOf } from '../face';
 import {
-  INITIAL_MEMBERS, ROOKIE_MAX, SHORT_NAME_MAX,
+  INITIAL_MEMBERS, ROOKIE_RIVAL_MAX, ROOKIE_RIVALS_PER_PICK, SHORT_NAME_MAX,
 } from '../../config/founding';
 import {
   DEFAULT_INTERLEAGUE_GAMES, DEFAULT_INTERLEAGUE_MODE, DEFAULT_TEAM_COUNTS, LEAGUE_NAMES, MAX_TEAMS_PER_LEAGUE, MIN_TEAMS_PER_LEAGUE,
@@ -9,14 +9,14 @@ import {
 import { PREFECTURES } from '../../config/prefectures';
 import { COLOR_CANDIDATES, NICKNAME_CANDIDATES } from '../../config/teams';
 import {
-  autoPick, canPick, chooseMethod, expansionMaxPerTeam, finishFounding, isRookieCandidate, pick, startFounding, unpick,
+  autoPick, canPick, canUnpick, chooseMethod, expansionMaxPerTeam, finishFounding, isRookieCandidate, pick, startFounding, unpick,
   type Founding, type MemberMethod, type NewTeamInput,
 } from '../../core/founding';
 import { playerTag } from '../../core/labels';
 import { overall, potentialOverall } from '../../core/ratings';
 import type { LeagueConfig, Logo, Player, Stadium } from '../../core/types';
 import { app } from '../app';
-import { abilityLine, esc } from '../common';
+import { abilityLine, esc, teamChip } from '../common';
 import { logoSvg, MOTIF_LABEL, SHAPE_LABEL } from '../logo';
 
 interface WizardState {
@@ -222,7 +222,7 @@ function stepMethod(): string {
     <p class="muted small">どの方法でも、最初に在籍するのは${INITIAL_MEMBERS}人（育成0人）です。残りは、このあとのドラフト会議と、ストーブリーグの合同トライアウトで自分で補強します。集め方による戦力の差は、選んだ難しさとして扱います（あとでそろえません）。</p>
     ${card('omakase', 'おまかせ', 'ふつう', `ポジションの釣り合いを取った${INITIAL_MEMBERS}人を自動でもらいます。力はほかの球団の主力の平均くらいです。`)}
     ${card('expansion', 'エクスパンションドラフト', 'やや難しい', `既存の球団がプロテクトした28人以外から、${INITIAL_MEMBERS}人を指名します。目利きしだいで強くも弱くもなります。`)}
-    ${card('tryout', 'トライアウト＋新人', '難しい', `自由契約の選手と、特別ドラフトの新人（最大${ROOKIE_MAX}人）から、合わせて${INITIAL_MEMBERS}人を獲ります。最初は弱いですが、新人が育てば強くなります。`)}
+    ${card('tryout', 'トライアウト＋新人', '難しい', `自由契約の選手と、特別ドラフトの新人から、合わせて${INITIAL_MEMBERS}人を獲ります。有望な新人は他球団と取り合いです。最初は弱いですが、新人が育てば強くなります。`)}
     <div class="row"><button class="sub" id="wz-back">戻る</button></div>`;
 }
 
@@ -234,13 +234,28 @@ function candidateRow(f: Founding, p: Player): string {
   return `<div class="prow ${picked ? 'mine' : ''}">
     ${faceOf(p, 40, picked ? f.teams.find((t) => t.isUser) : (from ?? null))}<div class="grow"><div><b>${esc(playerTag(p))}</b></div>
     <div class="abil">${abilityLine(p)} <span class="small">${p.age}歳 ${esc(tag)}</span></div></div>
-    ${picked ? `<button class="sub" data-unpick="${p.id}">取消</button>` : `<button data-pick="${p.id}" ${why ? 'disabled' : ''}>${f.method === 'expansion' ? '指名' : '獲得'}</button>`}
+    ${picked ? (canUnpick(f, p.id) ? `<button class="sub" data-unpick="${p.id}">取消</button>` : '<span class="muted small">獲得済み</span>') : `<button data-pick="${p.id}" ${why ? 'disabled' : ''}>${f.method === 'expansion' ? '指名' : '獲得'}</button>`}
   </div>`;
+}
+
+/** 特別ドラフトの新人の取り合い：他球団が獲った選手 */
+function rivalCard(f: Founding): string {
+  const left = f.pool.filter((id) => { const p = f.players.find((x) => x.id === id)!; return p.teamId == null && isRookieCandidate(f, p); }).length;
+  const rows = f.rivals.slice().reverse().map(({ teamId, playerId }) => {
+    const p = f.players.find((x) => x.id === playerId)!;
+    return `<div>${teamChip(f.teams.find((t) => t.id === teamId))} ${esc(playerTag(p))}</div>`;
+  });
+  return `<div class="card small"><b>新人は他球団と取り合いです</b>
+    <p>あなたが新人を1人獲るたびに、他球団が${ROOKIE_RIVALS_PER_PICK}人ずつ獲ります（1球団${ROOKIE_RIVAL_MAX}人まで）。<b>新人の獲得は取り消せません</b>。自由契約の選手は、他球団に獲られません。</p>
+    <p class="muted">残っている新人 ${left}人・他球団が獲った新人 ${f.rivals.length}人</p>
+    ${rows.length ? `<div>${rows.slice(0, ROOKIE_RIVALS_PER_PICK).join('')}</div>${rows.length > ROOKIE_RIVALS_PER_PICK ? `<details><summary>それより前の指名（${rows.length - ROOKIE_RIVALS_PER_PICK}人）</summary>${rows.slice(ROOKIE_RIVALS_PER_PICK).join('')}</details>` : ''}` : ''}</div>`;
 }
 
 function stepPick(): string {
   const f = ws.founding!;
-  const all = f.pool.map((id) => f.players.find((p) => p.id === id)!);
+  // 他球団が獲った新人は、候補から外す
+  const taken = new Set(f.rivals.map((x) => x.playerId));
+  const all = f.pool.filter((id) => !taken.has(id)).map((id) => f.players.find((p) => p.id === id)!);
   const groupOf = (p: Player) => (p.mainPos === 'P' ? 'P' : p.mainPos === 'C' ? 'C' : p.mainPos === 'OF' ? 'OF' : 'IF');
   let list = all.filter((p) => {
     if (ws.minOverall > 0 && Math.round(overall(p)) < ws.minOverall) return false;
@@ -267,11 +282,12 @@ function stepPick(): string {
   const rookies = f.picks.filter((id) => isRookieCandidate(f, f.players.find((p) => p.id === id)!)).length;
   const counter = f.method === 'expansion'
     ? `指名 ${f.picks.length}/${INITIAL_MEMBERS}人（1球団${expansionMaxPerTeam(f)}人まで）`
-    : `獲得 ${f.picks.length}/${INITIAL_MEMBERS}人（うち新人 ${rookies}/${ROOKIE_MAX}人まで）`;
+    : `獲得 ${f.picks.length}/${INITIAL_MEMBERS}人（うち新人 ${rookies}人）`;
   const filters: [WizardState['filter'], string][] = [['all', '全員'], ['P', '投手'], ['C', '捕手'], ['IF', '内野'], ['OF', '外野'], ...(f.method === 'tryout' ? [['veteran', '自由契約'], ['rookie', '新人']] as [WizardState['filter'], string][] : []), ['picked', '獲得済み']];
   return `${header(f.method === 'expansion' ? '③ エクスパンションドラフト' : '③ トライアウト＋新人')}
     <div class="card"><b>${counter}</b><p class="muted small">ちょうど${INITIAL_MEMBERS}人選ぶと先へ進めます。足りないポジションは、ドラフトと合同トライアウトで補強します。「総合」と「即」は今の力、「将」は将来性（ランクのみ）です。</p>
       <div class="row"><button class="sub" id="pk-auto">おまかせで${INITIAL_MEMBERS}人まで選ぶ</button><button id="wz-next" ${f.picks.length === INITIAL_MEMBERS ? '' : 'disabled'}>確認へ</button></div></div>
+    ${f.method === 'tryout' ? rivalCard(f) : ''}
     <div class="row" style="margin-bottom:8px">
       <label>並び順 <select id="pk-sort">${SORTS.map(([k, l]) => opt(k, l, ws.sortKey)).join('')}</select></label>
       <div class="seg" style="margin:0;flex:1"><button class="${ws.desc ? 'on' : ''}" data-desc="1">${ws.sortKey === 'age' ? '年上から' : '高い順'}</button><button class="${ws.desc ? '' : 'on'}" data-desc="0">${ws.sortKey === 'age' ? '若い順' : '低い順'}</button></div>

@@ -43,17 +43,69 @@ export function battingOrder(hitters: { player: Player; pos: LineupSlot['pos'] }
   return order as LineupSlot[];
 }
 
-/** 野手の中から守備位置を決める */
-export function assignDefense(fielders: Player[]): { player: Player; pos: FieldPos }[] {
-  const left = fielders.slice();
-  const result: { player: Player; pos: FieldPos }[] = [];
-  for (const pos of FILL_ORDER) {
-    if (left.length === 0) break;
-    let best = 0;
-    for (let i = 1; i < left.length; i++) if (valueAt(left[i], pos) > valueAt(left[best], pos)) best = i;
-    result.push({ player: left.splice(best, 1)[0], pos });
+/** 本職・サブ以外の位置を守らせるときの減点（ほかに守れる選手がいれば、そちらを使うように大きくする） */
+const MISFIT_BASE = 15;
+/** 「守れる」とみなす適性 */
+export const FIT_OK = 60;
+const misfit = (p: Player, pos: FieldPos) => Math.max(0, FIT_OK - fitAt(p, pos)) + (p.posFit[pos] == null ? MISFIT_BASE : 0);
+
+/** 埋め方の表：意味のある mask（外野の3つは前から順に埋める）と、次に埋められる位置 */
+const plans = new Map<number, { full: number; masks: number[]; steps: number[][] }>();
+function plan(n: number): { full: number; masks: number[]; steps: number[][] } {
+  let out = plans.get(n);
+  if (out) return out;
+  const of = FILL_ORDER.flatMap((x, i) => (x === 'OF' ? [i] : []));
+  const full = (1 << n) - 1;
+  const has = (m: number, s: number) => (m & (1 << s)) !== 0;
+  const masks: number[] = [];
+  for (let m = 0; m <= full; m++) if (of.every((s, k) => !has(m, s) || k === 0 || has(m, of[k - 1]))) masks.push(m);
+  const steps = masks.map((m) => Array.from({ length: n }, (_, s) => s).filter((s) => !has(m, s) && (!of.includes(s) || of.indexOf(s) === of.filter((x) => has(m, x)).length)));
+  plans.set(n, (out = { full, masks, steps }));
+  return out;
+}
+
+/**
+ * 野手の中から守備位置を決める。8つの位置（dh なら指名打者も）の組み合わせを全部比べて、合計がいちばんよいものを選ぶ。
+ * 本職かサブで守れる選手を優先し、どうしても足りないときだけ、ほかの位置の選手を回す
+ */
+export function assignDefense(fielders: Player[], dh = false): { player: Player; pos: FieldPos | 'DH' }[] {
+  const slots: (FieldPos | 'DH')[] = dh && fielders.length > FILL_ORDER.length ? [...FILL_ORDER, 'DH'] : FILL_ORDER;
+  const { full, masks, steps } = plan(slots.length);
+  // best[mask] ＝ mask の位置を埋めたときの、いちばんよい合計
+  const best = new Float64Array(full + 1).fill(-Infinity);
+  best[0] = 0;
+  const choice: Int8Array[] = [];
+  for (const p of fielders) {
+    const pick = new Int8Array(full + 1).fill(-1);
+    const score = slots.map((pos) => (pos === 'DH' ? offense(p) : valueAt(p, pos) - misfit(p, pos)));
+    // 大きい mask から見れば、同じ選手を2回使うことがない
+    for (let k = masks.length - 1; k >= 0; k--) {
+      const mask = masks[k];
+      const base = best[mask];
+      if (base === -Infinity) continue;
+      for (const s of steps[k]) {
+        const m = mask | (1 << s);
+        const v = base + score[s];
+        if (v > best[m]) {
+          best[m] = v;
+          pick[m] = s;
+        }
+      }
+    }
+    choice.push(pick);
   }
-  return result;
+  // 人数が足りなければ、埋められた中でいちばん多く、いちばんよい形にする
+  const bits = (m: number) => { let n = 0; for (let x = m; x; x &= x - 1) n++; return n; };
+  let mask = 0;
+  for (let m = 0; m <= full; m++) if (best[m] > -Infinity && (bits(m) > bits(mask) || (bits(m) === bits(mask) && best[m] > best[mask]))) mask = m;
+  const result: { player: Player; pos: FieldPos | 'DH' }[] = [];
+  for (let i = fielders.length - 1; i >= 0; i--) {
+    const s = choice[i][mask];
+    if (s < 0) continue;
+    result.push({ player: fielders[i], pos: slots[s] });
+    mask &= ~(1 << s);
+  }
+  return result.reverse();
 }
 
 const pOverall = (p: Player) => (p.pitch ? pitcherOverall(p.pitch, p.role ?? 'RP') : 0);
@@ -87,18 +139,9 @@ export function buildGameTeam(team: Team, players: Player[], opts: BuildOptions)
     }
     for (const s of lineup) used.add(s.player.id);
   } else {
-    const defense = assignDefense(fielders);
-    for (const d of defense) used.add(d.player.id);
-    const hitters: { player: Player; pos: LineupSlot['pos'] }[] = defense.map((d) => ({ player: d.player, pos: d.pos }));
-    if (opts.dh) {
-      const dh = fielders.filter((p) => !used.has(p.id)).sort((a, b) => offense(b) - offense(a))[0];
-      if (dh) {
-        hitters.push({ player: dh, pos: 'DH' });
-        used.add(dh.id);
-      }
-    } else {
-      hitters.push({ player: starter, pos: 'P' });
-    }
+    const hitters: { player: Player; pos: LineupSlot['pos'] }[] = assignDefense(fielders, opts.dh);
+    for (const h of hitters) used.add(h.player.id);
+    if (!opts.dh) hitters.push({ player: starter, pos: 'P' });
     lineup = battingOrder(hitters);
   }
   const bench = fielders.filter((p) => !used.has(p.id)).sort((a, b) => offense(b) - offense(a));
