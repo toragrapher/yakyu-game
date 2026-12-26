@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { TRUST_START } from '../src/config/owner';
+import { SUPPORT_TRUST_LOSS, TRUST_START } from '../src/config/owner';
 import { batOf, packBat } from '../src/core/career';
 import { monthlyMvp } from '../src/core/monthly';
-import { allBonus, goalBonus, goalProgress, judgeOwner, setOwnerGoals, trustFactor } from '../src/core/owner';
+import { aiSupport, allBonus, goalBonus, goalProgress, judgeOwner, setOwnerGoals, supportAmount, takeSupport, trustFactor } from '../src/core/owner';
 import { checkPredictions, makePredictions, predictedRank } from '../src/core/predict';
 import '../src/core/offseason/offseason';
-import { advanceDay, advanceDays, createWorld } from '../src/core/season/advance';
+import { advanceDay, advanceDays, createWorld, currentDate } from '../src/core/season/advance';
 import { closeYear } from '../src/core/offseason/offseason';
 import { runPostseason } from '../src/core/season/postseason';
 import { standingsTable } from '../src/core/season/standings';
@@ -62,6 +62,8 @@ describe('オーナーの目標', () => {
     expect(w.owner!.goals).toEqual([]);
     expect(w.history!.at(-1)!.predicted).toBe(predictedRank(w, 1));
     expect(Object.values(w.clubs!).every((c) => c.owner!.last!.year === 2027)).toBe(true);
+    // 他球団の支援は、来年の見込みで判定する（資金のある球団は受けない）
+    for (const c of Object.values(w.clubs!)) if (c.owner!.support) expect(c.owner!.support.year).toBe(2028);
   });
 
   it('若手の目標は、25歳以下で一軍に多く出た選手だけを数える', () => {
@@ -74,6 +76,63 @@ describe('オーナーの目標', () => {
     expect(goalProgress(w, 1, g)).toEqual({ now: 1, ok: true });
     p.age = 28;
     expect(goalProgress(w, 1, g).ok).toBe(false);
+  });
+});
+
+describe('オーナーの緊急支援', () => {
+  it('資金が足りないときだけ頼め、額は信頼で決まり、信頼が大きく下がる。1年に1回まで', () => {
+    const run = (trust: number) => { const w = world(11); w.owner!.trust = trust; w.finance!.balance = 5000; return w; };
+    const rich = world(11);
+    rich.finance!.balance = 900000;
+    rich.season.dayIndex = 1;
+    expect(takeSupport(rich)).toContain('足りている');
+    const [a, b] = [run(80), run(30)];
+    expect([takeSupport(a), takeSupport(b)]).toEqual([null, null]);
+    expect(a.finance!.balance - 5000).toBe(supportAmount(80));
+    expect(a.finance!.balance).toBeGreaterThan(b.finance!.balance);
+    expect(a.owner!.trust).toBe(80 - SUPPORT_TRUST_LOSS);
+    expect(b.owner!.trust).toBe(0);
+    a.finance!.balance = 0;
+    expect(takeSupport(a)).toContain('1年に1回');
+    // 信頼がなくても、最低限の額は出る
+    const c = run(0);
+    expect(takeSupport(c)).toBeNull();
+    expect(c.finance!.balance - 5000).toBe(supportAmount(0));
+  });
+
+  it('シーズン中の支援は、残高の目標には数えない。他球団も同じ条件で受ける', () => {
+    const w = world(12);
+    w.finance!.balance = 5000;
+    const g = { kind: 'profit' as const, target: 20000 };
+    takeSupport(w);
+    expect(w.finance!.balance).toBeGreaterThan(20000);
+    expect(goalProgress(w, 1, g)).toEqual({ now: 5000, ok: false });
+    const c = w.clubs![2];
+    c.balance = 0;
+    const trust = c.owner!.trust;
+    aiSupport(w);
+    expect(c.balance).toBe(supportAmount(trust));
+    expect(c.owner!.trust).toBe(trust - SUPPORT_TRUST_LOSS);
+    expect(w.season.news.filter((n) => n.text.includes('緊急支援'))).toHaveLength(1);
+  });
+});
+
+describe('年俸の支払い', () => {
+  it('その月の最後の試合が終わった時点で、末日の日付で払う。10月分まで7回', () => {
+    const w = createWorld(13, { ...cfg(), games: null }, 2027, 1);
+    const paid = () => w.season.news.filter((n) => n.text.startsWith('【お金】')).map((n) => n.date);
+    const days = w.season.schedule.days;
+    const last = days.filter((d) => d.date.startsWith('2027-04')).length + days.filter((d) => d.date < '2027-04-01').length;
+    advanceDays(w, last - 1);
+    expect(paid()).toEqual([]);
+    const before = w.finance!.ledger.find((x) => x.label.startsWith('選手の年俸'));
+    expect(before).toBeUndefined();
+    advanceDays(w, 1);
+    expect(currentDate(w) >= '2027-05-01').toBe(true);
+    expect(paid()).toEqual(['2027-04-30']);
+    advanceDays(w, 999); runPostseason(w); playDraft(w, 2, 0); closeYear(w);
+    expect(paid().sort()).toEqual(['2027-04-30', '2027-05-31', '2027-06-30', '2027-07-31', '2027-08-31', '2027-09-30', '2027-10-31']);
+    expect(w.season.paidMonths).toBe(7);
   });
 });
 

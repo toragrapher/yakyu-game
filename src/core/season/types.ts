@@ -478,6 +478,8 @@ export interface OwnerState {
   trust: number;
   /** 今年の目標（判定が終わると空） */
   goals: OwnerGoal[];
+  /** 最後に受けた緊急支援（year は、どの年のための支援か。inSeason は開幕の後に受けたもの） */
+  support?: { year: number; amount: number; inSeason: boolean };
   /** 前の年の結果 */
   last?: { year: number; results: (OwnerGoal & { now: number; ok: boolean })[]; bonus: number; trust: [number, number] };
 }

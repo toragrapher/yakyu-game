@@ -12,6 +12,7 @@ import { runPostseason } from '../src/core/season/postseason';
 import { standingsTable } from '../src/core/season/standings';
 import { sendBulk, sendOffer, talkOf, waitingTalks, wishView } from '../src/core/negotiation';
 import { Rng } from '../src/core/rng';
+import { takeSupport } from '../src/core/owner';
 import { foreignCount, foreignReport } from '../src/core/foreign';
 import { answerOffer, tradeValue } from '../src/core/trade';
 import { emergencyFill, openingShortfall, suggestFree } from '../src/core/tryout';
@@ -63,6 +64,7 @@ function negotiateFree(): void {
   if (openingShortfall(w).length) { emergencyFill(w, rng); filled++; }
 }
 let filled = 0;
+let supports = 0;
 playDraft(w, 5, 1, true);
 syncFirstYear(w);
 negotiateFree();
@@ -102,6 +104,7 @@ for (let y = 0; y < years; y++) {
   const picks = w.draft!.picks.filter((x) => x.teamId === w.userTeamId).length;
   closeYear(w);
   const closed = w.finance!.balance;
+  if (takeSupport(w) === null) supports++;
   let left = 0;
   const talks = Object.values(w.offseason!.contracts);
   if (activeMode) talks.sort((a, b) => overall(w.players.find((p) => p.id === b.playerId)!) - overall(w.players.find((p) => p.id === a.playerId)!));
@@ -127,6 +130,7 @@ for (let y = 0; y < years; y++) {
     }
     negotiateForeigners();
   }
+  if (takeSupport(w) === null) supports++;
   negotiateFree();
   while (userRosterCount(w).roster > 70) {
     releasePlayer(w, w.players.filter((p) => p.teamId === w.userTeamId && !p.retired && p.contract === 'roster').sort((a, b) => overall(a) - overall(b))[0].id);
@@ -138,5 +142,5 @@ for (let y = 0; y < years; y++) {
   if (why) break;
 }
 if (ai.length) console.log(`他球団（最小〜平均〜最大）\n${ai.join('\n')}`);
-console.log(`その場で埋めた回数 ${filled}`);
+console.log(`その場で埋めた回数 ${filled}　緊急支援 ${supports}回　最後の信頼 ${w.owner?.trust}`);
 console.log(`まとめ ${method} ${seed}：順位 ${ranks.join('')}｜4年目からの平均 ${(ranks.slice(3).reduce((a, b) => a + b, 0) / Math.max(1, ranks.length - 3)).toFixed(1)}｜主力の差 ${gaps.join(' ')}｜リーグ1位の球団 ${winners.join(' ')}`);

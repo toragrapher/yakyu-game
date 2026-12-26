@@ -611,3 +611,6 @@ table.pr-table tr td.pr-hit { background: rgba(79,214,122,.28) !important; }
 .tb-gauge.low i { background: linear-gradient(90deg, #b3202c, #ff7a7a); }
 /* 真ん中の目盛り */
 .tb-gauge::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: rgba(255,255,255,.45); }
+.sup-card { border-left: 4px solid #ff5a5a; }
+.sup-card > b { color: #ff9a9a; }
+.sup-note { color: #ff9a9a; font-weight: 700; }

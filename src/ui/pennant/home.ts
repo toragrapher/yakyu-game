@@ -41,6 +41,7 @@ import { bindHall, hallDecision } from '../hall';
 import { omens } from '../../core/awakening';
 import { faceOf } from '../face';
 import { showMoments } from '../moment';
+import { bindSupport, supportCard } from '../support';
 import { bindStops, monthlyCard, ownerCard, ownerResult, predictCard, predictResult, stopsBox } from './seasonCards';
 import { markStops, stopReasons } from '../../core/stops';
 import { playerLink } from '../playerPage';
@@ -595,7 +596,7 @@ export function renderHome(el: HTMLElement): void {
 
     ${news.length ? `<div class="bc-ticker"><span class="bc-ticker-label">速報</span><div class="bc-ticker-track"><span>${news.map((n) => `${dateLabel(n.date)}　${esc(n.text)}`).join('　　◆　　')}</span></div></div>` : ''}
 
-    ${visitCard(w)}${deadlineNotice(w)}
+    ${supportCard(w)}${visitCard(w)}${deadlineNotice(w)}
     <div class="card bc-next">
       ${w.offseason?.firstYear ? firstYearPanel(w) : next && opp ? matchup : w.season.finished ? postseasonPanel(w, myRow + 1) : ''}
       ${app.busy && !w.season.finished ? `<div class="progress" style="margin-top:10px"><span style="width:${Math.round(app.progress * 100)}%"></span></div><p class="muted">進めています…</p>` : ''}
@@ -662,6 +663,7 @@ export function renderHome(el: HTMLElement): void {
   el.querySelector('#news-more')?.addEventListener('click', () => { newsShown += 30; app.refresh(); });
   showMoments(w);
   bindStops(el, w);
+  bindSupport(el, w);
   bindOffBar(el, w);
   bindHall(el, w);
   el.querySelector('#go-visit')?.addEventListener('click', () => { if (app.busy) return; openReinforceTab('draft'); app.screen = 'reinforce'; app.refresh(); });

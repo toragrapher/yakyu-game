@@ -333,6 +333,9 @@ export function advanceDay(w: World, keepResult = false): DayOutcome | null {
 
   noteFacilityDay(w);
   s.dayIndex++;
+  // その月の最後の試合が終わったら、末日に年俸を払う（シーズンの最後の月は、ポストシーズンか年度の締めで払う）
+  const nextDay = s.schedule.days[s.dayIndex]?.date;
+  if (nextDay) payMonthlySalary(w, nextDay);
   if (s.dayIndex >= s.schedule.days.length) s.finished = true;
   w.rngState = rng.state;
   return { date: day.date, userGame };

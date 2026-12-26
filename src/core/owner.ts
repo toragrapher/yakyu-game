@@ -1,9 +1,10 @@
 // オーナーの目標：開幕のときに決め、年度を締めるときに判定する。他球団にも同じ決め方で目標がある（画面には出さない）
 import {
-  FAN_GROWTH, GOAL_BONUS, PROFIT_EXTRA, TRUST_CHANGE, TRUST_FACTOR, TRUST_HIGH, TRUST_LOW, TRUST_START, YOUTH_AGE, YOUTH_PLAY, YOUTH_PLUS, YOUTH_RANGE, YOUTH_SHARE,
+  FAN_GROWTH, GOAL_BONUS, PROFIT_EXTRA, SUPPORT_AT, SUPPORT_BASE, SUPPORT_PER_TRUST, SUPPORT_TRUST_LOSS, TRUST_CHANGE, TRUST_FACTOR, TRUST_HIGH, TRUST_LOW, TRUST_RECOVER, TRUST_START, YOUTH_AGE, YOUTH_PLAY, YOUTH_PLUS, YOUTH_RANGE, YOUTH_SHARE,
 } from '../config/owner';
 import { clubPay } from './clubs';
-import { expectedIncome, pay, pendingCosts } from './finance';
+import { todayOf } from './draft';
+import { availableFunds, expectedIncome, pay, pendingCosts } from './finance';
 import { fansOf } from './gate';
 import { predictedRank } from './predict';
 import { Rng } from './rng';
@@ -56,7 +57,10 @@ function makeGoals(w: World, id: number): OwnerGoal[] {
 /** 開幕のとき：全球団の目標を決める */
 export function setOwnerGoals(w: World): void {
   for (const t of w.teams) {
-    const st: OwnerState = { year: w.season.year, trust: ownerOf(w, t.id)?.trust ?? TRUST_START, goals: makeGoals(w, t.id), ...(ownerOf(w, t.id)?.last ? { last: ownerOf(w, t.id)!.last } : {}) };
+    const st: OwnerState = { year: w.season.year, trust: ownerOf(w, t.id)?.trust ?? TRUST_START, goals: makeGoals(w, t.id) };
+    const old = ownerOf(w, t.id);
+    if (old?.last) st.last = old.last;
+    if (old?.support) st.support = old.support;
     if (t.id === w.userTeamId) { if (w.finance) w.owner = st; } else if (w.clubs?.[t.id]) w.clubs[t.id].owner = st;
   }
 }
@@ -68,7 +72,10 @@ export function goalProgress(w: World, id: number, g: OwnerGoal): { now: number;
     const now = s.w + s.l + s.t ? rankOfTeam(w, 'first', id) : 0;
     return { now, ok: now > 0 && now <= g.target };
   }
-  const now = g.kind === 'profit' ? balanceOf(w, id) : g.kind === 'fans' ? fans(w, id) : youthCount(w, id);
+  // 支援で増えた分は、残高の目標には数えない
+  const sup = ownerOf(w, id)?.support;
+  const helped = sup?.inSeason && sup.year === w.season.year ? sup.amount : 0;
+  const now = g.kind === 'profit' ? balanceOf(w, id) - helped : g.kind === 'fans' ? fans(w, id) : youthCount(w, id);
   return { now, ok: now >= g.target };
 }
 
@@ -88,13 +95,50 @@ export function judgeOwner(w: World): void {
     const bonus = results.reduce((a, r) => a + (r.ok ? goalBonus(r, st.trust) : 0), 0) + (all ? allBonus(st.trust) : 0);
     const change = results.reduce((a, r) => a + TRUST_CHANGE[r.kind === 'rank' ? 'rank' : 'other'][r.ok ? 0 : 1], 0);
     const from = st.trust;
-    st.trust = clamp(st.trust + change, 0, 100);
+    st.trust = clamp(Math.round(st.trust + (TRUST_START - st.trust) * TRUST_RECOVER + change), 0, 100);
     st.last = { year: st.year, results, bonus, trust: [from, st.trust] };
     st.goals = [];
     if (t.id !== w.userTeamId) { clubPay(w, t.id, 'sponsor', bonus); continue; }
     if (bonus) pay(w, `オーナーの追加予算（目標 ${results.filter((r) => r.ok).length}/${results.length} 達成）`, bonus);
     w.season.news.unshift({ date, text: `【オーナー】今年の目標は${results.length}つのうち${results.filter((r) => r.ok).length}つ達成${bonus ? `。追加予算 ${moneyLabel(bonus)}を受け取りました` : 'でした'}` });
   }
+}
+
+// ---------- 緊急支援 ----------
+
+/** 今は、どの年のためのお金の時期か（オフなら翌年） */
+const moneyYear = (w: World) => (w.offseason ? w.offseason.year + 1 : w.season.year);
+/** 今の信頼で受けられる支援の額 */
+export const supportAmount = (trust: number): number => SUPPORT_BASE + Math.round(trust) * SUPPORT_PER_TRUST;
+
+/** 支援を頼めるか。頼めなければ理由（資金が足りているときは空の文字） */
+export function supportProblem(w: World, id = w.userTeamId): string | null {
+  const o = ownerOf(w, id);
+  if (!o) return '';
+  if (availableFunds(w, id) >= SUPPORT_AT) return '';
+  if (o.support?.year === moneyYear(w)) return '緊急支援は1年に1回までです。今年の分は、もう受けています';
+  return null;
+}
+
+/** 緊急支援を受ける：信頼に応じた額が入り、信頼は大きく下がる。受けられないときは理由 */
+export function takeSupport(w: World, id = w.userTeamId): string | null {
+  const why = supportProblem(w, id);
+  if (why != null) return why || '資金が足りているので、支援は受けられません';
+  const o = ownerOf(w, id)!;
+  const amount = supportAmount(o.trust);
+  o.support = { year: moneyYear(w), amount, inSeason: !w.offseason };
+  o.trust = clamp(o.trust - SUPPORT_TRUST_LOSS, 0, 100);
+  if (id !== w.userTeamId) clubPay(w, id, 'sponsor', amount);
+  else {
+    pay(w, 'オーナーの緊急支援', amount);
+    w.season.news.unshift({ date: todayOf(w), text: `【オーナー】緊急支援 ${moneyLabel(amount)}を受け取りました。オーナーの信頼が大きく下がりました` });
+  }
+  return null;
+}
+
+/** 他球団も、年度を締めた後に資金が足りなければ、同じ条件で支援を受ける（画面には出さない） */
+export function aiSupport(w: World): void {
+  for (const id of Object.keys(w.clubs ?? {}).map(Number)) if (supportProblem(w, id) === null) takeSupport(w, id);
 }
 
 /** 信頼を言葉にする */

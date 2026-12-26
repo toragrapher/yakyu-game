@@ -8,6 +8,8 @@ export const GOAL_BONUS_EXPECTED = 12000;
 /** オーナーの信頼（0〜100）：始まりの値、達成・未達成での増減（順位／そのほか） */
 export const TRUST_START = 50;
 export const TRUST_CHANGE = { rank: [9, -11], other: [5, -6] } as const;
+/** 年度を締めるたびに、「ふつう」（始まりの値）へ戻る割合 */
+export const TRUST_RECOVER = 0.15;
 /** 信頼が高い・低いときの、予算の上乗せの倍率 */
 export const TRUST_HIGH = 70;
 export const TRUST_LOW = 30;
@@ -54,3 +56,11 @@ export const STOPS: readonly { key: StopKey; label: string; note: string; on: bo
 /** 止まるけがの日数と、連敗の数 */
 export const STOP_INJURY_DAYS = 30;
 export const STOP_LOSING = 6;
+
+/** オーナーの緊急支援：使える資金がこれより少ないときに頼める（万円）。1年に1回 */
+export const SUPPORT_AT = 10000;
+/** 支援の額（万円）：基本額＋信頼1ポイントごと（信頼0で3億円、50で7億円、100で11億円） */
+export const SUPPORT_BASE = 30000;
+export const SUPPORT_PER_TRUST = 800;
+/** 支援を受けたときに下がる信頼 */
+export const SUPPORT_TRUST_LOSS = 35;

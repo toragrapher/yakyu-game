@@ -19,6 +19,7 @@ import { abilityLine, esc, rankBadge } from './common';
 import { openingShortfall } from '../core/tryout';
 import { BULK_CUTS } from '../config/freeAgents';
 import { openReinforceTab } from './reinforce';
+import { bindSupport, supportCard } from './support';
 import { bindMoneyInputs, moneyInput, readMoney } from './moneyInput';
 import { waitingTalks } from '../core/negotiation';
 import { bindOffBar, bindTerms, deadlineNotice, draftOf, offBar, outlookHtml, termsInputs, updateOutlook, wishHtml } from './negotiation';
@@ -128,7 +129,7 @@ export function renderMoneyTab(w: World): string {
   const f = w.finance;
   if (!f) return '<div class="card"><p class="muted">お金の記録がありません。</p></div>';
   const years = [...new Set(f.ledger.map((x) => x.year))].sort((a, b) => b - a);
-  return `
+  return `${supportCard(w, true)}
     <div class="card">
       <div class="row" style="justify-content:space-between"><span>残高</span><b class="big">${moneyLabel(f.balance)}</b></div>
       <table class="box" style="margin-top:6px">
@@ -137,7 +138,7 @@ export function renderMoneyTab(w: World): string {
         ${annualCosts(w).map((x) => `<tr><td class="tl">${x.label}</td><td class="lose">−${moneyLabel(x.amount)}</td></tr>`).join('')}
       </table>
       <div class="row" style="justify-content:space-between;margin-top:6px"><span>使える資金</span><b class="${availableFunds(w) < 0 ? 'lose' : ''}">${moneyLabel(availableFunds(w))}</b></div>
-      <p class="muted small">使える資金は、残高に見込みの収入を足し、これから払う年俸と費用を引いた額です（残高は超えません）。見込みの収入は、残りの試合の収支を控えめに見た額と、スポンサーの基本額です。<b>選手の年俸は4〜10月分の7回に分けて</b>、翌月に入ったときに払います（10月分は年度を締めるとき）。コーチ・スカウトの年俸と、球場・施設の費用は年度を締めるときに、契約金・工事費・キャンプの費用はそのときに払います。</p>
+      <p class="muted small">使える資金は、残高に見込みの収入を足し、これから払う年俸と費用を引いた額です（残高は超えません）。見込みの収入は、残りの試合の収支を控えめに見た額と、スポンサーの基本額です。<b>選手の年俸は4〜10月分の7回に分けて</b>、その月の末日に払います（4月分は4月30日）。コーチ・スカウトの年俸と、球場・施設の費用は年度を締めるときに、契約金・工事費・キャンプの費用はそのときに払います。</p>
     </div>
     ${monthSection(w)}
     ${gameMoneySection(w)}
@@ -173,7 +174,7 @@ export function renderContractTab(w: World): string {
         <p class="muted small"><b>FA権</b>の印がある選手は希望額が高く、希望どおりでも保留することがあります。3回断られるか「宣言を認める」を押すと、FAを宣言します。</p>
         <button id="ct-done" style="width:100%" ${pending.length ? 'disabled' : ''}>契約更改を終える</button>
       </div>
-      ${pending.length ? bulkCard(w) : ''}
+      ${supportCard(w)}${pending.length ? bulkCard(w) : ''}
       <div class="card">${rows.map(({ c, p }) => {
         const val = offers.get(p.id) ?? c.wish;
         const status = c.status === 'agreed' ? `<span class="win">合意 ${moneyLabel(c.salary!)}</span>` : c.status === 'released' ? '<span class="lose">自由契約</span>' : c.status === 'left' ? `<span class="lose">${off.faInfo?.[p.id] ? 'FA宣言' : '決裂・退団'}</span>` : c.refused ? `<span class="lose">保留（${c.refused}回）</span>` : '';
@@ -220,6 +221,7 @@ export function renderContractTab(w: World): string {
 
 export function bindContractTab(el: HTMLElement, w: World): void {
   if (w.offseason?.phase === 'active') return bindMarketPhase(el, w);
+  bindSupport(el, w);
   const on = (sel: string, ev: string, fn: (x: HTMLElement) => void) => el.querySelectorAll<HTMLElement>(sel).forEach((x) => x.addEventListener(ev, () => fn(x)));
   bindMoneyInputs(el);
   bindTerms(el, w);
@@ -302,6 +304,7 @@ export function bindContractTab(el: HTMLElement, w: World): void {
 }
 
 export function bindMoneyTab(el: HTMLElement, w: World): void {
+  bindSupport(el, w);
   bindMoneyInputs(el);
   el.querySelector('#gm-all')?.addEventListener('click', () => { allGames = !allGames; app.refresh(); });
   el.querySelector('#price-save')?.addEventListener('click', () => {

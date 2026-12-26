@@ -8,7 +8,7 @@ import { facilityCost, yearCost } from './facilities';
 import { scoutCost } from './scouts';
 import { estimateAwayGoods, estimateGateNet } from './gate';
 import { moneyLabel } from './money';
-import { monthOf } from './season/dates';
+import { addDays, monthOf } from './season/dates';
 import { FIRST_PAY_MONTH, PAY_MONTHS } from '../config/salary';
 import { overall } from './ratings';
 import { standingsTable } from './season/standings';
@@ -66,7 +66,7 @@ export function payAccum(w: World, label: string, amount: number, kind: keyof Mo
 
 // ---------- 年俸の月払い ----------
 
-/** その日までに払う時期が来ている月の数（5月に入ったら4月分の1、10月に入ったら9月分までの6） */
+/** その日までに末日を過ぎた月の数（5月に入ったら4月分の1、10月に入ったら9月分までの6） */
 export function monthsDue(date: string): number {
   return Math.max(0, Math.min(PAY_MONTHS, monthOf(date) - FIRST_PAY_MONTH));
 }
@@ -97,17 +97,10 @@ export function remainingPayroll(w: World, teamId = w.userTeamId): number {
   return salaryBetween(w, teamId, w.season.paidMonths ?? 0, PAY_MONTHS) + (teamId === w.userTeamId ? Math.round(w.season.leftPay ?? 0) : 0);
 }
 
-/** 次に払う年俸（何月分と額）。今年の分を払い終えていれば null */
-export function nextSalary(w: World): { month: number; amount: number } | null {
-  const paid = w.season.paidMonths ?? 0;
-  if ((w.offseason && !w.offseason.firstYear) || paid >= PAY_MONTHS) return null;
-  // 月払いになる前のセーブでは、過ぎた月の分もまとめて払う
-  const s = w.season;
-  const to = Math.min(PAY_MONTHS, Math.max(paid + 1, monthsDue(s.schedule.days[Math.min(s.dayIndex, s.schedule.days.length - 1)].date)));
-  return { month: FIRST_PAY_MONTH + to - 1, amount: salaryBetween(w, w.userTeamId, paid, to) };
-}
-
-/** 月が替わっていたら、前の月までの年俸を払う（毎日呼んでよい） */
+/**
+ * 末日を過ぎた月の年俸を払う（何度呼んでもよい）。date は、次に試合をする日。
+ * その月の最後の試合が終わったところで、次の試合の日を渡して呼ぶので、当月の末日に払う形になる
+ */
 export function payMonthlySalary(w: World, date: string, due = monthsDue(date)): void {
   const s = w.season;
   const from = s.paidMonths ?? 0;
@@ -123,7 +116,9 @@ export function payMonthlySalary(w: World, date: string, due = monthsDue(date)):
   }
   const first = FIRST_PAY_MONTH + from;
   const last = FIRST_PAY_MONTH + due - 1;
-  s.news.unshift({ date, text: `【お金】${first === last ? '' : `${first}〜`}${last}月分の選手の年俸 ${moneyLabel(total)}を払いました` });
+  // お知らせの日付は、払った月の末日（4月分なら4月30日）
+  const paidOn = addDays(`${s.year}-${String(last + 1).padStart(2, '0')}-01`, -1);
+  s.news.unshift({ date: paidOn, text: `【お金】${first === last ? '' : `${first}〜`}${last}月分の選手の年俸 ${moneyLabel(total)}を払いました` });
 }
 
 /** シーズン途中に入団した選手を記録する（契約金はその場で払い、年俸は入った月の分から払う。シーズン後の入団は、その年は0） */

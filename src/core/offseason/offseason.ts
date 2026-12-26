@@ -1,7 +1,7 @@
 // オフシーズンの流れ：年度を締める（表彰・引退・成長）→ 契約更改 → 戦力の整理 → キャンプ → 翌年のシーズン
 import { closeAdapt } from '../awakening';
 import { ensureNumbers } from '../numbers';
-import { judgeOwner, setOwnerGoals } from '../owner';
+import { aiSupport, judgeOwner, setOwnerGoals } from '../owner';
 import { makePredictions, predictedRank } from '../predict';
 import { careerOpening, closeCareerYear, nominateHall, noteMove, updateCareerRecords } from '../career';
 import { MIN_SALARY_IKUSEI, MIN_SALARY_ROSTER } from '../../config/budget';
@@ -331,6 +331,8 @@ export function finishActive(w: World): string | null {
   if (off.active?.phase !== 'done') return '現役ドラフトが終わっていません';
   withRng(w, (rng) => {
     for (const t of w.teams) if (t.id !== w.userTeamId) aiCutPayroll(w, t.id);
+    // 年俸を見直しても資金が足りない他球団は、オーナーの支援を受ける
+    aiSupport(w);
     for (const t of w.teams) if (t.id !== w.userTeamId) aiRosterManage(w, rng, t.id);
     openYearlyTryout(w, rng);
     topUpCatchers(w, rng);
