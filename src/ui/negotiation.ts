@@ -60,10 +60,19 @@ export function termsInputs(w: World, id: number, withSalary = true): string {
 
 /** 見込み（知識が高いときだけ） */
 export function outlookHtml(w: World, id: number, salary?: number): string {
-  if (!wishView(w, id).outlook) return '';
+  return wishView(w, id).outlook ? `<span class="small" data-ng-look="${id}">${outlookText(w, id, salary)}</span>` : '';
+}
+function outlookText(w: World, id: number, salary?: number): string {
   const d = draftOf(w, id);
   const o = outlook(w, id, salary == null ? d : { ...d, salary });
-  return `<span class="small">この条件での見込み：<b class="${o === '高い' ? 'up' : o === '低い' ? 'down' : ''}">${o}</b></span>`;
+  return `この条件での見込み：<b class="${o === '高い' ? 'up' : o === '低い' ? 'down' : ''}">${o}</b>`;
+}
+
+/** 打っている途中の金額に合わせて、見込みだけを書き直す（画面全体は描き直さず、入力を続けられるようにする） */
+export function updateOutlook(el: HTMLElement, w: World, id: number): void {
+  const box = el.querySelector(`[data-ng-look="${id}"]`);
+  const offer = el.querySelector<HTMLInputElement>(`[data-offer="${id}"]`);
+  if (box) box.innerHTML = outlookText(w, id, offer ? readMoney(offer.value) : undefined);
 }
 
 /** 1人分の交渉欄。closed なら、新しい条件は出せない */
@@ -85,8 +94,10 @@ export function talkHtml(w: World, id: number, closed: boolean): string {
 /** 入力欄の動き（契約更改の引き留めでも使う） */
 export function bindTerms(el: HTMLElement, w: World): void {
   const on = (sel: string, fn: (x: HTMLInputElement) => void) => el.querySelectorAll<HTMLInputElement>(sel).forEach((x) => x.addEventListener('change', () => { fn(x); app.refresh(); }));
-  on('[data-ng-s]', (x) => { draftOf(w, Number(x.dataset.ngS)).salary = readMoney(x.value); });
-  on('[data-ng-b]', (x) => { draftOf(w, Number(x.dataset.ngB)).bonus = readMoney(x.value); });
+  // 金額は打つたびに覚える。「入力が終わった」合図（change）は、区切りを入れ直す欄ではiPhoneのSafariで出ないので頼らない
+  const typed = (sel: string, fn: (x: HTMLInputElement) => number) => el.querySelectorAll<HTMLInputElement>(sel).forEach((x) => x.addEventListener('input', () => updateOutlook(el, w, fn(x))));
+  typed('[data-ng-s]', (x) => { const id = Number(x.dataset.ngS); draftOf(w, id).salary = readMoney(x.value); return id; });
+  typed('[data-ng-b]', (x) => { const id = Number(x.dataset.ngB); draftOf(w, id).bonus = readMoney(x.value); return id; });
   on('[data-ng-y]', (x) => { draftOf(w, Number(x.dataset.ngY)).years = Number(x.value); });
   on('[data-ng-f]', (x) => { draftOf(w, Number(x.dataset.ngF)).firstTeam = x.checked; });
 }

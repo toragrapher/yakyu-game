@@ -19,7 +19,7 @@ import { abilityLine, esc } from './common';
 import { autoFillTryout, openingCounts, signTryout, tryoutCandidates, tryoutOpen, unsignTryout } from '../core/tryout';
 import { bindMoneyInputs, moneyInput, readMoney } from './moneyInput';
 import { waitingTalks } from '../core/negotiation';
-import { bindOffBar, bindTerms, deadlineNotice, draftOf, offBar, outlookHtml, termsInputs, wishHtml } from './negotiation';
+import { bindOffBar, bindTerms, deadlineNotice, draftOf, offBar, outlookHtml, termsInputs, updateOutlook, wishHtml } from './negotiation';
 import { moneyLabel, moneyShort } from './money';
 
 /** 提示額の入力（選手ごと。画面を描き直しても残す） */
@@ -214,7 +214,7 @@ export function bindContractTab(el: HTMLElement, w: World): void {
   bindMoneyInputs(el);
   bindTerms(el, w);
   bindOffBar(el, w);
-  on('[data-offer]', 'change', (x) => offers.set(Number(x.dataset.offer), readMoney((x as HTMLInputElement).value)));
+  on('[data-offer]', 'input', (x) => { const id = Number(x.dataset.offer); offers.set(id, readMoney((x as HTMLInputElement).value)); updateOutlook(el, w, id); });
   on('[data-adj]', 'click', (b) => {
     const id = Number(b.dataset.adj);
     const c = w.offseason!.contracts[id];
