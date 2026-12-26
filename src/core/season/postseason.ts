@@ -158,7 +158,7 @@ export function advancePostseasonDay(w: World): PostDayOutcome | null {
     const ga = makeGameTeam(w, away, 'first', dh);
     const gh = makeGameTeam(w, home, 'first', dh);
     if (!ga || !gh) continue;
-    const r = simulateGame(rng, ga, gh, { dh, month: monthOf(date), night: true, record: away.id === w.userTeamId || home.id === w.userTeamId });
+    const r = simulateGame(rng, ga, gh, { dh, month: monthOf(date), night: true, level: w.season.level, record: away.id === w.userTeamId || home.id === w.userTeamId });
     applyGameLoad(w, r, date, players);
     afterFirstTeamGame(w, r, date, 'ポストシーズン ');
     const winnerId = r.tie ? null : r.score[1] > r.score[0] ? home.id : away.id;

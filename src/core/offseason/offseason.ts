@@ -4,6 +4,7 @@ import { addAlumni, joinAlumni } from '../farewell';
 import { setIncentive, settleIncentives } from '../incentive';
 import { closeContractRequests, openingRequests } from '../requests';
 import { refreshFame } from '../fame';
+import { setLeagueLevel } from '../leagueLevel';
 import { openRivals } from '../rivalry';
 import { aiPromo } from '../promo';
 import { openRevenue, yearEndRevenue } from '../revenue';
@@ -516,6 +517,7 @@ export function finishCamp(w: World, userSiteId: string | null): string | null {
 
 /** 開幕：解説者の順位予想と、オーナーの目標 */
 function opening(w: World): void {
+  setLeagueLevel(w);
   openParks(w);
   openRevenue(w);
   openRivals(w);

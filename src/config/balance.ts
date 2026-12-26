@@ -21,7 +21,7 @@ export const BASE_RATES = {
 /** 打高・打低の全体係数（1より大きいと増える） */
 export const GLOBAL = {
   hit: 1.188, // 単打・二塁打・三塁打
-  hr: 0.905, // 本塁打
+  hr: 0.93, // 本塁打
   k: 1.04, // 三振
   bb: 0.755, // 四球
   /** 能力差の効き方の強さ（下の ELASTICITY 全体に掛ける）。大きいと強い選手・弱い選手の差が開く */
@@ -185,3 +185,11 @@ export const ROLE_FIT = {
   toSp: { slope: 2, at50: 45, range: [15, 85] as [number, number] },
   toCl: { slope: 2, at50: 35, range: [25, 85] as [number, number] },
 } as const;
+
+/** リーグの水準（leagueLevel.ts）：能力ごとに、全員から引くポイント */
+export interface LevelShift { contact: number; power: number; speed: number; defense: number; velocity: number; control: number; breaking: number; }
+/** 水準を見る主力の人数（1球団あたり、総合の高い順） */
+export const LEVEL_FIELDERS = 10;
+export const LEVEL_PITCHERS = 11;
+/** 始まりの年の、主力の能力の平均（40の世界で測った値）。成績の目標範囲は、この水準で合わせてある */
+export const LEAGUE_BASE: LevelShift = { contact: 68, power: 68.9, speed: 67.6, defense: 69.8, velocity: 70.9, control: 67.6, breaking: 67.7 };

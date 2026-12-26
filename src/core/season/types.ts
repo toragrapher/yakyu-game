@@ -8,6 +8,7 @@ import type { StopKey } from '../../config/owner';
 import type { FacilityKey } from '../../config/facilities';
 import type { SeatKey } from '../../config/gate';
 import type { LineupPos } from '../sim/types';
+import type { LevelShift } from '../../config/balance';
 import type { SiteKey } from '../../config/ballpark';
 import type { EventKey, PriceKey, TvKind } from '../../config/revenue';
 import type { GameResult } from '../sim/types';
@@ -211,6 +212,8 @@ export interface SeasonState {
   gate?: Record<number, GateTotals>;
   /** 連勝（プラス）・連敗（マイナス）。球団ごと */
   streak?: Record<number, number>;
+  /** 今年のリーグの水準（開幕のときに決める。ない年は補正なし） */
+  level?: LevelShift;
   /** オールスター */
   allstar?: AllstarState;
   /** 自球団の、相手ごとの勝敗（勝・敗・分） */

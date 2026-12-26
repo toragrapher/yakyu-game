@@ -1,7 +1,7 @@
 // 1試合のシミュレーション（1打席ずつ確率で進める）
 import {
   ADVANCE, BUNT, CONDITION_POINTS, FATIGUE_POINTS, IN_PLAY, ORDER_FIT_SLOTS, ORDER_MISFIT_POINTS,
-  PARK, PITCHES, PITCHING, PIVOT, STEAL, TACTIC_COACH, TACTIC_FIT, WEATHER,
+  PARK, PITCHES, PITCHING, PIVOT, STEAL, TACTIC_COACH, TACTIC_FIT, WEATHER, type LevelShift,
 } from '../../config/balance';
 import type { Rng } from '../rng';
 import type { FieldPos, Player, Team } from '../types';
@@ -42,6 +42,8 @@ interface Side {
   catcherDefense: number;
 }
 
+const NO_SHIFT: LevelShift = { contact: 0, power: 0, speed: 0, defense: 0, velocity: 0, control: 0, breaking: 0 };
+
 const clampP = (x: number) => Math.max(0, Math.min(1, x));
 
 function newBatLine(p: Player, pos: LineupSlot['pos'], order: number): BatLine {
@@ -62,12 +64,12 @@ function pitcherLimit(p: Player, starter: boolean, gt: GameTeam): number {
 }
 
 /** チームの守備力（守っている8人の平均） */
-function teamDefense(lineup: LineupSlot[], gt: GameTeam): { defense: number; catcher: number } {
+function teamDefense(lineup: LineupSlot[], gt: GameTeam, lv: LevelShift): { defense: number; catcher: number } {
   const fielders = lineup.filter((s) => s.pos !== 'DH' && s.pos !== 'P' && s.pos !== 'PH');
   let sum = 0;
   let catcher = PIVOT;
   for (const f of fielders) {
-    const d = defenseAt(f.player, f.pos as FieldPos);
+    const d = defenseAt(f.player, f.pos as FieldPos) - lv.defense;
     sum += d;
     if (f.pos === 'C') catcher = d;
   }
@@ -91,16 +93,19 @@ export function parkEffect(home: Team, w: Weather): ParkEff {
   return { hr, d, s };
 }
 
-function batterEff(p: Player, slot: number, gt: GameTeam, pos: BatLine['pos'] | 'PH'): BatterEff {
+function batterEff(p: Player, slot: number, gt: GameTeam, pos: BatLine['pos'] | 'PH', level: LevelShift): BatterEff {
   const adj = (p.condition - 3) * CONDITION_POINTS - p.fatigue * FATIGUE_POINTS;
   const misfit = p.mainPos !== 'P' && !ORDER_FIT_SLOTS[p.orderFit].includes(slot) ? ORDER_MISFIT_POINTS : 0;
-  let contact = p.bat.contact + adj - misfit;
-  let power = p.bat.power + adj - misfit;
-  let speed = p.bat.speed;
+  // 投手の打撃は、リーグの水準（野手の平均）とは関係しない
+  const lv = p.pitch ? NO_SHIFT : level;
+  const own = { contact: p.bat.contact - lv.contact, power: p.bat.power - lv.power, speed: p.bat.speed - lv.speed };
+  let contact = own.contact + adj - misfit;
+  let power = own.power + adj - misfit;
+  let speed = own.speed;
   const t = gt.tactics.offense;
-  if (t === 'slugging' && p.bat.power >= TACTIC_FIT.slugging.threshold) power += TACTIC_FIT.slugging.power;
-  if (t === 'speed' && p.bat.speed >= TACTIC_FIT.speed.threshold) speed += TACTIC_FIT.speed.speed;
-  if (t === 'small' && p.bat.contact >= TACTIC_FIT.small.threshold) contact += TACTIC_FIT.small.contact;
+  if (t === 'slugging' && own.power >= TACTIC_FIT.slugging.threshold) power += TACTIC_FIT.slugging.power;
+  if (t === 'speed' && own.speed >= TACTIC_FIT.speed.threshold) speed += TACTIC_FIT.speed.speed;
+  if (t === 'small' && own.contact >= TACTIC_FIT.small.threshold) contact += TACTIC_FIT.small.contact;
   // ヘッドコーチとの相性は、選んだ方針の能力に、出ている全員へ効く
   const fit = gt.fit?.offense ?? 0;
   if (t === 'slugging') power += fit * TACTIC_COACH.slugging;
@@ -115,22 +120,24 @@ function pitchingFit(gt: GameTeam, starter: boolean): number {
   return t === 'normal' || (t === 'longStart') !== starter ? 0 : (gt.fit?.pitching ?? 0) * TACTIC_COACH[t];
 }
 
-function pitcherEff(s: Side): PitcherEff {
+function pitcherEff(s: Side, lv: LevelShift): PitcherEff {
   const p = s.pitcher;
   const a = p.pitch ?? { velocity: 20, control: 20, breaking: 20, stamina: 20 };
   const over = Math.max(0, s.pLine.pitches - s.limit * PITCHING.fatigueStart);
   const adj = (p.condition - 3) * CONDITION_POINTS - p.fatigue * FATIGUE_POINTS - over * PITCHING.fatiguePointsPerPitch
     + pitchingFit(s.gt, s.pLine.starter);
-  return { velocity: a.velocity + adj, control: a.control + adj, breaking: a.breaking + adj, throws: p.throws, drop: roleDrop(p, s.pLine.starter ? 'SP' : p === s.gt.closer ? 'CL' : 'RP') };
+  return { velocity: a.velocity - lv.velocity + adj, control: a.control - lv.control + adj, breaking: a.breaking - lv.breaking + adj, throws: p.throws, drop: roleDrop(p, s.pLine.starter ? 'SP' : p === s.gt.closer ? 'CL' : 'RP') };
 }
 
 export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: GameOptions): GameResult {
   const weather = makeWeather(rng, home.team, opts.month, opts.night);
   const park = parkEffect(home.team, weather);
+  const level = opts.level ?? NO_SHIFT;
+  const speedOf = (p: Player) => p.bat.speed - (p.pitch ? 0 : level.speed);
 
   const makeSide = (gt: GameTeam): Side => {
     const lineup = gt.lineup.map((s) => ({ ...s }));
-    const { defense, catcher } = teamDefense(lineup, gt);
+    const { defense, catcher } = teamDefense(lineup, gt, level);
     const pLine = newPitchLine(gt.starter, true, 0);
     const batLines: BatLine[] = [];
     const batMap = new Map<number, BatLine>();
@@ -268,7 +275,7 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
       const stealer = bases[0] && !bases[1] ? 0 : bases[1] && !bases[2] && outs < 2 ? 1 : -1;
       if (stealer >= 0) {
         const r = bases[stealer]!;
-        const spd = r.player.bat.speed - posDrop(r.player, r.line.pos);
+        const spd = speedOf(r.player) - posDrop(r.player, r.line.pos);
         if (spd >= STEAL.minSpeed) {
           const t = off.gt.tactics.offense;
           const tm = t === 'speed' ? STEAL.speedTactic : t === 'small' ? STEAL.smallTactic : t === 'slugging' ? STEAL.sluggingTactic : 1;
@@ -313,7 +320,7 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
         off.batLines.push(bl);
         off.batMap.set(batter.id, bl);
       }
-      const be = batterEff(batter, off.idx, off.gt, slot.pos);
+      const be = batterEff(batter, off.idx, off.gt, slot.pos, level);
       const runnerOf = (earned = true): Runner => ({ player: batter, line: bl!, resp: def.pitcher.id, earned });
       off.idx = (off.idx + 1) % 9;
       const pl = def.pLine;
@@ -350,10 +357,10 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
         continue;
       }
 
-      const res = resolvePA(rng, be, pitcherEff(def), def.defense, park);
+      const res = resolvePA(rng, be, pitcherEff(def, level), def.defense, park);
       const pc = res === 'K' ? PITCHES.K : res === 'BB' ? PITCHES.BB : res === 'HBP' ? PITCHES.HBP : PITCHES.inPlay;
       pl.pitches += Math.max(1, Math.round(rng.normal(pc, PITCHES.sd)));
-      const spdAdj = (r: Runner) => (r.player.bat.speed - posDrop(r.player, r.line.pos) - PIVOT) * ADVANCE.perSpeed;
+      const spdAdj = (r: Runner) => (speedOf(r.player) - posDrop(r.player, r.line.pos) - PIVOT) * ADVANCE.perSpeed;
       const twoOut = outs === 2 ? 0.15 : 0;
 
       let what: PlayKind = res === 'OUT' ? 'GO' : res;

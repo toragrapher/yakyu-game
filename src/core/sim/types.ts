@@ -1,4 +1,5 @@
 // 試合シミュレーションで使うデータの形
+import type { LevelShift } from '../../config/balance';
 import type { FieldPos, Player, Tactics, Team } from '../types';
 
 export type LineupPos = FieldPos | 'DH' | 'P' | 'PH'; // PH＝投手の打順に入った代打
@@ -132,6 +133,8 @@ export interface GameOptions {
   /** 月（3〜10）。気温に使う */
   month: number;
   night: boolean;
+  /** リーグの水準の補正（全員の能力から引く） */
+  level?: LevelShift;
   /** 試合速報用に、1つずつの出来事を記録する（試合の結果には影響しない） */
   record?: boolean;
 }

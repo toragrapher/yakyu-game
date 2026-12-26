@@ -128,7 +128,7 @@ export function playAllstar(w: World): AllstarGame[] {
     const host = hosts[day];
     const homeLg = (1 - host.league) as 0 | 1;
     const [away, home] = [teamFor(w, homeLg, host, day), teamFor(w, host.league, host, day)];
-    const r = simulateGame(rng, away, home, { dh: true, month: 7, night: true, record: true });
+    const r = simulateGame(rng, away, home, { dh: true, month: 7, night: true, record: true, level: w.season.level });
     const win = r.score[1] > r.score[0] ? 1 : r.score[0] > r.score[1] ? 0 : null;
     const sides = win == null ? [0, 1] as const : [win] as const;
     const best = sides.flatMap((s) => [...r.batting[s].map((b) => ({ id: b.playerId, v: batPoint(b), line: `${b.ab}打数${b.h}安打${b.hr ? `${b.hr}本塁打` : ''}${b.rbi ? `${b.rbi}打点` : ''}` })), ...r.pitching[s].map((p) => ({ id: p.playerId, v: pitchPoint(p), line: `${Math.floor(p.outs / 3)}回${p.r}失点${p.k}奪三振` }))]).sort((x, y) => y.v - x.v)[0];

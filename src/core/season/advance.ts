@@ -16,6 +16,7 @@ import { notePark } from '../ballpark';
 import { ALLSTAR_VOTE_MONTH } from '../../config/festival';
 import { playAllstar, selectAllstars, type AllstarGame } from '../allstar';
 import { rivalFans, rivalGame, rivalMonth } from '../rivalry';
+import { setLeagueLevel } from '../leagueLevel';
 import { monthlyFame, refreshFame } from '../fame';
 import { aiPromo, eventOn, monthlyPromo } from '../promo';
 import { announceRetirements, holdFarewell } from '../farewell';
@@ -125,6 +126,7 @@ export function createWorld(seed: number, config: LeagueConfig, year: number, us
   refreshFame(w);
   if (firstYear) startFirstYearHook?.(w);
   else {
+    setLeagueLevel(w);
     aiPromo(w);
     chooseAiTactics(w, new Rng((seed ^ 0x7ac7) >>> 0));
     logOpening(w);
@@ -361,7 +363,7 @@ export function advanceDay(w: World, keepResult = false): DayOutcome | null {
       const gh = makeGameTeam(w, home, level, dh);
       if (!ga || !gh) continue;
       const record = level === 'first' && keepResult && (g.awayId === w.userTeamId || g.homeId === w.userTeamId);
-      const r = simulateGame(rng, ga, gh, { dh, month: monthOf(day.date), night: level === 'first', record });
+      const r = simulateGame(rng, ga, gh, { dh, month: monthOf(day.date), night: level === 'first', record, level: s.level });
       recordGame(w, level, r, day.date, players);
       if (level === 'first') afterFirstTeamGame(w, r, day.date);
       if (record) userGame = { result: r, level, away: ga, home: gh };
