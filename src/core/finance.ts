@@ -1,6 +1,6 @@
 // 自球団のお金（design.md 7.0）：初年度の支給、ドラフト契約金・キャンプ費用の支払い、決算とスポンサー収益
 import {
-  GATE_FORECAST_RATE, INITIAL_FUNDS, SPONSOR_BASE, SPONSOR_NO_GOALS, SPONSOR_CHAMPION, SPONSOR_LEAGUE_WIN, SPONSOR_PER_STAR, SPONSOR_PER_TITLE,
+  GATE_FORECAST_RATE, INITIAL_FUNDS, SPONSOR_NO_GOALS, SPONSOR_CHAMPION, SPONSOR_LEAGUE_WIN, SPONSOR_PER_STAR, SPONSOR_PER_TITLE,
   SPONSOR_POSTSEASON, SPONSOR_RANK_BONUS, SPONSOR_STAR_OVERALL, TRAVEL_OFFICE_COST,
 } from '../config/budget';
 import { loanPaid, loanYearly, parkUpkeep, stadiumRent } from './ballpark';
@@ -8,6 +8,8 @@ import { clubPay } from './clubs';
 import { facilityCost, yearCost } from './facilities';
 import { scoutCost } from './scouts';
 import { estimateAwayGoods, estimateGateNet } from './gate';
+import { promoCost } from './promo';
+import { revenueItems, revenueTotal } from './revenue';
 import { pendingIncentives } from './incentive';
 import { moneyLabel } from './money';
 import { addDays, monthOf } from './season/dates';
@@ -141,20 +143,22 @@ export function annualCosts(w: World, teamId = w.userTeamId): { label: string; a
     { label: '球場の改修の維持費', amount: parkUpkeep(w, teamId) },
     { label: '新球場の分割払い', amount: loanYearly(w, teamId) },
     { label: '球団施設の運用費', amount: yearCost(w, 'facilityCost', facilityCost(w, teamId), teamId) },
+    { label: '広告費', amount: promoCost(w, teamId).ad },
+    { label: '地域活動費', amount: promoCost(w, teamId).local },
     { label: 'コーチの年俸', amount: coachCost(w, teamId) },
     { label: 'スカウトの年俸', amount: yearCost(w, 'scoutCost', scoutCost(w, teamId), teamId) },
     { label: '遠征費・事務費', amount: TRAVEL_OFFICE_COST },
   ].filter((x) => x.amount > 0);
 }
 
-/** これから入る収入の見込み（残りの試合の収支と、スポンサーの基本額） */
+/** これから入る収入の見込み（残りの試合の収支と、放映権やスポンサーなどの契約） */
 export function expectedIncome(w: World, me = w.userTeamId): number {
   const s = w.season;
   // オフシーズンに入ったら、次のシーズン（全試合の半分がホーム）で考える
   const rest = s.schedule.days.slice(s.dayIndex).flatMap((d) => d.games);
   const homeGames = w.offseason ? Math.floor(s.schedule.games / 2) : rest.filter((g) => g.homeId === me).length;
   const awayGames = w.offseason ? Math.floor(s.schedule.games / 2) : rest.filter((g) => g.awayId === me).length;
-  return Math.round((Math.max(0, estimateGateNet(w, me)) * homeGames + estimateAwayGoods(w, me) * awayGames) * GATE_FORECAST_RATE) + SPONSOR_BASE;
+  return Math.round((Math.max(0, estimateGateNet(w, me)) * homeGames + estimateAwayGoods(w, me) * awayGames) * GATE_FORECAST_RATE) + revenueTotal(w, me);
 }
 
 /** これから払う支出の見込み：年俸（シーズン中は、まだ払っていない月の分）と、年間の費用 */
@@ -182,7 +186,8 @@ export function sponsorIncome(w: World, awards: Award[], teamId = w.userTeamId):
   const rank = standingsTable(w, 'first', me.league).findIndex((r) => r.teamId === me.id);
   const ps = w.season.postseason;
   const items = [
-    { label: 'スポンサー収益（基本）', amount: SPONSOR_BASE + ((teamId === w.userTeamId ? w.owner : w.clubs?.[teamId]?.owner)?.year === w.season.year ? 0 : SPONSOR_NO_GOALS) },
+    ...revenueItems(w, teamId, rank + 1),
+    ...((teamId === w.userTeamId ? w.owner : w.clubs?.[teamId]?.owner)?.year === w.season.year ? [] : [{ label: '追加予算の代わり', amount: SPONSOR_NO_GOALS }]),
     { label: `順位（${rank + 1}位）`, amount: SPONSOR_RANK_BONUS[Math.min(rank, SPONSOR_RANK_BONUS.length - 1)] },
   ];
   if (ps?.seeds[me.league].includes(me.id)) items.push({ label: 'ポストシーズン進出', amount: SPONSOR_POSTSEASON });

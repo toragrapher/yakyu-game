@@ -123,7 +123,7 @@ function gameMoneySection(w: World): string {
     <tr><th class="tl">試合</th><th>入場料</th><th>グッズ</th><th>運営</th><th>損益</th></tr>
     ${shown.map((g) => `<tr><td class="tl">${Number(g.date.slice(5, 7))}/${Number(g.date.slice(8))} <span class="muted small">${g.home ? '本' : 'ビ'}${g.post ? '・PS' : ''}</span> ${esc(w.teams.find((t) => t.id === g.opponentId)?.shortName ?? '')}</td>
       <td>${g.home ? moneyShort(g.ticket) : '-'}</td><td>${moneyShort(g.goods)}</td><td>${g.home ? `−${moneyShort(g.cost)}` : '-'}</td><td><b>${signed(g.ticket + g.goods - g.cost)}</b></td></tr>`).join('')}</table>
-    <p class="muted small">本＝ホーム、ビ＝ビジター（応援に来たファンのグッズ収入だけ）、PS＝ポストシーズン。グッズはホームでは飲食を含みます。</p>
+    <p class="muted small">本＝ホーム、ビ＝ビジター（応援に来たファンのグッズ収入だけ）、PS＝ポストシーズン。グッズはホームでは飲食を含みます。イベント試合の費用は、運営に入れています。</p>
     ${list.length > 10 ? `<button class="sub" id="gm-all" style="width:100%">${allGames ? '最近の10試合だけ見る' : `すべて見る（${list.length}試合）`}</button>` : ''}</div>`;
 }
 
@@ -141,7 +141,7 @@ export function renderMoneyTab(w: World): string {
         ${annualCosts(w).map((x) => `<tr><td class="tl">${x.label}</td><td class="lose">−${moneyLabel(x.amount)}</td></tr>`).join('')}
       </table>
       <div class="row" style="justify-content:space-between;margin-top:6px"><span>使える資金</span><b class="${availableFunds(w) < 0 ? 'lose' : ''}">${moneyLabel(availableFunds(w))}</b></div>
-      <p class="muted small">使える資金は、残高に見込みの収入を足し、これから払う年俸と費用を引いた額です（残高は超えません）。見込みの収入は、残りの試合の収支を控えめに見た額と、スポンサーの基本額です。<b>選手の年俸は4〜10月分の7回に分けて</b>、その月の末日に払います（4月分は4月30日）。コーチ・スカウトの年俸と、球場・施設の費用は年度を締めるときに、契約金・工事費・キャンプの費用はそのときに払います。</p>
+      <p class="muted small">使える資金は、残高に見込みの収入を足し、これから払う年俸と費用を引いた額です（残高は超えません）。見込みの収入は、残りの試合の収支を控えめに見た額と、放映権・スポンサーなどの収入です（内訳は「営業」）。<b>選手の年俸は4〜10月分の7回に分けて</b>、その月の末日に払います（4月分は4月30日）。コーチ・スカウトの年俸と、球場・施設の費用は年度を締めるときに、契約金・工事費・キャンプの費用はそのときに払います。</p>
     </div>
     ${monthSection(w)}
     ${gameMoneySection(w)}

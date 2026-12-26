@@ -42,6 +42,9 @@ import { omens } from '../../core/awakening';
 import { faceOf } from '../face';
 import { showMoments } from '../moment';
 import { parkShort } from '../ballpark';
+import { EVENTS } from '../../config/revenue';
+import { openClubTab } from '../club';
+import { bindSalesNotice, salesNotice } from '../sales';
 import { bindHeadNotice, headNotice } from '../headCoach';
 import { bindRequests, requestCards } from '../requests';
 import { bindSupport, supportCard } from '../support';
@@ -332,7 +335,7 @@ function gateBox(g: GateResult): string {
       <div><span class="bc-k">グッズ・飲食</span><b>+${moneyLabel(g.goods)}</b></div>
       <div><span class="bc-k">試合運営</span><b>−${moneyLabel(g.cost)}</b></div>
     </div>
-    <div class="muted small">${seats}</div>
+    ${g.event ? `<div class="small"><span class="fit good">イベント</span>${EVENTS[g.event].name}（費用は試合運営に含みます）</div>` : ''}<div class="muted small">${seats}</div>
     <div class="bc-net">この試合の純損益 <b class="${g.net >= 0 ? 'win' : 'lose'}">${g.net >= 0 ? '+' : ''}${moneyLabel(g.net)}</b></div>
   </div>`;
 }
@@ -599,7 +602,7 @@ export function renderHome(el: HTMLElement): void {
 
     ${news.length ? `<div class="bc-ticker"><span class="bc-ticker-label">速報</span><div class="bc-ticker-track"><span>${news.map((n) => `${dateLabel(n.date)}　${esc(n.text)}`).join('　　◆　　')}</span></div></div>` : ''}
 
-    ${supportCard(w)}${requestCards(w)}${headNotice(w)}${visitCard(w)}${deadlineNotice(w)}
+    ${supportCard(w)}${requestCards(w)}${headNotice(w)}${salesNotice(w)}${visitCard(w)}${deadlineNotice(w)}
     <div class="card bc-next">
       ${w.offseason?.firstYear ? firstYearPanel(w) : next && opp ? matchup : w.season.finished ? postseasonPanel(w, myRow + 1) : ''}
       ${app.busy && !w.season.finished ? `<div class="progress" style="margin-top:10px"><span style="width:${Math.round(app.progress * 100)}%"></span></div><p class="muted">進めています…</p>` : ''}
@@ -669,6 +672,7 @@ export function renderHome(el: HTMLElement): void {
   bindSupport(el, w);
   bindRequests(el, w);
   bindHeadNotice(el, w);
+  bindSalesNotice(el, w, () => { openClubTab('sales'); app.screen = 'club'; app.refresh(); });
   bindOffBar(el, w);
   bindHall(el, w);
   el.querySelector('#go-visit')?.addEventListener('click', () => { if (app.busy) return; openReinforceTab('draft'); app.screen = 'reinforce'; app.refresh(); });

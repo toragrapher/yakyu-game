@@ -20,6 +20,7 @@ import { startFirstYear } from './offseason/offseason';
 import { ensureDraftCandidates } from './draft';
 import { initClub } from './facilities';
 import { initCoaches } from './training';
+import { refreshFame } from './fame';
 import { initFinance } from './finance';
 import { initFans } from './gate';
 import type { World } from './season/types';
@@ -362,6 +363,7 @@ export function finishFounding(f: Founding): World {
   initScouts(w);
   initAiClubs(w);
   initCareer(w);
+  refreshFame(w);
   // 開幕前に、ドラフト → 戦力の整理 → キャンプを行う
   startFirstYear(w);
   return w;

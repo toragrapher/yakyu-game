@@ -9,6 +9,7 @@ import type { FacilityKey } from '../../config/facilities';
 import type { SeatKey } from '../../config/gate';
 import type { LineupPos } from '../sim/types';
 import type { SiteKey } from '../../config/ballpark';
+import type { EventKey, PriceKey, TvKind } from '../../config/revenue';
 import type { LeagueConfig, Player, Schedule, Stadium, Tactics, Team } from '../types';
 
 export type LevelKey = 'first' | 'farm';
@@ -61,6 +62,8 @@ export interface GateResult {
   goods: number;
   cost: number;
   net: number;
+  /** イベント試合なら、その種類 */
+  event?: EventKey;
 }
 
 /** 自球団の1試合の精算（お金は万円）。ビジターは、応援に来たファンのグッズ収入だけ */
@@ -572,6 +575,21 @@ export interface ParkState {
   loan?: { yearly: number; left: number };
 }
 
+/** ファンづくりの予定（月ごとのイベント、広告と地域活動の段階） */
+export interface Promo {
+  events: Partial<Record<number, EventKey>>;
+  ad: number;
+  local: number;
+}
+/** 自球団の契約と値段（until はその年まで） */
+export interface RevenueState {
+  tv?: { kind: TvKind; until: number };
+  sponsor?: { name: string; base: number; bonus: number; until: number };
+  naming?: { name: string; short: string; yearly: number; until: number };
+  seat: PriceKey;
+  club: PriceKey;
+}
+
 export interface Moment {
   kind: 'awake' | 'bloom' | 'misfit' | 'mvp' | 'farewell' | 'park';
   playerId: number;
@@ -693,6 +711,14 @@ export interface World {
   fans?: Record<number, Fans>;
   /** 球場の改修と新球場（球団ごと） */
   parks?: Record<number, ParkState>;
+  /** 自球団の収入の契約 */
+  revenue?: RevenueState;
+  /** ファンづくりの予定（球団ごと） */
+  promos?: Record<number, Promo>;
+  /** 今年の予定の案内に、返事をした年 */
+  promoSeen?: number;
+  /** 球団ごとの、人気選手の人気の合計 */
+  fameSum?: Record<number, number>;
   /** 自球団のチケットの値段（円） */
   ticketPrices?: Record<SeatKey, number>;
 }

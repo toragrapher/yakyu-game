@@ -45,7 +45,7 @@ describe('オフシーズン', () => {
     expect(labels).toContain('球場運営費');
     expect(labels).toContain('球団施設の運用費');
     expect(labels).toContain('遠征費・事務費');
-    expect(labels).toContain('スポンサー収益（基本）');
+    for (const x of ['放映権料', 'スポンサー料', '年間シート', 'ファンクラブの会費']) expect(labels.some((l) => l.startsWith(x))).toBe(true);
     expect(w.finance!.balance).not.toBe(before);
     // 引退した選手がいる。残った選手は1歳年をとる（ドラフト新人を除く）
     expect(off.retired.length).toBeGreaterThan(0);

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { INITIAL_FUNDS, SPONSOR_BASE, STADIUM_COST } from '../src/config/budget';
+import { INITIAL_FUNDS, STADIUM_COST } from '../src/config/budget';
 import { RUNNING_COST, UPGRADE_COST } from '../src/config/facilities';
 import { downgradeFacility, facilityCost, facilityGrowth, facilityLevel, noteFacilityDay, upgradeFacility } from '../src/core/facilities';
+import { revenueTotal } from '../src/core/revenue';
 import { annualCosts, availableFunds, expectedIncome, payMonthlySalary, payroll, remainingPayroll } from '../src/core/finance';
 import { advanceDays, createWorld } from '../src/core/season/advance';
 import { upgradeWorld } from '../src/core/upgrade';
@@ -20,14 +21,14 @@ describe('お金の土台', () => {
   it('見込みの収入は、実際のホームゲームの黒字と大きく離れない', () => {
     const w = createWorld(2, cfg(), 2027);
     // スポンサーの基本額は必ず入るので、ホームゲームの分だけを比べる
-    const guess = expectedIncome(w) - SPONSOR_BASE;
+    const guess = expectedIncome(w) - revenueTotal(w);
     advanceDays(w, 99999);
     const g = w.season.gate![w.userTeamId];
     const real = g.ticket + g.goods - g.cost;
     expect(guess / real).toBeGreaterThan(0.75);
     expect(guess / real).toBeLessThan(1.3);
     // 全試合が終われば、残りの見込みはスポンサーの基本額だけ
-    expect(expectedIncome(w)).toBe(SPONSOR_BASE);
+    expect(expectedIncome(w)).toBe(revenueTotal(w));
   });
 
   it('月払いになる前のセーブ：過ぎた月の分をまとめて払い、途中で出た選手の分も年度末に払う', () => {

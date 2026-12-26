@@ -1,4 +1,4 @@
-// 球団の画面：施設・球場・コーチと育成・お金
+// 球団の画面：施設・球場・営業・コーチと育成・お金
 import { FACILITIES, FACILITY_MAX, RUNNING_COST, UPGRADE_COST, type FacilityKey } from '../config/facilities';
 import { downgradeFacility, facilityCost, facilityLevel, upgradeFacility } from '../core/facilities';
 import { availableFunds } from '../core/finance';
@@ -7,9 +7,10 @@ import { app } from './app';
 import { bindParkTab, renderParkTab } from './ballpark';
 import { bindMoneyTab, renderMoneyTab } from './contracts';
 import { moneyLabel } from './money';
+import { bindSalesTab, renderSalesTab } from './sales';
 import { bindTrainingTab, renderTrainingTab } from './training';
 
-type ClubTab = 'facility' | 'park' | 'training' | 'money';
+type ClubTab = 'facility' | 'park' | 'sales' | 'training' | 'money';
 let tab: ClubTab = 'facility';
 
 /** ほかの画面から、開くタブを指定する */
@@ -45,15 +46,16 @@ function facilityTab(w: World): string {
 
 export function renderClub(el: HTMLElement): void {
   const w = app.world!;
-  const items: [ClubTab, string][] = [['facility', '施設'], ['park', '球場'], ['training', 'コーチ・育成'], ['money', 'お金']];
+  const items: [ClubTab, string][] = [['facility', '施設'], ['park', '球場'], ['sales', '営業'], ['training', 'コーチ・育成'], ['money', 'お金']];
   el.innerHTML = `<h1>球団</h1>
-    <div class="teamtabs" style="margin-bottom:10px">${items.map(([k, l]) => `<button class="${tab === k ? '' : 'sub'}" data-tab="${k}">${l}</button>`).join('')}</div>
-    ${tab === 'facility' ? facilityTab(w) : tab === 'park' ? renderParkTab(w) : tab === 'training' ? renderTrainingTab(w) : renderMoneyTab(w)}`;
+    <div class="teamtabs tabs-wrap" style="margin-bottom:10px">${items.map(([k, l]) => `<button class="${tab === k ? '' : 'sub'}" data-tab="${k}">${l}</button>`).join('')}</div>
+    ${tab === 'facility' ? facilityTab(w) : tab === 'park' ? renderParkTab(w) : tab === 'sales' ? renderSalesTab(w) : tab === 'training' ? renderTrainingTab(w) : renderMoneyTab(w)}`;
   const on = (sel: string, fn: (b: HTMLElement) => void) => el.querySelectorAll<HTMLElement>(sel).forEach((b) => b.addEventListener('click', () => fn(b)));
   on('[data-tab]', (b) => { tab = b.dataset.tab as ClubTab; app.refresh(); });
   if (tab === 'money') bindMoneyTab(el, w);
   if (tab === 'training') bindTrainingTab(el, w);
   if (tab === 'park') bindParkTab(el, w);
+  if (tab === 'sales') bindSalesTab(el, w);
   const nameOf = (k: string) => FACILITIES.find((f) => f.key === k)!.name;
   on('[data-up]', (b) => {
     const key = b.dataset.up as FacilityKey;

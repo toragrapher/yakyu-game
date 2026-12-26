@@ -7,6 +7,8 @@ import {
   WEEKEND_FACTOR, type SeatKey,
 } from '../config/gate';
 import { parkGoods, parkLight, seatsOf } from './ballpark';
+import { fameGoods } from './fame';
+import { eventOn } from './promo';
 import { goodsFactor, lightWinFactor } from './facilities';
 import type { Rng } from './rng';
 import { winPct } from './season/standings';
@@ -60,7 +62,8 @@ export function computeGate(w: World, rng: Rng, homeId: number, awayId: number, 
   const crowd = farewellCrowd(w, homeId, date);
   const seats = emptySeats();
   const soldOut: SeatKey[] = [];
-  const buzz = parkLight(w, homeId);
+  const event = eventOn(w, homeId, date);
+  const buzz = parkLight(w, homeId) * (event?.crowd ?? 1);
   let ticket = 0;
   for (const s of seatsOf(w, homeId)) {
     let n: number;
@@ -82,8 +85,9 @@ export function computeGate(w: World, rng: Rng, homeId: number, awayId: number, 
   }
   const attendance = Object.values(seats).reduce((a, b) => a + b, 0);
   const t = Math.round(ticket / 10000);
-  const goods = Math.round((attendance * GOODS_FOOD_PER_FAN * goodsFactor(w, homeId) * parkGoods(w, homeId)) / 10000);
-  return { attendance, seats, soldOut, ticket: t, goods, cost: GAME_COST, net: t + goods - GAME_COST };
+  const goods = Math.round((attendance * GOODS_FOOD_PER_FAN * goodsFactor(w, homeId) * parkGoods(w, homeId) * fameGoods(w, homeId) * (event?.goods ?? 1)) / 10000);
+  const cost = GAME_COST + (event?.cost ?? 0);
+  return { attendance, seats, soldOut, ticket: t, goods, cost, net: t + goods - cost, ...(event ? { event: event.key } : {}) };
 }
 
 /** ホームゲーム1試合の入場料とグッズの見込み（万円。勝率5割。day は曜日の倍率、add は増やす席、light はライト層の来場の上乗せ） */
@@ -104,7 +108,7 @@ function forecast(w: World, teamId: number, day: number, add: Partial<Record<Sea
     people += n;
     ticket += n * prices[s.key];
   }
-  return (ticket + people * GOODS_FOOD_PER_FAN * goodsFactor(w, teamId) * parkGoods(w, teamId)) / 10000;
+  return (ticket + people * GOODS_FOOD_PER_FAN * goodsFactor(w, teamId) * parkGoods(w, teamId) * fameGoods(w, teamId)) / 10000;
 }
 
 /** ホームゲーム1試合の黒字の見込み（勝率5割・平均的な曜日。使える資金の計算に使う） */

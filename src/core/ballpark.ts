@@ -185,7 +185,7 @@ export function openParks(w: World): void {
     p.works = p.works.filter((y) => y.done > year);
     const b = p.build;
     if (!b || b.open > year) continue;
-    const old = t.stadium.name;
+    const old = t.stadium.base ?? t.stadium.name;
     t.stadium = { ...b.stadium };
     (w.parks ??= {})[t.id] = { seats: {}, vision: 0, works: [], scale: b.scale, light: b.light, opened: year, ...(b.stadium.dome ? { roofUpkeep: NEW_PARK.roofUpkeep } : {}), ...(p.loan ? { loan: p.loan } : {}) };
     if (mine) {
@@ -226,7 +226,7 @@ export interface ParkProfile { wing: number; center: number; alley: number; fenc
 /** 球場の特色（広さ・フェンス・風・名物・本塁打の出やすさ） */
 export function parkProfile(w: World, t: Team): ParkProfile {
   const s = t.stadium;
-  const h = hash(`${s.name}${t.homePref}`);
+  const h = hash(`${s.base ?? s.name}${t.homePref}`);
   const d = DISTANCE[s.size];
   const wing = between(d.wing, h);
   const center = between(d.center, h >>> 3);

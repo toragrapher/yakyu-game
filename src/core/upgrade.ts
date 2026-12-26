@@ -4,6 +4,7 @@ import { initAbilityLog } from './abilityLog';
 import { initAiClubs } from './aiClub';
 import { initCareer } from './career';
 import { initScouts } from './scouts';
+import { refreshFame } from './fame';
 import { initClub } from './facilities';
 import { refreshForeignPool } from './foreign';
 import { refreshInterest } from './freeAgents';
@@ -52,6 +53,7 @@ export function upgradeWorld(w: World): World {
     w.rngState = rng.state;
   }
   initCareer(w);
+  if (!w.fameSum) refreshFame(w);
   // 球団設立の年の開幕前は、開幕のときに控え始める
   if (!w.offseason?.firstYear) initAbilityLog(w);
   refreshWishes(w);

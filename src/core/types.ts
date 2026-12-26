@@ -84,6 +84,8 @@ export interface Player {
   incentive?: { kind: IncentiveKind; amount: number; from: number; until: number; part?: number };
   /** 今季限りでの引退を表明した（game は引退試合を行うか。決めていなければなし） */
   retiring?: { date: string; game?: boolean; held?: boolean };
+  /** 人気（0〜100。グッズの売上に効く） */
+  fame?: number;
   /** FA宣言した回数 */
   faCount?: number;
   draftTeamId: number | null; // ドラフトで入団した球団
@@ -139,6 +141,7 @@ export interface Stadium {
   dome: boolean; // 屋根（ドーム）
   turf: 'natural' | 'artificial'; // 芝
   seaside: boolean; // 海沿い（風が強い）
+  base?: string; // 命名権を売っている間の、元の球場名
 }
 
 export interface Logo {

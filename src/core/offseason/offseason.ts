@@ -3,6 +3,9 @@ import { logOpening } from '../abilityLog';
 import { addAlumni, joinAlumni } from '../farewell';
 import { setIncentive, settleIncentives } from '../incentive';
 import { closeContractRequests, openingRequests } from '../requests';
+import { refreshFame } from '../fame';
+import { aiPromo } from '../promo';
+import { openRevenue, yearEndRevenue } from '../revenue';
 import { openParks } from '../ballpark';
 import { shouldRetire } from './retire';
 import { closeAdapt } from '../awakening';
@@ -94,6 +97,7 @@ export function closeYear(w: World): OffseasonState {
   settleIncentives(w, awards, (label, amount) => pay(w, label, amount, OFF_SEASON));
   judgeOwner(w);
   judgeTenure(w);
+  yearEndRevenue(w);
   const lightLeft = yearEndFans(w);
   if (lightLeft > 0) s.news.unshift({ date: s.postseason.date, text: `【ファン】勝利で増えたライト層のうち、${lightLeft.toLocaleString()}人がシーズン後に離れました（どの球団にも同じように起きます）` });
 
@@ -424,6 +428,7 @@ export function releasePlayer(w: World, id: number): void {
       (w.tryout!.info ??= {})[id] = { last: Math.max(MIN_SALARY_ROSTER, p.salary), fans: [], own: true };
     } else (w.offseason.ownCut ??= []).push(id);
   }
+  refreshFame(w);
   const count = w.offseason?.released.filter((x) => x.teamId === w.userTeamId).length ?? 0;
   const lost = fanPenalty(w, 'release', { proYears: p.proYears, attachment: p.attachment, releasesThisYear: count });
   noteFanLoss(w, `${fullName(p)}の自由契約`, lost);
@@ -511,6 +516,9 @@ export function finishCamp(w: World, userSiteId: string | null): string | null {
 /** 開幕：解説者の順位予想と、オーナーの目標 */
 function opening(w: World): void {
   openParks(w);
+  openRevenue(w);
+  refreshFame(w);
+  aiPromo(w);
   openingRequests(w, w.season.schedule.days[0].date);
   withRng(w, (rng) => chooseAiTactics(w, rng));
   logOpening(w);

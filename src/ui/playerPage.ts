@@ -11,6 +11,7 @@ import { rivalReport } from '../core/trade';
 import type { Player } from '../core/types';
 import { INCENTIVES } from '../config/relations';
 import { incentiveNow, incentiveText } from '../core/incentive';
+import { starsOf } from './sales';
 import { app } from './app';
 import { moneyLabel } from './money';
 import { abilityPanel, bindAbilityPanel, fitPanel } from './abilityPanel';
@@ -70,6 +71,7 @@ export function showPlayer(id: number): void {
     ${active ? `<div class="card"><div class="abil">${mine ? `${overallBadge(p)} <span>将来性${rankBadge(potentialOverall(p))}</span>` : reportAbilities(rivalReport(w, p))}</div>
       ${mine ? `<p class="small">調子 ${conditionIcon(p)}${conditionLabel(p)}　疲労 ${fatigueBar(p)}</p>` : ''}
       <p class="small">年俸 <b>${salaryLabel(p.salary)}</b>${p.contract === 'ikusei' ? '（育成）' : ''}${dealLabel(w, p) ? `　契約：<b>${dealLabel(w, p)}</b>` : ''}${p.injury ? `　<span class="inj">${esc(p.injury.name)}（約${p.injury.days}日）</span>` : ''}</p>
+      ${p.teamId != null ? `<p class="small">人気 ${starsOf(p)}</p>` : ''}
       ${mine && p.incentive ? `<p class="small">出来高：${incentiveText(w, p)}で ${moneyLabel(p.incentive.amount)}（${p.incentive.until}年まで。今年は${incentiveNow(w, p)}${INCENTIVES[p.incentive.kind].unit}）</p>` : ''}${mine && p.retiring ? '<p class="small"><b>今季限りでの引退を表明しています</b></p>' : ''}
       ${mine && p.adapt ? `<p class="small ${p.adapt.kind === 'bloom' ? 'up' : 'down'}">${esc(adaptLabel(p))}</p>` : ''}${mine && p.omen ? `<p class="small">${esc(p.omen.say)}</p>` : ''}
       ${mine ? '' : fitHtml(w, p)}

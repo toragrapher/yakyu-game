@@ -13,6 +13,8 @@ import { summaryFor } from '../sim/summary';
 import type { GameResult, GameTeam } from '../sim/types';
 import { logMonth, logOpening } from '../abilityLog';
 import { notePark } from '../ballpark';
+import { monthlyFame, refreshFame } from '../fame';
+import { aiPromo, eventOn, monthlyPromo } from '../promo';
 import { announceRetirements, holdFarewell } from '../farewell';
 import { closeSeasonRequests, monthlyRequest, processRequests } from '../requests';
 import { monthlyAwakening } from '../awakening';
@@ -117,8 +119,10 @@ export function createWorld(seed: number, config: LeagueConfig, year: number, us
   initScouts(w);
   initAiClubs(w);
   initCareer(w);
+  refreshFame(w);
   if (firstYear) startFirstYearHook?.(w);
   else {
+    aiPromo(w);
     chooseAiTactics(w, new Rng((seed ^ 0x7ac7) >>> 0));
     logOpening(w);
     makePredictions(w);
@@ -243,6 +247,10 @@ export function afterFirstTeamGame(w: World, r: GameResult, date: string, label 
   const fanDelta: [number, number] = [updateFans(w, r.awayId, res(0)), updateFans(w, r.homeId, res(1))];
   const gate = computeGate(w, gateRng(w, date, r.homeId), r.homeId, r.awayId, date);
   addGate(w, r.homeId, gate);
+  // イベント試合で、ファンが増える
+  const event = eventOn(w, r.homeId, date);
+  const fans = w.fans?.[r.homeId];
+  if (event && fans) { fans.light += event.light; fans.core += event.core; if (r.homeId === w.userTeamId) fanDelta[1] += event.light + event.core; }
   if (!label) notePark(w, r.homeId, r.batting[0].concat(r.batting[1]).reduce((a, b) => a + b.hr, 0), r.score[0] + r.score[1]);
   if (r.homeId === w.userTeamId) {
     payAccum(w, `${label}入場料収入`, gate.ticket, 'game', monthOf(date));
@@ -296,6 +304,8 @@ export function advanceDay(w: World, keepResult = false): DayOutcome | null {
   if (prev && monthOf(prev) !== monthOf(day.date)) {
     monthlyMvp(w, day.date);
     monthlyTraining(w, rng, day.date);
+    monthlyFame(w);
+    monthlyPromo(w);
     monthlyAwakening(w, rng, day.date);
     logMonth(w, day.date);
     aiForeignMonthly(w, rng, day.date);

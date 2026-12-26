@@ -1,6 +1,8 @@
 // 選手の移籍（トレード・FA・現役ドラフト）：所属の変更、年俸を払い始める月の記録、一軍の穴埋め
 import { FOREIGN_FIRST_TEAM_LIMIT, ROSTER_LIMIT } from '../config/league';
 import { TRANSFER_ATTACHMENT } from '../config/trade';
+import { FAME } from '../config/revenue';
+import { refreshFame } from './fame';
 import { noteTransfer } from './awakening';
 import { noteMove } from './career';
 import { registerJoin } from './finance';
@@ -40,12 +42,14 @@ export function transferPlayers(w: World, moves: { player: Player; to: number }[
     p.teamId = to;
     p.level = 'farm';
     p.attachment = TRANSFER_ATTACHMENT;
+    if (p.fame != null) p.fame = Math.round(p.fame * FAME.transfer);
     delete w.season.recallAfter[p.id];
     delete p.retiring;
     noteMove(w, p, to, how);
     if (!w.offseason || w.offseason.firstYear) registerJoin(w, p.id, to);
   }
   ensureNumbers(w);
+  refreshFame(w);
   for (const { player, from } of left) {
     const ids = w.season.firstTeam[from];
     const up = pickReplacement(w, from, player, date);

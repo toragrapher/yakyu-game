@@ -20,6 +20,8 @@ import { takeSupport } from '../src/core/owner';
 import { foreignCount, foreignReport } from '../src/core/foreign';
 import { answerOffer, tradeValue } from '../src/core/trade';
 import { headOf, matchTactics } from '../src/core/tactics';
+import { autoPromo } from '../src/core/promo';
+import { chooseSponsor, chooseTv, fanScale, sellNaming } from '../src/core/revenue';
 import { emergencyFill, openingShortfall, suggestFree } from '../src/core/tryout';
 import { playDraft } from '../tests/helpers';
 
@@ -75,6 +77,7 @@ syncFirstYear(w);
 negotiateFree();
 while (userRosterCount(w).roster > 70) releasePlayer(w, w.players.filter((p) => p.teamId === w.userTeamId && !p.retired && p.contract === 'roster').sort((a, b) => overall(a) - overall(b))[0].id);
 {
+  if (activeMode) autoPromo(w);
   const why = finishRoster(w) ?? finishCamp(w, availableFunds(w) >= 15000 ? 'kagoshima' : 'home-farm');
   if (why) throw new Error(why);
 }
@@ -124,6 +127,8 @@ for (let y = 0; y < years; y++) {
   closeYear(w);
   const closed = w.finance!.balance;
   if (process.argv.includes('park')) console.log(`  使える${oku(availableFunds(w))} ファン${Math.round(w.fans![w.userTeamId].core / 10000)}+${Math.round(w.fans![w.userTeamId].light / 10000)}万 見込み ${workOptions(w).filter((o) => o.key === 'seat' || o.key === 'vision').map((o) => `${o.to ?? 'V'}${((o.key === 'seat' ? estimateParkGain(w, w.userTeamId, { [o.to as SeatKey]: SEAT_WORK[o.to as SeatKey].add }) : estimateParkGain(w, w.userTeamId, {}, VISION.light)) / 10000).toFixed(1)}/${o.cost / 10000}`).join(' ')}`);
+  // 契約は、強ければ成績連動のスポンサーを選ぶ。年間の予定はおまかせ
+  if (activeMode) { chooseTv(w, fanScale(w) > 1.15 ? 'net' : 'national'); chooseSponsor(w, rank <= 2 ? 2 : 1); if (process.argv.includes('naming')) sellNaming(w, 0); }
   if (takeSupport(w) === null) supports++;
   // park を付けると、選手より先に球場へお金を回す
   if (process.argv.includes('park')) investPark(5, 20000);
