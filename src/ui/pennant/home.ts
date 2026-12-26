@@ -352,11 +352,11 @@ function renderFired(el: HTMLElement, w: World): void {
       <h1>GM解任</h1>
       <p>${esc(w.tenure!.fired!)}、${esc(me.name)}のGMを解任されました。</p>
       <p class="muted small">${r.years}年間、おつかれさまでした。</p>
+      <p>通算 <b>${r.w}勝${r.l}敗${r.t ? `(${r.t})` : ''}</b></p>
     </div>
     <h2>在任中の成績</h2>
     <div class="tiles">${([
-      ['在任', `${r.years}年`], ['通算成績', `${r.w}勝${r.l}敗${r.t ? `(${r.t})` : ''}`], ['勝率', pct], ['最高順位', `${r.best}位`],
-      ['Aクラス', `${r.aClass}回`], ['リーグ優勝', `${r.league}回`], ['日本一', `${r.champion}回`], ['タイトル', `${r.titles}個`],
+      ['勝率', pct], ['最高順位', `${r.best}位`], ['Aクラス', `${r.aClass}回`], ['リーグ優勝', `${r.league}回`], ['日本一', `${r.champion}回`], ['タイトル', `${r.titles}個`],
     ] as const).map(([k, v]) => `<div class="tile"><div class="tile-k">${k}</div><div class="tile-v" style="font-size:18px">${v}</div></div>`).join('')}</div>
     <h2>年ごとの順位</h2>
     <div class="card"><table class="box"><tr><th class="tl">年</th><th>順位</th><th>勝敗</th></tr>${(w.history ?? []).filter((h) => h.user).map((h) => `<tr><td class="tl">${h.year}年</td><td>${h.user!.rank}位${h.championId === me.id ? '・日本一' : h.leagueWinners.includes(me.id) ? '・リーグ優勝' : ''}</td><td>${h.user!.w}勝${h.user!.l}敗${h.user!.t ? `(${h.user!.t})` : ''}</td></tr>`).join('')}</table>
@@ -499,7 +499,7 @@ export function renderHome(el: HTMLElement): void {
     ${leaders.length ? `<h2>チームの成績上位</h2>
     <div class="tiles">${leaders.map((l) => `<div class="tile"><div class="tile-k">${l.label}</div><div class="tile-v">${l.value}</div><div class="small">${esc(fullName(l.player))}</div></div>`).join('')}</div>` : ''}
 
-    ${w.tenure?.warnings.length ? `<div class="card small" style="border-left:4px solid #ff5a5a"><b class="lose">オーナーからの警告</b>${w.tenure.warnings.map((x) => `<p>${esc(x)}</p>`).join('')}</div>` : ''}
+    ${w.tenure?.warnings.length ? `<div class="card small" style="border-left:4px solid #ff5a5a"><b style="color:#ff7a7a">オーナーからの警告</b>${w.tenure.warnings.map((x) => `<p>${esc(x)}</p>`).join('')}</div>` : ''}
     ${hot.length || cold.length || tired.length || hurt.length ? `<h2>選手の様子</h2><div class="card small">
       ${hot.length ? `<p><span class="cond cond-5">⬆ 絶好調</span>　${hot.map((p) => esc(fullName(p))).join('、')}</p>` : ''}
       ${cold.length ? `<p><span class="cond cond-1">⬇ 絶不調</span>　${cold.map((p) => esc(fullName(p))).join('、')}</p>` : ''}
