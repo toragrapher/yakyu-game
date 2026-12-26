@@ -41,6 +41,7 @@ import { bindHall, hallDecision } from '../hall';
 import { omens } from '../../core/awakening';
 import { faceOf } from '../face';
 import { showMoments } from '../moment';
+import { parkShort } from '../ballpark';
 import { bindHeadNotice, headNotice } from '../headCoach';
 import { bindRequests, requestCards } from '../requests';
 import { bindSupport, supportCard } from '../support';
@@ -542,7 +543,7 @@ export function renderHome(el: HTMLElement): void {
     matchup = `
       <div class="bc-strip"><span>次の試合</span><b>${dateLabel(next.date)}</b>${next.interleague ? '<span class="bc-tag">交流戦</span>' : ''}</div>
       <div class="bc-vs">${side(me, next.home)}<div class="bc-mid">対</div>${side(opp, !next.home, true)}</div>
-      <div class="bc-stadium">${esc(homeTeam.stadium.name)}</div>
+      <div class="bc-stadium">${esc(homeTeam.stadium.name)}<div class="small">${parkShort(w, homeTeam)}</div></div>
       <div class="bc-starters">
         <div><span class="bc-k">予告先発</span></div>
         <div class="bc-sp"><span class="bc-dot" style="background:${me.colorMain}"></span>${esc(me.shortName)}　${pitcherLine(w, mineP)}</div>

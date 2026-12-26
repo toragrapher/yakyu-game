@@ -6,6 +6,7 @@ import {
   LIGHT_PRICE_ELASTICITY, LIGHT_EXCESS_LOSS, LIGHT_STREAK, LIGHT_RECOVERY, LIGHT_TO_CORE, LIGHT_WIN, CORE_DECAY, SEATS, VISITOR_RATE, WEEKDAY_FACTOR,
   WEEKEND_FACTOR, type SeatKey,
 } from '../config/gate';
+import { parkGoods, parkLight, seatsOf } from './ballpark';
 import { goodsFactor, lightWinFactor } from './facilities';
 import type { Rng } from './rng';
 import { winPct } from './season/standings';
@@ -59,15 +60,16 @@ export function computeGate(w: World, rng: Rng, homeId: number, awayId: number, 
   const crowd = farewellCrowd(w, homeId, date);
   const seats = emptySeats();
   const soldOut: SeatKey[] = [];
+  const buzz = parkLight(w, homeId);
   let ticket = 0;
-  for (const s of SEATS) {
+  for (const s of seatsOf(w, homeId)) {
     let n: number;
     if (s.key === 'OV') {
       const opp = fansOf(w, awayId);
       n = (opp.core + opp.light) * VISITOR_RATE * Math.pow(s.price / prices[s.key], LIGHT_PRICE_ELASTICITY) * weekend;
     } else {
       const core = fans.core * CORE_ATTEND_RATE * Math.pow(s.price / prices[s.key], CORE_PRICE_ELASTICITY);
-      const light = fans.light * LIGHT_ATTEND_RATE * f * weekend * Math.pow(s.price / prices[s.key], LIGHT_PRICE_ELASTICITY);
+      const light = fans.light * LIGHT_ATTEND_RATE * buzz * f * weekend * Math.pow(s.price / prices[s.key], LIGHT_PRICE_ELASTICITY);
       n = (core + light) * s.share;
     }
     n = Math.round(n * crowd * (0.92 + rng.next() * 0.16));
@@ -80,29 +82,38 @@ export function computeGate(w: World, rng: Rng, homeId: number, awayId: number, 
   }
   const attendance = Object.values(seats).reduce((a, b) => a + b, 0);
   const t = Math.round(ticket / 10000);
-  const goods = Math.round((attendance * GOODS_FOOD_PER_FAN * goodsFactor(w, homeId)) / 10000);
+  const goods = Math.round((attendance * GOODS_FOOD_PER_FAN * goodsFactor(w, homeId) * parkGoods(w, homeId)) / 10000);
   return { attendance, seats, soldOut, ticket: t, goods, cost: GAME_COST, net: t + goods - GAME_COST };
 }
 
-/** ホームゲーム1試合の黒字の見込み（勝率5割・平均的な曜日。使える資金の計算に使う） */
-export function estimateGateNet(w: World, teamId: number): number {
+/** ホームゲーム1試合の入場料とグッズの見込み（万円。勝率5割。day は曜日の倍率、add は増やす席、light はライト層の来場の上乗せ） */
+function forecast(w: World, teamId: number, day: number, add: Partial<Record<SeatKey, number>> = {}, light = 0): number {
   const fans = fansOf(w, teamId);
   const prices = pricesOf(w, teamId);
   const others = w.teams.filter((t) => t.id !== teamId).map((t) => fansOf(w, t.id));
   const visitors = others.reduce((s, f) => s + f.core + f.light, 0) / Math.max(1, others.length);
-  const day = (WEEKEND_FACTOR + WEEKDAY_FACTOR) / 2;
+  const buzz = parkLight(w, teamId) + light;
   let ticket = 0;
   let people = 0;
-  for (const s of SEATS) {
+  for (const s of seatsOf(w, teamId)) {
     const r = s.price / prices[s.key];
     const want = s.key === 'OV'
       ? visitors * VISITOR_RATE * Math.pow(r, LIGHT_PRICE_ELASTICITY) * day
-      : (fans.core * CORE_ATTEND_RATE * Math.pow(r, CORE_PRICE_ELASTICITY) + fans.light * LIGHT_ATTEND_RATE * day * Math.pow(r, LIGHT_PRICE_ELASTICITY)) * s.share;
-    const n = Math.min(s.capacity, want);
+      : (fans.core * CORE_ATTEND_RATE * Math.pow(r, CORE_PRICE_ELASTICITY) + fans.light * LIGHT_ATTEND_RATE * buzz * day * Math.pow(r, LIGHT_PRICE_ELASTICITY)) * s.share;
+    const n = Math.min(s.capacity + (add[s.key] ?? 0), want);
     people += n;
     ticket += n * prices[s.key];
   }
-  return Math.round((ticket + people * GOODS_FOOD_PER_FAN * goodsFactor(w, teamId)) / 10000) - GAME_COST;
+  return (ticket + people * GOODS_FOOD_PER_FAN * goodsFactor(w, teamId) * parkGoods(w, teamId)) / 10000;
+}
+
+/** ホームゲーム1試合の黒字の見込み（勝率5割・平均的な曜日。使える資金の計算に使う） */
+export const estimateGateNet = (w: World, teamId: number): number => Math.round(forecast(w, teamId, (WEEKEND_FACTOR + WEEKDAY_FACTOR) / 2)) - GAME_COST;
+
+/** 席やビジョンを増やしたとき、1年に増える収入の見込み（万円。満員になりやすい週末と、平日を分けて数える） */
+export function estimateParkGain(w: World, teamId: number, add: Partial<Record<SeatKey, number>>, light = 0): number {
+  const one = (day: number) => forecast(w, teamId, day, add, light) - forecast(w, teamId, day);
+  return Math.round(((one(WEEKEND_FACTOR) + one(WEEKDAY_FACTOR)) / 2) * Math.floor(w.season.schedule.games / 2));
 }
 
 /** ビジターの試合のグッズ収入（万円）：ビジター席に来た自球団のファンの分 */
@@ -124,6 +135,7 @@ export function addGate(w: World, teamId: number, g: GateResult): void {
   t.games++;
   t.attendance += g.attendance;
   for (const k of Object.keys(g.seats) as SeatKey[]) t.seats[k] += g.seats[k];
+  if (teamId === w.userTeamId) for (const k of g.soldOut) (t.full ??= {})[k] = (t.full[k] ?? 0) + 1;
   t.ticket += g.ticket;
   t.goods += g.goods;
   t.cost += g.cost;

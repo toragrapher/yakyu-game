@@ -1,6 +1,10 @@
 // 検証ツール：自球団を自動で運営して何年か続け、資金の流れを確かめる
 // 使い方： npx tsx tools/economy.ts omakase|expansion|tryout [年数] [シード] [active]
 // active を付けると、普通の遊び方に近づける（使える資金の範囲で助っ人を獲り、施設を上げ、割に合うトレードの打診を受け、高い主力から順に契約する）
+import { SEAT_WORK, VISION } from '../src/config/ballpark';
+import type { SeatKey } from '../src/config/gate';
+import { orderPark, orderWork, planCost, workOptions } from '../src/core/ballpark';
+import { estimateParkGain } from '../src/core/gate';
 import { FACILITIES, UPGRADE_COST } from '../src/config/facilities';
 import { facilityLevel, upgradeFacility } from '../src/core/facilities';
 import { availableFunds, payroll } from '../src/core/finance';
@@ -82,9 +86,21 @@ const power = (id: number) => {
 const ranks: number[] = [];
 const gaps: string[] = [];
 const winners: number[] = [];
+const parks: string[] = [];
 /** 他球団のようす（最小・平均・最大） */
 const ai: string[] = [];
 const range = (xs: number[], d = 0) => `${Math.min(...xs).toFixed(d)}〜${(xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(d)}〜${Math.max(...xs).toFixed(d)}`;
+/** 球場：years 年で元が取れそうな座席・ビジョンを頼み、手元に keep を残せるなら新球場を建てる */
+function investPark(within: number, keep: number): void {
+  const plan = { name: '新球場', site: 'suburb' as const, scale: 'middle' as const, size: 'normal' as const, fence: 'normal' as const, turf: 'natural' as const, terrace: false, dome: false };
+  const c = planCost(plan);
+  if (availableFunds(w) > c.down + c.yearly + keep && !orderPark(w, plan)) parks.push(`${w.season.year}新球場`);
+  for (const o of workOptions(w)) {
+    if (o.why || (o.key !== 'seat' && o.key !== 'vision') || availableFunds(w) < keep + o.cost + o.upkeep) continue;
+    const g = o.key === 'seat' ? estimateParkGain(w, w.userTeamId, { [o.to as SeatKey]: SEAT_WORK[o.to as SeatKey].add }) : estimateParkGain(w, w.userTeamId, {}, VISION.light);
+    if ((g - o.upkeep) * within >= o.cost && !orderWork(w, o.key, o.to)) parks.push(`${w.season.year}${o.to ?? 'V'}`);
+  }
+}
 for (let y = 0; y < years; y++) {
   // メインの案内どおり、采配をヘッドコーチの得意な方針に合わせる
   if (activeMode && headOf(w)?.style) w.season.settings[w.userTeamId].tactics = matchTactics(w.season.settings[w.userTeamId].tactics, headOf(w)!.style!);
@@ -107,7 +123,10 @@ for (let y = 0; y < years; y++) {
   const picks = w.draft!.picks.filter((x) => x.teamId === w.userTeamId).length;
   closeYear(w);
   const closed = w.finance!.balance;
+  if (process.argv.includes('park')) console.log(`  使える${oku(availableFunds(w))} ファン${Math.round(w.fans![w.userTeamId].core / 10000)}+${Math.round(w.fans![w.userTeamId].light / 10000)}万 見込み ${workOptions(w).filter((o) => o.key === 'seat' || o.key === 'vision').map((o) => `${o.to ?? 'V'}${((o.key === 'seat' ? estimateParkGain(w, w.userTeamId, { [o.to as SeatKey]: SEAT_WORK[o.to as SeatKey].add }) : estimateParkGain(w, w.userTeamId, {}, VISION.light)) / 10000).toFixed(1)}/${o.cost / 10000}`).join(' ')}`);
   if (takeSupport(w) === null) supports++;
+  // park を付けると、選手より先に球場へお金を回す
+  if (process.argv.includes('park')) investPark(5, 20000);
   let left = 0;
   const talks = Object.values(w.offseason!.contracts);
   if (activeMode) talks.sort((a, b) => overall(w.players.find((p) => p.id === b.playerId)!) - overall(w.players.find((p) => p.id === a.playerId)!));
@@ -126,6 +145,7 @@ for (let y = 0; y < years; y++) {
       const lv = facilityLevel(w, key);
       if (lv >= 5 || availableFunds(w) < 100000 + UPGRADE_COST[lv - 1] || upgradeFacility(w, key)) break;
     }
+    investPark(5, 100000);
     for (let i = (w.trade?.offers.length ?? 0) - 1; i >= 0; i--) {
       const o = w.trade!.offers[i];
       const val = (ids: number[]) => ids.reduce((s2, id) => s2 + tradeValue(w.players.find((p) => p.id === id)!), 0);
@@ -145,5 +165,6 @@ for (let y = 0; y < years; y++) {
   if (why) break;
 }
 if (ai.length) console.log(`他球団（最小〜平均〜最大）\n${ai.join('\n')}`);
+console.log(`球場 ${parks.join('・') || 'なし'}　他球団の増設 ${Object.entries(w.parks ?? {}).filter(([id]) => Number(id) !== w.userTeamId).map(([, p]) => Object.values(p.seats).reduce((a, b) => a + b, 0) + p.vision).join(',') || 'なし'}`);
 console.log(`その場で埋めた回数 ${filled}　緊急支援 ${supports}回　最後の信頼 ${w.owner?.trust}`);
 console.log(`まとめ ${method} ${seed}：順位 ${ranks.join('')}｜4年目からの平均 ${(ranks.slice(3).reduce((a, b) => a + b, 0) / Math.max(1, ranks.length - 3)).toFixed(1)}｜主力の差 ${gaps.join(' ')}｜リーグ1位の球団 ${winners.join(' ')}`);

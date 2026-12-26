@@ -19,6 +19,7 @@ import { abilityLine, esc, rankBadge } from './common';
 import { openingShortfall } from '../core/tryout';
 import { BULK_CUTS } from '../config/freeAgents';
 import { openReinforceTab } from './reinforce';
+import { seatsOf } from '../core/ballpark';
 import { bindSupport, supportCard } from './support';
 import { pendingIncentives } from '../core/incentive';
 import { bindMoneyInputs, moneyInput, readMoney } from './moneyInput';
@@ -86,7 +87,7 @@ function gateSection(w: World): string {
       ${g ? `<div>ホームゲーム ${g.games}試合・平均観客 <b>${Math.round(g.attendance / g.games).toLocaleString()}人</b></div>
       <div>入場料 ${moneyLabel(g.ticket)}・グッズ飲食 ${moneyLabel(g.goods)}・試合運営 −${moneyLabel(g.cost)}（純損益 ${moneyLabel(g.ticket + g.goods - g.cost)}）</div>
       <table class="box" style="margin-top:6px"><tr><th class="tl">席種</th><th>座席数</th><th>平均の入り</th></tr>
-      ${SEATS.map((x) => `<tr><td class="tl">${x.name}</td><td>${x.capacity.toLocaleString()}</td><td>${Math.round(g.seats[x.key] / g.games).toLocaleString()}（${Math.round((g.seats[x.key] / g.games / x.capacity) * 100)}%）</td></tr>`).join('')}</table>` : '<div class="muted">まだホームゲームがありません。</div>'}
+      ${seatsOf(w, w.userTeamId).map((x) => `<tr><td class="tl">${x.name}</td><td>${x.capacity.toLocaleString()}</td><td>${Math.round(g.seats[x.key] / g.games).toLocaleString()}（${Math.round((g.seats[x.key] / g.games / x.capacity) * 100)}%）</td></tr>`).join('')}</table>` : '<div class="muted">まだホームゲームがありません。</div>'}
     </div>
     <h2>チケットの値段</h2>
     <div class="card small">

@@ -8,7 +8,8 @@ import type { StopKey } from '../../config/owner';
 import type { FacilityKey } from '../../config/facilities';
 import type { SeatKey } from '../../config/gate';
 import type { LineupPos } from '../sim/types';
-import type { LeagueConfig, Player, Schedule, Tactics, Team } from '../types';
+import type { SiteKey } from '../../config/ballpark';
+import type { LeagueConfig, Player, Schedule, Stadium, Tactics, Team } from '../types';
 
 export type LevelKey = 'first' | 'farm';
 
@@ -88,6 +89,8 @@ export interface GateTotals {
   games: number;
   attendance: number;
   seats: Record<SeatKey, number>;
+  /** 席種ごとの、満員だった試合の数 */
+  full?: Partial<Record<SeatKey, number>>;
   ticket: number;
   goods: number;
   cost: number;
@@ -204,6 +207,8 @@ export interface SeasonState {
   gate?: Record<number, GateTotals>;
   /** 連勝（プラス）・連敗（マイナス）。球団ごと */
   streak?: Record<number, number>;
+  /** 球場ごとの、今年の一軍の試合数・本塁打・得点（両チームの合計） */
+  parkStats?: Record<number, { g: number; hr: number; r: number }>;
   /** 自球団の1試合ごとの精算（古い順） */
   gameMoney?: GameMoney[];
   /** 月ごとの収支（2＝開幕前、12＝年度を締めた後） */
@@ -541,8 +546,34 @@ export interface TradeState {
 }
 
 /** 画面いっぱいに見せる出来事（見せたら消す） */
+/** 球場の工事（done は使えるようになる年） */
+export interface ParkWork {
+  key: 'seat' | 'vision' | 'terrace' | 'fence' | 'turf' | 'roof';
+  to?: string;
+  name: string;
+  done: number;
+}
+/** 球場の改修と新球場の記録（何もしていない球団にはない） */
+export interface ParkState {
+  /** 席種ごとの、増設した回数 */
+  seats: Partial<Record<SeatKey, number>>;
+  vision: number;
+  works: ParkWork[];
+  /** 大きな工事が終わって話題になる年 */
+  freshYear?: number;
+  roofUpkeep?: number;
+  /** 新球場：座席の倍率、場所による来場の増え方、開場した年 */
+  scale?: number;
+  light?: number;
+  opened?: number;
+  /** 建てている新球場 */
+  build?: { open: number; scale: number; light: number; site: SiteKey; stadium: Stadium };
+  /** 分割払いの残り */
+  loan?: { yearly: number; left: number };
+}
+
 export interface Moment {
-  kind: 'awake' | 'bloom' | 'misfit' | 'mvp' | 'farewell';
+  kind: 'awake' | 'bloom' | 'misfit' | 'mvp' | 'farewell' | 'park';
   playerId: number;
   date: string;
   title: string;
@@ -660,6 +691,8 @@ export interface World {
   foreign?: { candidates: Player[]; scout: Record<number, ScoutInfo> };
   /** 球団ごとのファン */
   fans?: Record<number, Fans>;
+  /** 球場の改修と新球場（球団ごと） */
+  parks?: Record<number, ParkState>;
   /** 自球団のチケットの値段（円） */
   ticketPrices?: Record<SeatKey, number>;
 }

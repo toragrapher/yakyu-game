@@ -664,3 +664,16 @@ table.pr-table tr td.pr-hit { background: rgba(79,214,122,.28) !important; }
 .mo-farewell .mo-title { font-size: 34px; color: #fff; }
 .co-line { display: flex; gap: 10px; align-items: center; }
 .co-face { flex: none; }
+
+/* 球場 */
+.pk-name { font-size: 18px; font-weight: 800; text-align: center; margin-bottom: 4px; }
+.pk-table { margin-top: 8px; width: 100%; }
+.pk-table td:first-child { white-space: nowrap; }
+.pk-work { padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,.07); }
+.pk-work:last-child { border-bottom: 0; }
+.pk-work button { margin-top: 6px; }
+.pk-field { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.pk-field span { flex: 0 0 5em; font-size: 13px; }
+.pk-field select, .pk-field input { flex: 1; min-width: 0; }
+button.pk-link { background: none; box-shadow: none; clip-path: none; border: 0; padding: 6px 0; min-height: 0; color: var(--text); font-size: 13px; text-decoration: underline; text-align: left; }
+.mo-park { background: radial-gradient(circle at 50% 38%, #1f5a3a, #0a1a14 60%, #05080f); }

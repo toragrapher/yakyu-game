@@ -3,6 +3,7 @@ import { logOpening } from '../abilityLog';
 import { addAlumni, joinAlumni } from '../farewell';
 import { setIncentive, settleIncentives } from '../incentive';
 import { closeContractRequests, openingRequests } from '../requests';
+import { openParks } from '../ballpark';
 import { shouldRetire } from './retire';
 import { closeAdapt } from '../awakening';
 import { ensureNumbers } from '../numbers';
@@ -509,6 +510,7 @@ export function finishCamp(w: World, userSiteId: string | null): string | null {
 
 /** 開幕：解説者の順位予想と、オーナーの目標 */
 function opening(w: World): void {
+  openParks(w);
   openingRequests(w, w.season.schedule.days[0].date);
   withRng(w, (rng) => chooseAiTactics(w, rng));
   logOpening(w);

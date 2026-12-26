@@ -7,7 +7,9 @@ import { GOAL_BONUS_EXPECTED } from '../config/owner';
 import { COACH_DEFS, COACH_FIRST_SKILL, COACH_SKILL_MEAN, COACH_SKILL_SD, FOCUS_PLAYERS } from '../config/coach';
 import { FACILITIES, FACILITY_MAX, RUNNING_COST, UPGRADE_COST } from '../config/facilities';
 import { ROSTER_LIMIT } from '../config/league';
+import { aiPark } from './ballpark';
 import { clubPay } from './clubs';
+import { estimateParkGain } from './gate';
 import { filled } from './facilities';
 import { availableFunds, expectedIncome, pendingCosts } from './finance';
 import { fullName } from './labels';
@@ -151,6 +153,7 @@ export function aiInvest(w: World, rng: Rng): void {
       clubPay(w, id, 'facility', -UPGRADE_COST[lv - 1]);
       c.facilities[key] = lv + 1;
     }
+    aiPark(w, id, like.reserve, (add, light) => estimateParkGain(w, id, add, light));
     for (let i = 0; i < 4 && availableFunds(w, id) < AI_DOWNGRADE_AT; i++) {
       const key = FACILITIES.map((f) => f.key).filter((k) => c.facilities[k] > 1).sort((a, b) => c.facilities[b] - (like.facility[b] ?? 0) - (c.facilities[a] - (like.facility[a] ?? 0)))[0];
       if (!key) break;

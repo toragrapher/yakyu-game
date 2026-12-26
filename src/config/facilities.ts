@@ -46,5 +46,5 @@ export const FACILITIES: readonly FacilityDef[] = [
   { key: 'medical', name: '医療室', note: '故障からの復帰', effect: HEAL_BY_LEVEL.map((x) => `離脱の日数 −${Math.round((1 - x) * 100)}%`) },
   { key: 'scout', name: 'スカウトルーム', note: 'ドラフト候補の見極め', effect: SCOUT_WIDTH_BY_LEVEL.map((x, i) => `能力の幅 −${Math.round((1 - x) * 100)}%・視察 月+${SCOUT_VISITS_BY_LEVEL[i]}回`) },
   { key: 'data', name: 'データ分析室', note: '助っ人・他球団の選手の見極め', effect: DATA_WIDTH_BY_LEVEL.map((x) => `能力の幅 −${Math.round((1 - x) * 100)}%`) },
-  { key: 'stadium', name: '球場設備（売店・ビジョン）', note: 'グッズ・飲食の売上、ファンの増え方', effect: GOODS_BY_LEVEL.map((x, i) => `売上 +${Math.round((x - 1) * 100)}%・勝利時のファン増 +${Math.round((LIGHT_BY_LEVEL[i] - 1) * 100)}%`) },
+  { key: 'stadium', name: '球場設備（売店・案内）', note: 'グッズ・飲食の売上、ファンの増え方', effect: GOODS_BY_LEVEL.map((x, i) => `売上 +${Math.round((x - 1) * 100)}%・勝利時のファン増 +${Math.round((LIGHT_BY_LEVEL[i] - 1) * 100)}%`) },
 ];

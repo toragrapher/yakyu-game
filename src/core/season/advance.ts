@@ -12,6 +12,7 @@ import { simulateGame } from '../sim/game';
 import { summaryFor } from '../sim/summary';
 import type { GameResult, GameTeam } from '../sim/types';
 import { logMonth, logOpening } from '../abilityLog';
+import { notePark } from '../ballpark';
 import { announceRetirements, holdFarewell } from '../farewell';
 import { closeSeasonRequests, monthlyRequest, processRequests } from '../requests';
 import { monthlyAwakening } from '../awakening';
@@ -242,6 +243,7 @@ export function afterFirstTeamGame(w: World, r: GameResult, date: string, label 
   const fanDelta: [number, number] = [updateFans(w, r.awayId, res(0)), updateFans(w, r.homeId, res(1))];
   const gate = computeGate(w, gateRng(w, date, r.homeId), r.homeId, r.awayId, date);
   addGate(w, r.homeId, gate);
+  if (!label) notePark(w, r.homeId, r.batting[0].concat(r.batting[1]).reduce((a, b) => a + b.hr, 0), r.score[0] + r.score[1]);
   if (r.homeId === w.userTeamId) {
     payAccum(w, `${label}入場料収入`, gate.ticket, 'game', monthOf(date));
     payAccum(w, `${label}グッズ・飲食収入`, gate.goods, 'game', monthOf(date));

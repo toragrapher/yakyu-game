@@ -1,8 +1,9 @@
 // 自球団のお金（design.md 7.0）：初年度の支給、ドラフト契約金・キャンプ費用の支払い、決算とスポンサー収益
 import {
   GATE_FORECAST_RATE, INITIAL_FUNDS, SPONSOR_BASE, SPONSOR_NO_GOALS, SPONSOR_CHAMPION, SPONSOR_LEAGUE_WIN, SPONSOR_PER_STAR, SPONSOR_PER_TITLE,
-  SPONSOR_POSTSEASON, SPONSOR_RANK_BONUS, SPONSOR_STAR_OVERALL, STADIUM_COST, TRAVEL_OFFICE_COST,
+  SPONSOR_POSTSEASON, SPONSOR_RANK_BONUS, SPONSOR_STAR_OVERALL, TRAVEL_OFFICE_COST,
 } from '../config/budget';
+import { loanPaid, loanYearly, parkUpkeep, stadiumRent } from './ballpark';
 import { clubPay } from './clubs';
 import { facilityCost, yearCost } from './facilities';
 import { scoutCost } from './scouts';
@@ -134,9 +135,11 @@ export function registerJoin(w: World, playerId: number, teamId: number): void {
 export function annualCosts(w: World, teamId = w.userTeamId): { label: string; amount: number }[] {
   // 古いセーブの途中の年は、球場運営費のうち、もう試合ごとに払った分を除く
   const from = w.offseason || teamId !== w.userTeamId ? 0 : (w.season.stadiumFrom ?? 0);
-  const stadium = Math.round(STADIUM_COST * (1 - from / w.season.schedule.games));
+  const stadium = Math.round(stadiumRent(w, teamId) * (1 - from / w.season.schedule.games));
   return [
     { label: '球場運営費', amount: stadium },
+    { label: '球場の改修の維持費', amount: parkUpkeep(w, teamId) },
+    { label: '新球場の分割払い', amount: loanYearly(w, teamId) },
     { label: '球団施設の運用費', amount: yearCost(w, 'facilityCost', facilityCost(w, teamId), teamId) },
     { label: 'コーチの年俸', amount: coachCost(w, teamId) },
     { label: 'スカウトの年俸', amount: yearCost(w, 'scoutCost', scoutCost(w, teamId), teamId) },
@@ -204,6 +207,7 @@ export function settleYear(w: World, awards: Award[]): void {
   if (w.season.leftPay) payAccum(w, '選手の年俸（月払い）', -Math.round(w.season.leftPay), 'salary', OFF_SEASON);
   w.season.leftPay = undefined;
   for (const x of annualCosts(w)) pay(w, x.label, -x.amount, OFF_SEASON);
+  loanPaid(w, w.userTeamId);
   for (const x of sponsorIncome(w, awards)) pay(w, x.label, x.amount, OFF_SEASON);
 }
 

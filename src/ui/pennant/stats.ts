@@ -6,10 +6,11 @@ import type { Player } from '../../core/types';
 import { app } from '../app';
 import { posShort, teamChip } from '../common';
 import { playerLink } from '../playerPage';
+import { bindParkCompare, parkCompare } from '../ballpark';
 import { monthlyRows } from './seasonCards';
 
 let level: LevelKey = 'first';
-let kind: 'bat' | 'pitch' = 'bat';
+let kind: 'bat' | 'pitch' | 'park' = 'bat';
 let scope: 'mine' | 0 | 1 = 'mine';
 type BatSort = 'avg' | 'hr' | 'rbi' | 'sb' | 'ops';
 type PitchSort = 'era' | 'w' | 'sv' | 'k' | 'hp';
@@ -67,12 +68,13 @@ export function renderStats(el: HTMLElement): void {
   const cur = kind === 'bat' ? sortBat : sortPitch;
   el.innerHTML = `
     <h1>成績</h1>
-    <div class="seg"><button class="${level === 'first' ? 'on' : ''}" data-lv="first">一軍</button><button class="${level === 'farm' ? 'on' : ''}" data-lv="farm">二軍</button></div>
-    <div class="seg"><button class="${kind === 'bat' ? 'on' : ''}" data-kind="bat">打撃</button><button class="${kind === 'pitch' ? 'on' : ''}" data-kind="pitch">投手</button></div>
-    <div class="seg"><button class="${scope === 'mine' ? 'on' : ''}" data-scope="mine">自球団</button><button class="${scope === 0 ? 'on' : ''}" data-scope="0">${LEAGUE_NAMES[0].replace('リーグ', '')}</button><button class="${scope === 1 ? 'on' : ''}" data-scope="1">${LEAGUE_NAMES[1].replace('リーグ', '')}</button></div>
+    ${kind === 'park' ? '' : `<div class="seg"><button class="${level === 'first' ? 'on' : ''}" data-lv="first">一軍</button><button class="${level === 'farm' ? 'on' : ''}" data-lv="farm">二軍</button></div>`}
+    <div class="seg"><button class="${kind === 'bat' ? 'on' : ''}" data-kind="bat">打撃</button><button class="${kind === 'pitch' ? 'on' : ''}" data-kind="pitch">投手</button><button class="${kind === 'park' ? 'on' : ''}" data-kind="park">球場</button></div>
+    ${kind === 'park' ? parkCompare(w) : `<div class="seg"><button class="${scope === 'mine' ? 'on' : ''}" data-scope="mine">自球団</button><button class="${scope === 0 ? 'on' : ''}" data-scope="0">${LEAGUE_NAMES[0].replace('リーグ', '')}</button><button class="${scope === 1 ? 'on' : ''}" data-scope="1">${LEAGUE_NAMES[1].replace('リーグ', '')}</button></div>
     ${scope !== 'mine' ? `<div class="row" style="margin-bottom:8px"><label>並び順 <select id="sort">${sorts.map(([k, l]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${l}</option>`).join('')}</select></label><span class="muted small">打率・防御率は規定以上</span></div>` : ''}
     <div class="card scroll">${rows.length ? table : '<p class="muted">まだ試合がありません</p>'}</div>
-    ${months.length ? `<h2>月間MVP（${w.season.year}年）</h2><div class="card">${months.map((m, i) => `<details ${i ? '' : 'open'}><summary><b>${m}月</b></summary>${monthlyRows(w, m)}</details>`).join('')}</div>` : ''}`;
+    ${months.length ? `<h2>月間MVP（${w.season.year}年）</h2><div class="card">${months.map((m, i) => `<details ${i ? '' : 'open'}><summary><b>${m}月</b></summary>${monthlyRows(w, m)}</details>`).join('')}</div>` : ''}`}`;
+  if (kind === 'park') bindParkCompare(el);
   el.querySelectorAll<HTMLButtonElement>('[data-lv]').forEach((b) => b.addEventListener('click', () => { level = b.dataset.lv as LevelKey; app.refresh(); }));
   el.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach((b) => b.addEventListener('click', () => { kind = b.dataset.kind as typeof kind; app.refresh(); }));
   el.querySelectorAll<HTMLButtonElement>('[data-scope]').forEach((b) => b.addEventListener('click', () => { scope = b.dataset.scope === 'mine' ? 'mine' : (Number(b.dataset.scope) as 0 | 1); app.refresh(); }));
