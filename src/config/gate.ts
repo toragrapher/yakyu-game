@@ -61,6 +61,8 @@ export const CORE_DECAY = 0.03;
 
 /** 年度を締めるとき：ライト層が初期値より少なければ、差のこの割合だけ戻る（新しいシーズンへの期待。負け続けても立て直せるように） */
 export const LIGHT_RECOVERY = 0.5;
+/** 年度を締めるとき：ライト層が初期値より多ければ、超えた分のこの割合が離れる（全球団同じ。勝つほどファンと収入が増え続けて、差が開きすぎないように） */
+export const LIGHT_EXCESS_LOSS = 0.5;
 
 /** 選手の扱いでコア層が離れる（割合） */
 export const FAN_PENALTY = {

@@ -49,15 +49,18 @@ describe('前の版のセーブ', () => {
 });
 
 describe('ファンの回復', () => {
-  it('減ったライト層は、年度を締めると基準の人数に近づくが、超えない', () => {
+  it('減ったライト層も増えすぎたライト層も、年度を締めると基準の人数に近づく', () => {
     const w = createWorld(8, cfg(), 2027);
     const f = w.fans![w.userTeamId];
     f.light = 30000;
     yearEndFans(w);
     expect(f.light).toBeGreaterThan(150000);
     expect(f.light).toBeLessThan(400000);
-    f.light = 700000;
-    yearEndFans(w);
+    f.light = 1000000;
+    const left = yearEndFans(w);
+    // 超えた分の半分が離れるが、基準の人数より少なくはならない
+    expect(left).toBeGreaterThan(200000);
+    expect(f.light).toBeGreaterThan(400000);
     expect(f.light).toBeLessThan(700000);
   });
 });

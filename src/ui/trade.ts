@@ -10,7 +10,7 @@ import { answerOffer, proposeTrade, rivalReport, tradeBlocked, tradeClosedWith, 
 import { rosterOf } from '../core/transfer';
 import type { Player } from '../core/types';
 import { app } from './app';
-import { esc, rankBadge, teamChip } from './common';
+import { abilityLine, esc, rankBadge, teamChip } from './common';
 import { moneyLabel } from './money';
 import { reportAbilities } from './report';
 
@@ -41,6 +41,16 @@ function row(w: World, p: Player, mine: boolean): string {
     ${blocked ? `<div class="muted small">${blocked}</div>` : ''}</div></label>`;
 }
 
+const salaryDiff = (d: number) => `${d >= 0 ? '+' : '−'}${moneyLabel(Math.abs(d))}`;
+
+/** 打診に出てくる選手。自球団の選手は本当の能力、相手の選手は報告の幅を出す */
+function offerPlayer(w: World, id: number, mine: boolean): string {
+  const p = w.players.find((x) => x.id === id);
+  if (!p) return '';
+  return `<div class="prow">${faceOf(p)}<div class="grow"><div><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''} <span class="muted small">${posOf(p)}｜${p.age}歳｜年俸${moneyLabel(p.salary)}${mine ? `｜${p.level === 'first' ? '一軍' : '二軍'}` : ''}</span></div>
+    <div class="abil">${mine ? `${abilityLine(p)} <span class="ab1">将来性${rankBadge(potentialOverall(p))}</span>` : reportAbilities(rivalReport(w, p))}</div></div></div>`;
+}
+
 export function renderTradeTab(w: World): string {
   if (planFor !== w) { reset(); teamId = null; planFor = w; }
   const others = w.teams.filter((t) => t.id !== w.userTeamId);
@@ -60,10 +70,9 @@ export function renderTradeTab(w: World): string {
     </div>
     ${offers.length ? `<h2>相手からの打診</h2>${offers.map((o, i) => `<div class="card">
       <div>${teamChip(w.teams.find((t) => t.id === o.teamId))}</div>
-      <div class="small">もらう：<b>${nameOf(w, o.get)}</b></div>
-      ${o.get.map((id) => w.players.find((p) => p.id === id)!).map((p) => `<div class="abil">${reportAbilities(rivalReport(w, p))}</div><div class="muted small">年俸 ${moneyLabel(p.salary)}</div>`).join('')}
-      <div class="small">出す：<b>${nameOf(w, o.give)}</b></div>
-      <div class="small">${cashText(o.cash)}</div>
+      <div class="tr-label">もらう選手</div>${o.get.map((id) => offerPlayer(w, id, false)).join('')}
+      <div class="tr-label">相手がほしい選手（出す選手）</div>${o.give.map((id) => offerPlayer(w, id, true)).join('')}
+      <div class="small">${cashText(o.cash)}　年俸の増減：${salaryDiff(pay(o.get) - pay(o.give))}</div>
       <div class="row" style="margin-top:6px"><button data-tr-yes="${i}">受ける</button><button class="sub" data-tr-no="${i}">断る</button></div></div>`).join('')}` : ''}
     ${closed ? '' : `
     <h2>こちらから打診する</h2>
@@ -72,7 +81,7 @@ export function renderTradeTab(w: World): string {
       <div class="small" style="margin-top:8px">もらう：<b>${nameOf(w, get)}</b></div>
       <div class="small">出す：<b>${nameOf(w, give)}</b></div>
       <div class="row" style="justify-content:space-between;margin-top:6px"><button class="sub" data-tr-cash="-1" ${cash <= -TRADE_MAX_CASH ? 'disabled' : ''}>もらう ＋</button><b class="small">${cashText(cash)}</b><button class="sub" data-tr-cash="1" ${cash >= TRADE_MAX_CASH ? 'disabled' : ''}>払う ＋</button></div>
-      <p class="small">年俸の増減：${diff >= 0 ? '+' : '−'}${moneyLabel(Math.abs(diff))}　使える資金：${moneyLabel(availableFunds(w))}</p>
+      <p class="small">年俸の増減：${salaryDiff(diff)}　使える資金：${moneyLabel(availableFunds(w))}</p>
       <button id="tr-go" style="width:100%" ${give.length && get.length && !tradeClosedWith(w, teamId) ? '' : 'disabled'}>${tradeClosedWith(w, teamId) ? 'この球団とは今は話ができません' : '打診する'}</button>
     </div>
     <div class="seg"><button class="${side === 'get' ? 'on' : ''}" data-tr-side="get">もらう選手（${get.length}）</button><button class="${side === 'give' ? 'on' : ''}" data-tr-side="give">出す選手（${give.length}）</button></div>

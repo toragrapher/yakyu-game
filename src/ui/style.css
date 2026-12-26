@@ -494,3 +494,6 @@ body.lv-open { overflow: hidden; }
 /* 金額の入力欄と、くじの順番の自球団 */
 .money-in { text-align: right; font-variant-numeric: tabular-nums; }
 .ds-me { color: var(--gold); }
+
+/* トレードの打診 */
+.tr-label { margin-top: 8px; font-size: 12px; font-weight: 800; color: var(--gold); }

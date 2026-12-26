@@ -2,7 +2,7 @@
 import {
   AWAY_GOODS_PER_FAN, CORE_ATTEND_RATE, CORE_LOSS, CORE_PRICE_ELASTICITY, CORE_WIN, FAN_PENALTY, FORM_BASE, FORM_PER_STREAK, FORM_PER_WINPCT,
   GAME_COST, GOODS_FOOD_PER_FAN, INITIAL_CORE_FANS, INITIAL_FAN_SD, INITIAL_LIGHT_FANS, LIGHT_ATTEND_RATE, LIGHT_LOSS,
-  LIGHT_PRICE_ELASTICITY, LIGHT_STREAK, LIGHT_RECOVERY, LIGHT_TO_CORE, LIGHT_WIN, CORE_DECAY, SEATS, VISITOR_RATE, WEEKDAY_FACTOR,
+  LIGHT_PRICE_ELASTICITY, LIGHT_EXCESS_LOSS, LIGHT_STREAK, LIGHT_RECOVERY, LIGHT_TO_CORE, LIGHT_WIN, CORE_DECAY, SEATS, VISITOR_RATE, WEEKDAY_FACTOR,
   WEEKEND_FACTOR, type SeatKey,
 } from '../config/gate';
 import { goodsFactor, lightWinFactor } from './facilities';
@@ -147,14 +147,19 @@ export function updateFans(w: World, teamId: number, result: 'W' | 'L' | 'T'): n
   return fans.core + fans.light - before;
 }
 
-/** 年度を締めるとき：ライト層の一部がコア層に移り、コア層は少し自然に離れる */
-export function yearEndFans(w: World): void {
-  for (const f of Object.values(w.fans ?? {})) {
+/** 年度を締めるとき：ライト層の一部がコア層に移り、コア層は少し自然に離れる。増えすぎたライト層も少し離れる。自球団で離れたライト層の人数を返す */
+export function yearEndFans(w: World): number {
+  let mine = 0;
+  for (const [id, f] of Object.entries(w.fans ?? {})) {
     const move = Math.round(f.light * LIGHT_TO_CORE);
     f.light -= move;
     f.light += Math.round(Math.max(0, INITIAL_LIGHT_FANS - f.light) * LIGHT_RECOVERY);
+    const over = Math.round(Math.max(0, f.light - INITIAL_LIGHT_FANS) * LIGHT_EXCESS_LOSS);
+    f.light -= over;
+    if (Number(id) === w.userTeamId) mine = over;
     f.core = Math.round((f.core + move) * (1 - CORE_DECAY));
   }
+  return mine;
 }
 
 export type FanPenaltyKind = 'trade' | 'release' | 'ikusei' | 'contractBreak';

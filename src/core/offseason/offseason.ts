@@ -82,7 +82,8 @@ export function closeYear(w: World): OffseasonState {
   // 決算（自球団のお金）と、ファンの入れ替わり（ライト層の一部がコア層に）
   settleYear(w, awards);
   judgeTenure(w);
-  yearEndFans(w);
+  const lightLeft = yearEndFans(w);
+  if (lightLeft > 0) s.news.unshift({ date: s.postseason.date, text: `【ファン】勝利で増えたライト層のうち、${lightLeft.toLocaleString()}人がシーズン後に離れました（どの球団にも同じように起きます）` });
 
   // ドラフトで入ったばかりの選手は、成長も引退もしない
   const draftees = new Set((w.draft?.picks ?? []).map((x) => x.playerId));
