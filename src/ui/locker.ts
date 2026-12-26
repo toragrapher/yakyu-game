@@ -19,6 +19,8 @@ import type { LineupPos } from '../core/sim/types';
 import type { OffenseTactic, PitchingTactic, Player } from '../core/types';
 import { swallowClick } from './longPress';
 import { showPlayer } from './playerPage';
+import { FIT } from '../config/balance';
+import { fitAt, roleFit } from '../core/sim/lineup';
 import { app } from './app';
 import { abilityLine, conditionIcon, esc, fatigueBar, rankBadge } from './common';
 import { attachDnd } from './dnd';
@@ -115,6 +117,9 @@ export function confirmPromises(w: World, L: LockerState): boolean {
 const playerOf = (L: LockerState, slot: ReturnType<typeof parseSlot>): number | null =>
   slot.k === 'lineup' ? L.lineup[slot.i].playerId : slot.k === 'rot' ? L.rotation[slot.i] : slot.k === 'setup' ? L.setup[slot.i] : slot.k === 'closer' ? L.closer : 'id' in slot ? slot.id : null;
 
+/** 合わない位置や役割に付ける色（△は黄、×は赤） */
+const misfitCls = (fit: number) => (fit >= FIT.ok ? '' : fit >= FIT.so ? 'mis-so' : 'mis-ng');
+
 function dropArea(slot: string, label: string): string {
   return `<div class="lk-area ${selected === slot ? 'lk-sel' : ''}" data-slot="${slot}">${label}</div>`;
 }
@@ -143,7 +148,8 @@ export function renderLocker(el: HTMLElement): void {
       <div>
         <div class="lk-head">スタメン ${L.lineupManual ? '' : '<span class="muted">（自動）</span>'}</div>
         ${L.lineup.map((x, i) => {
-          const sel = `<span class="lk-order">${i + 1}</span><select class="lk-pos" data-pos="${i}">${POS_OPTIONS.map(([v, l]) => `<option value="${v}" ${v === x.pos ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+          const q = x.playerId != null ? pp(x.playerId) : null;
+          const sel = `<span class="lk-order">${i + 1}</span><select class="lk-pos ${q && x.pos && x.pos !== 'DH' && x.pos !== 'P' && x.pos !== 'PH' ? misfitCls(fitAt(q, x.pos)) : ''}" data-pos="${i}">${POS_OPTIONS.map(([v, l]) => `<option value="${v}" ${v === x.pos ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
           return x.playerId != null ? card(pp(x.playerId), `lineup:${i}`, sel) : emptySlot(`lineup:${i}`, `${i + 1}番 空き`);
         }).join('')}
         <div class="lk-head">控え（${bench.length}人）</div>
@@ -164,14 +170,14 @@ export function renderLocker(el: HTMLElement): void {
     body = `<div class="lk-cols">
       <div>
         <div class="lk-head">先発 ${L.pitchManual ? '' : '<span class="muted">（自動）</span>'}</div>
-        ${L.rotation.map((id, i) => (id != null ? card(pp(id), `rot:${i}`, `<span class="lk-order">${i + 1}</span>`) : emptySlot(`rot:${i}`, `先発${i + 1} 空き`))).join('')}
+        ${L.rotation.map((id, i) => (id != null ? card(pp(id), `rot:${i}`, `<span class="lk-order ${misfitCls(roleFit(pp(id), 'SP'))}">${i + 1}</span>`) : emptySlot(`rot:${i}`, `先発${i + 1} 空き`))).join('')}
         <div class="lk-head">中継ぎ（${relief.length}人）</div>
         ${relief.map((p) => card(p, `relief:${p.id}`)).join('')}
         ${dropArea('area:relief', 'ここに置くと中継ぎへ')}
         <div class="lk-head">セットアッパー</div>
         ${L.setup.map((id, i) => (id != null ? card(pp(id), `setup:${i}`, `<span class="lk-order">${7 + i}回</span>`) : emptySlot(`setup:${i}`, `${7 + i}回 空き`))).join('')}
         <div class="lk-head">守護神</div>
-        ${L.closer != null ? card(pp(L.closer), 'closer') : emptySlot('closer', '空き')}
+        ${L.closer != null ? card(pp(L.closer), 'closer', roleFit(pp(L.closer), 'CL') < FIT.ok ? `<span class="lk-order ${misfitCls(roleFit(pp(L.closer), 'CL'))}">抑</span>` : '') : emptySlot('closer', '空き')}
       </div>
       <div>
         <div class="lk-head">二軍</div>
@@ -213,7 +219,7 @@ export function renderLocker(el: HTMLElement): void {
       <label class="small" style="display:block;margin-top:6px"><input type="checkbox" id="auto-roster" ${st.autoRoster ? 'checked' : ''}> 一軍・二軍の入れ替えを自動で行う（週1回）</label>
     </div>
     ${detail}
-    <p class="muted small">長押しして持ち上げ、入れ替えたい選手や枠の上で離します。押して選んでから、相手を押しても入れ替わります。<b>長押しして動かさずに離すと、選手のページが開きます。</b></p>` : ''}
+    <p class="muted small">長押しして持ち上げ、入れ替えたい選手や枠の上で離します。押して選んでから、相手を押しても入れ替わります。<b>長押しして動かさずに離すと、選手のページが開きます。</b>守備位置や番号が<span class="mis-so">黄</span>なら不慣れ、<span class="mis-ng">赤</span>なら不向きで、その試合の能力が下がります。</p>` : ''}
     ${body}`;
 
   // ---- 操作 ----

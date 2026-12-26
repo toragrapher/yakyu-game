@@ -1,6 +1,7 @@
 // 打順・守備・投手陣の自動編成（AIと、ユーザーの初期設定に使う）
+import { FIT, ROLE_FIT } from '../../config/balance';
 import { pitcherOverall } from '../ratings';
-import type { FieldPos, Player, Tactics, Team } from '../types';
+import type { FieldPos, PitcherRole, Player, Tactics, Team } from '../types';
 import type { GameTeam, LineupSlot } from './types';
 
 /** 本職以外を守るときの最低限の適性 */
@@ -14,13 +15,29 @@ export function fitAt(p: Player, pos: FieldPos): number {
   return p.posFit[pos] ?? DEFAULT_FIT[pos];
 }
 
+/** 適性が足りないときに、その試合で能力から引くポイント */
+export const fitDrop = (fit: number): number => (fit >= FIT.ok ? 0 : FIT.base + (FIT.ok - fit) * FIT.per);
+/** その守備位置で出たときに、巧打・長打・走塁から引くポイント（指名打者・代打・投手は0） */
+export const posDrop = (p: Player, pos: LineupSlot['pos'] | 'PH'): number => (p.pitch || pos === 'DH' || pos === 'P' || pos === 'PH' ? 0 : fitDrop(fitAt(p, pos)));
+
+/** 投手の役割の適性（0〜100。本職は100） */
+export function roleFit(p: Player, role: PitcherRole): number {
+  if (p.role === role || !p.pitch) return 100;
+  const line = (v: number, f: { slope: number; at50: number; range: readonly [number, number] }) => Math.max(f.range[0], Math.min(f.range[1], (v - 50) * f.slope + f.at50));
+  if (role === 'SP') return line(p.pitch.stamina, ROLE_FIT.toSp);
+  if (p.role === 'SP') return role === 'RP' ? ROLE_FIT.spToRp : ROLE_FIT.spToCl;
+  return role === 'RP' ? ROLE_FIT.clToRp : line(Math.max(p.pitch.velocity, p.pitch.breaking), ROLE_FIT.toCl);
+}
+/** その役割で投げたときに、速球・制球・変化球から引くポイント */
+export const roleDrop = (p: Player, role: PitcherRole): number => fitDrop(roleFit(p, role));
+
 /** その守備位置での守備力（適性で割り引く） */
 export function defenseAt(p: Player, pos: FieldPos): number {
   return p.bat.defense * (0.4 + 0.6 * (fitAt(p, pos) / 100));
 }
 
 const offense = (p: Player) => p.bat.contact * 0.5 + p.bat.power * 0.4 + p.bat.speed * 0.1;
-const valueAt = (p: Player, pos: FieldPos) => offense(p) * (1 - DEF_WEIGHT[pos]) + defenseAt(p, pos) * DEF_WEIGHT[pos];
+const valueAt = (p: Player, pos: FieldPos) => (offense(p) - posDrop(p, pos)) * (1 - DEF_WEIGHT[pos]) + defenseAt(p, pos) * DEF_WEIGHT[pos];
 
 /** 9人（またはDHなしの8人＋投手）の打順を組む */
 export function battingOrder(hitters: { player: Player; pos: LineupSlot['pos'] }[]): LineupSlot[] {
@@ -46,7 +63,7 @@ export function battingOrder(hitters: { player: Player; pos: LineupSlot['pos'] }
 /** 本職・サブ以外の位置を守らせるときの減点（ほかに守れる選手がいれば、そちらを使うように大きくする） */
 const MISFIT_BASE = 15;
 /** 「守れる」とみなす適性 */
-export const FIT_OK = 60;
+export const FIT_OK = FIT.ok;
 const misfit = (p: Player, pos: FieldPos) => Math.max(0, FIT_OK - fitAt(p, pos)) + (p.posFit[pos] == null ? MISFIT_BASE : 0);
 
 /** 埋め方の表：意味のある mask（外野の3つは前から順に埋める）と、次に埋められる位置 */
@@ -148,7 +165,7 @@ export function buildGameTeam(team: Team, players: Player[], opts: BuildOptions)
 
   const relievers = pitchers.filter((p) => p.id !== starter.id && p.role !== 'SP').sort((a, b) => pOverall(b) - pOverall(a));
   const inPen = (p: Player | null | undefined) => !!p && pitchers.includes(p) && p.id !== starter.id;
-  const closer = opts.closer !== undefined && inPen(opts.closer) ? opts.closer! : (relievers.find((p) => p.role === 'CL') ?? relievers[0] ?? null);
+  const closer = opts.closer !== undefined && inPen(opts.closer) ? opts.closer! : (relievers.find((p) => p.role === 'CL') ?? relievers.slice().sort((a, b) => pOverall(b) - roleDrop(b, 'CL') - (pOverall(a) - roleDrop(a, 'CL')))[0] ?? null);
   const rest = relievers.filter((p) => p !== closer);
   const setupPick = (opts.setup ?? []).filter((p) => inPen(p) && p !== closer);
   const setup = setupPick.length > 0 ? setupPick.slice(0, 2) : rest.slice(0, 2);

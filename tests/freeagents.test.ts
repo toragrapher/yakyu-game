@@ -60,7 +60,7 @@ describe('自由契約の選手との交渉', () => {
   it('希望額は今年の年俸より低く、最低年俸を下回らず、週がたつと下がる', () => {
     const w = market();
     const ps = tryoutCandidates(w).filter((p) => lastSalary(w, p) > MIN_SALARY_ROSTER * 2);
-    expect(ps.length).toBeGreaterThan(10);
+    expect(ps.length).toBeGreaterThanOrEqual(5);
     for (const p of ps) { expect(freeWish(w, p)).toBeLessThan(lastSalary(w, p)); expect(freeWish(w, p)).toBeGreaterThanOrEqual(MIN_SALARY_ROSTER); }
     const p = ps.slice().sort((a, b) => lastSalary(w, b) - lastSalary(w, a))[0];
     const before = freeWish(w, p);

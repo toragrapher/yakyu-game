@@ -11,6 +11,8 @@ export interface BatterEff {
   power: number;
   speed: number;
   bats: Bats;
+  /** 守備位置の適性が合わないときに、3つの能力から引くポイント（頭打ちの計算の後に引くので、能力の高い選手にも効く） */
+  drop?: number;
 }
 
 /** 補正込みの投手の能力 */
@@ -19,6 +21,8 @@ export interface PitcherEff {
   control: number;
   breaking: number;
   throws: Throws;
+  /** 役割の適性が合わないときに、3つの能力から引くポイント */
+  drop?: number;
 }
 
 /** 球場と天候による倍率 */
@@ -39,7 +43,7 @@ function soft(key: string, v: number): number {
 
 function mult(el: Values, v: Values): number {
   let x = 0;
-  for (const k in el) x += el[k] * ((soft(k, v[k]) - PIVOT) / 10);
+  for (const k in el) x += el[k] * ((v[k] - PIVOT) / 10);
   return Math.exp(x * GLOBAL.spread);
 }
 
@@ -47,9 +51,10 @@ const ORDER: PAResult[] = ['K', 'BB', 'HBP', 'S', 'D', 'T', 'HR', 'OUT'];
 
 /** 各結果の確率（合計1）。検証やテストでも使う */
 export function paProbabilities(b: BatterEff, p: PitcherEff, defense: number, park: ParkEff): number[] {
+  const [bd, pd] = [b.drop ?? 0, p.drop ?? 0];
   const v: Values = {
-    contact: b.contact, power: b.power, speed: b.speed,
-    velocity: p.velocity, control: p.control, breaking: p.breaking, defense,
+    contact: soft('contact', b.contact) - bd, power: soft('power', b.power) - bd, speed: soft('speed', b.speed) - bd,
+    velocity: soft('velocity', p.velocity) - pd, control: soft('control', p.control) - pd, breaking: soft('breaking', p.breaking) - pd, defense,
   };
   const sameSide = b.bats !== 'S' && b.bats === p.throws;
   const pl = sameSide ? PLATOON_SAME_SIDE : { hit: 0, hr: 0, k: 0 };

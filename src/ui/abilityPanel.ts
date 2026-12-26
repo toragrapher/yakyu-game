@@ -1,8 +1,8 @@
 // 選手のページの「能力と推移」「ポジション適性」
 import { abilityTrend, type AbilityTrend } from '../core/abilityLog';
 import { POS_LABEL, ROLE_LABEL } from '../core/labels';
-import { pitcherOverall } from '../core/ratings';
-import { fitAt } from '../core/sim/lineup';
+import { FIT } from '../config/balance';
+import { defenseAt, fitAt, posDrop, roleDrop, roleFit } from '../core/sim/lineup';
 import type { World } from '../core/season/types';
 import type { FieldPos, PitcherRole, Player } from '../core/types';
 import { rankBadge } from './common';
@@ -81,17 +81,23 @@ export function bindAbilityPanel(root: HTMLElement): void {
 }
 
 const FIELD: FieldPos[] = ['C', '1B', '2B', '3B', 'SS', 'OF'];
-/** 守備位置ごとの適性。投手は、役割ごとの力（自球団の選手だけ） */
+const ROLES: PitcherRole[] = ['SP', 'RP', 'CL'];
+/** 適性の印と言葉 */
+export const fitMark = (fit: number, main: boolean): { mark: string; word: string; cls: string } =>
+  main ? { mark: '◎', word: '本職', cls: 'main' } : fit >= FIT.ok ? { mark: '○', word: 'できる', cls: 'ok' } : fit >= FIT.so ? { mark: '△', word: '不慣れ', cls: 'so' } : { mark: '×', word: '不向き', cls: 'ng' };
+
+/** 守備位置（投手は役割）ごとの適性。数字と投手の適性は、自球団の選手だけ */
 export function fitPanel(p: Player, mine: boolean): string {
+  if (p.pitch && !mine) return '';
+  const cell = (label: string, fit: number, main: boolean, note: string) => {
+    const m = fitMark(fit, main);
+    return `<div class="fit-cell ${m.cls}"><span class="small">${label}</span><b>${m.mark}</b><span class="small muted">${m.word}</span>${mine ? `<span class="fit-note">${note}</span>` : ''}</div>`;
+  };
+  const down = (d: number) => (d ? `−${Math.round(d)}` : '');
   if (p.pitch) {
-    if (!mine) return '';
-    const roles: PitcherRole[] = ['SP', 'RP', 'CL'];
-    return `<h2>役割の適性</h2><div class="card"><div class="fit-grid three">${roles.map((r) => `<div class="fit-cell ${p.role === r ? 'main' : ''}"><span class="small">${ROLE_LABEL[r]}</span>${rankBadge(pitcherOverall(p.pitch!, r))}<span class="small muted">${p.role === r ? '本職' : '&nbsp;'}</span></div>`).join('')}</div>
-      <p class="muted small">今の能力を、それぞれの役割で使ったときの力です。</p></div>`;
+    return `<h2>役割の適性</h2><div class="card"><div class="fit-grid three">${ROLES.map((r) => cell(ROLE_LABEL[r], roleFit(p, r), p.role === r, roleDrop(p, r) ? `能力${down(roleDrop(p, r))}` : 'そのまま')).join('')}</div>
+      <p class="muted small">△と×の役割で投げると、その試合だけ速球・制球・変化球が下がります。先発は体力、抑えは速球か変化球の高さで決まります。</p></div>`;
   }
-  const word = (v: number, main: boolean) => (main ? ['◎', '本職', 'main'] : v >= 60 ? ['○', '守れる', 'ok'] : v >= 40 ? ['△', '不慣れ', 'so'] : ['×', '不向き', 'ng']);
-  return `<h2>ポジション適性</h2><div class="card"><div class="fit-grid">${FIELD.map((f) => {
-    const [mark, text, cls] = word(fitAt(p, f), p.mainPos === f);
-    return `<div class="fit-cell ${cls}"><span class="small">${POS_LABEL[f]}</span><b>${mark}</b><span class="small muted">${text}</span></div>`;
-  }).join('')}</div></div>`;
+  return `<h2>ポジション適性</h2><div class="card"><div class="fit-grid">${FIELD.map((f) => cell(POS_LABEL[f], fitAt(p, f), p.mainPos === f, `守${Math.round(defenseAt(p, f))}${posDrop(p, f) ? `<br>打走${down(posDrop(p, f))}` : ''}`)).join('')}</div>
+    <p class="muted small">${mine ? '「守」は、その位置での守備の数字です。' : ''}△と×の位置で出ると、その試合だけ、守備のほかに巧打・長打・走塁も下がります。指名打者なら下がりません。</p></div>`;
 }

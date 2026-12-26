@@ -647,3 +647,8 @@ table.pr-table tr td.pr-hit { background: rgba(79,214,122,.28) !important; }
 .fit-cell.ok b { color: #4fd67a; }
 .fit-cell.so b { color: #c7d2ea; }
 .fit-cell.ng b { color: #7c8aa8; }
+
+.fit-note { font-size: 11px; line-height: 1.25; text-align: center; font-variant-numeric: tabular-nums; }
+.mis-so, .lk-pos.mis-so { background: var(--gold); color: #1a1300; padding: 0 4px; font-weight: 800; }
+.mis-ng, .lk-pos.mis-ng { background: #ff5a5a; color: #2b0505; padding: 0 4px; font-weight: 800; }
+.lk-pos.mis-so, .lk-pos.mis-ng { padding: 0; }

@@ -5,7 +5,7 @@ import {
 } from '../../config/balance';
 import type { Rng } from '../rng';
 import type { FieldPos, Player, Team } from '../types';
-import { defenseAt } from './lineup';
+import { defenseAt, posDrop, roleDrop } from './lineup';
 import { resolvePA, type BatterEff, type ParkEff, type PitcherEff } from './pa';
 import { makeSummary } from './summary';
 import type { BatLine, GameOptions, GameResult, GameTeam, LineupSlot, PitchLine, PlayEvent, PlayKind, Weather } from './types';
@@ -91,7 +91,7 @@ export function parkEffect(home: Team, w: Weather): ParkEff {
   return { hr, d, s };
 }
 
-function batterEff(p: Player, slot: number, gt: GameTeam): BatterEff {
+function batterEff(p: Player, slot: number, gt: GameTeam, pos: BatLine['pos'] | 'PH'): BatterEff {
   const adj = (p.condition - 3) * CONDITION_POINTS - p.fatigue * FATIGUE_POINTS;
   const misfit = p.mainPos !== 'P' && !ORDER_FIT_SLOTS[p.orderFit].includes(slot) ? ORDER_MISFIT_POINTS : 0;
   let contact = p.bat.contact + adj - misfit;
@@ -101,7 +101,7 @@ function batterEff(p: Player, slot: number, gt: GameTeam): BatterEff {
   if (t === 'slugging' && p.bat.power >= TACTIC_FIT.slugging.threshold) power += TACTIC_FIT.slugging.power;
   if (t === 'speed' && p.bat.speed >= TACTIC_FIT.speed.threshold) speed += TACTIC_FIT.speed.speed;
   if (t === 'small' && p.bat.contact >= TACTIC_FIT.small.threshold) contact += TACTIC_FIT.small.contact;
-  return { contact, power, speed, bats: p.bats };
+  return { contact, power, speed, bats: p.bats, drop: posDrop(p, pos) };
 }
 
 function pitcherEff(s: Side): PitcherEff {
@@ -109,7 +109,7 @@ function pitcherEff(s: Side): PitcherEff {
   const a = p.pitch ?? { velocity: 20, control: 20, breaking: 20, stamina: 20 };
   const over = Math.max(0, s.pLine.pitches - s.limit * PITCHING.fatigueStart);
   const adj = (p.condition - 3) * CONDITION_POINTS - p.fatigue * FATIGUE_POINTS - over * PITCHING.fatiguePointsPerPitch;
-  return { velocity: a.velocity + adj, control: a.control + adj, breaking: a.breaking + adj, throws: p.throws };
+  return { velocity: a.velocity + adj, control: a.control + adj, breaking: a.breaking + adj, throws: p.throws, drop: roleDrop(p, s.pLine.starter ? 'SP' : p === s.gt.closer ? 'CL' : 'RP') };
 }
 
 export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: GameOptions): GameResult {
@@ -256,7 +256,7 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
       const stealer = bases[0] && !bases[1] ? 0 : bases[1] && !bases[2] && outs < 2 ? 1 : -1;
       if (stealer >= 0) {
         const r = bases[stealer]!;
-        const spd = r.player.bat.speed;
+        const spd = r.player.bat.speed - posDrop(r.player, r.line.pos);
         if (spd >= STEAL.minSpeed) {
           const t = off.gt.tactics.offense;
           const tm = t === 'speed' ? STEAL.speedTactic : t === 'small' ? STEAL.smallTactic : t === 'slugging' ? STEAL.sluggingTactic : 1;
@@ -301,7 +301,7 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
         off.batLines.push(bl);
         off.batMap.set(batter.id, bl);
       }
-      const be = batterEff(batter, off.idx, off.gt);
+      const be = batterEff(batter, off.idx, off.gt, slot.pos);
       const runnerOf = (earned = true): Runner => ({ player: batter, line: bl!, resp: def.pitcher.id, earned });
       off.idx = (off.idx + 1) % 9;
       const pl = def.pLine;
@@ -341,7 +341,7 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
       const res = resolvePA(rng, be, pitcherEff(def), def.defense, park);
       const pc = res === 'K' ? PITCHES.K : res === 'BB' ? PITCHES.BB : res === 'HBP' ? PITCHES.HBP : PITCHES.inPlay;
       pl.pitches += Math.max(1, Math.round(rng.normal(pc, PITCHES.sd)));
-      const spdAdj = (r: Runner) => (r.player.bat.speed - PIVOT) * ADVANCE.perSpeed;
+      const spdAdj = (r: Runner) => (r.player.bat.speed - posDrop(r.player, r.line.pos) - PIVOT) * ADVANCE.perSpeed;
       const twoOut = outs === 2 ? 0.15 : 0;
 
       let what: PlayKind = res === 'OUT' ? 'GO' : res;
@@ -419,7 +419,7 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
           }
           const ground = rng.chance(clampP(IN_PLAY.groundBase + IN_PLAY.groundPerPower * (be.power - PIVOT)));
           if (ground) {
-            const dpP = clampP(IN_PLAY.doublePlay + IN_PLAY.doublePlayPerSpeed * (be.speed - PIVOT) + IN_PLAY.doublePlayPerDefense * (def.defense - PIVOT));
+            const dpP = clampP(IN_PLAY.doublePlay + IN_PLAY.doublePlayPerSpeed * (be.speed - (be.drop ?? 0) - PIVOT) + IN_PLAY.doublePlayPerDefense * (def.defense - PIVOT));
             if (bases[0] && outs < 2 && rng.chance(dpP)) {
               what = 'GDP';
               bl.gidp++;

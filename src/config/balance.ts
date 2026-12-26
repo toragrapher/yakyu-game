@@ -170,3 +170,15 @@ export const WEATHER = {
   seasideFactor: 1.5,
   hrPerWind: 0.02, // 追い風1m/秒ごとの本塁打の増加（向かい風は減少）
 };
+
+/**
+ * 守備位置・投手の役割の適性（0〜100。本職は100）：この値以上なら「守れる」。
+ * 下回ると、その試合だけ巧打・長打・走塁（投手は速球・制球・変化球）が、base ＋ 下回った分 × per だけ下がる
+ */
+export const FIT = { ok: 60, so: 40, base: 1.5, per: 0.15 } as const;
+/** 投手の役割の適性：先発 → 中継ぎ・抑え、抑え → 中継ぎは決まった値。先発は体力、抑えは速球と変化球の高い方で決まる（値 ＝ (能力 − 50) × slope ＋ at50） */
+export const ROLE_FIT = {
+  spToRp: 75, spToCl: 50, clToRp: 90,
+  toSp: { slope: 2, at50: 45, range: [15, 85] as [number, number] },
+  toCl: { slope: 2, at50: 35, range: [25, 85] as [number, number] },
+} as const;
