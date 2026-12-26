@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ROSTER_LIMIT } from '../src/config/league';
 import { autoPick, chooseMethod, finishFounding, startFounding, type NewTeamInput } from '../src/core/founding';
-import { closeYear, finishCamp, finishContracts, finishRoster, syncFirstYear } from '../src/core/offseason/offseason';
+import { autoActive, autoFa, closeYear, finishCamp, finishContracts, finishRoster, syncFirstYear } from '../src/core/offseason/offseason';
 import { advanceDays, createWorld } from '../src/core/season/advance';
 import { runPostseason } from '../src/core/season/postseason';
 import { autoFillTryout, openingShortfall, signTryout, tryoutCandidates, tryoutSigned, unsignTryout } from '../src/core/tryout';
@@ -75,6 +75,8 @@ describe('毎年の合同トライアウト', () => {
     w.players.filter((p) => p.teamId === w.userTeamId && p.mainPos === 'P').slice(0, 20).forEach((p) => { p.teamId = null; p.retired = true; });
     for (const c of Object.values(w.offseason!.contracts)) c.status = 'agreed';
     expect(finishContracts(w)).toBeNull();
+    autoFa(w);
+    autoActive(w);
     expect(w.tryout!.pool.length).toBeGreaterThan(0);
     expect(finishRoster(w)).not.toBeNull();
     autoFillTryout(w);

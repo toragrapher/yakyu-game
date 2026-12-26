@@ -1,6 +1,8 @@
 // 契約更改：希望額、提示、合意・決裂
 import { MAX_SALARY, MIN_SALARY_IKUSEI, MIN_SALARY_ROSTER } from '../../config/budget';
+import { FA_WISH_PREMIUM } from '../../config/fa';
 import { CONTRACT } from '../../config/contract';
+import { stayLimit } from '../fa';
 import type { Rng } from '../rng';
 import { salaryFor } from '../salary';
 import { era, holdPoints, ops } from '../season/stats';
@@ -26,9 +28,9 @@ function performance(w: World, p: Player): number {
 }
 
 /** 希望額（万円）：能力と在籍年数の相場 × その年の成績。今の年俸から大きく離れない */
-export function computeWish(w: World, p: Player): number {
+export function computeWish(w: World, p: Player, faRight = false): number {
   if (p.contract === 'ikusei') return MIN_SALARY_IKUSEI;
-  const market = salaryFor(p) * performance(w, p);
+  const market = salaryFor(p) * performance(w, p) * (faRight ? FA_WISH_PREMIUM : 1);
   const lo = p.salary * CONTRACT.wishMinRatio;
   const hi = p.salary * CONTRACT.wishMaxRatio + CONTRACT.wishMaxAdd;
   return round10(clamp(market, Math.max(MIN_SALARY_ROSTER, lo), Math.min(MAX_SALARY, hi)));
@@ -52,11 +54,12 @@ export function acceptChance(p: Player, offer: number, wish: number): number {
 }
 
 /** 提示する。結果を返す（合意・保留・決裂して退団） */
-export function offer(w: World, rng: Rng, talk: ContractTalk, amount: number): 'agreed' | 'refused' | 'left' {
+export function offer(w: World, rng: Rng, talk: ContractTalk, amount: number, faRight = false): 'agreed' | 'refused' | 'left' {
   const p = w.players.find((x) => x.id === talk.playerId)!;
   if (talk.status !== 'pending') return talk.status === 'agreed' ? 'agreed' : 'left';
   const amt = Math.max(minOffer(talk.current), round10(amount));
-  if (rng.chance(acceptChance(p, amt, talk.wish))) {
+  // FA権を持つ選手は、希望どおりの額でも他球団の評価を聞きたがることがある
+  if (rng.chance(Math.min(acceptChance(p, amt, talk.wish), faRight ? stayLimit(p) : 1))) {
     talk.status = 'agreed';
     talk.salary = amt;
     p.salary = amt;
@@ -68,6 +71,8 @@ export function offer(w: World, rng: Rng, talk: ContractTalk, amount: number): '
   p.attachment = Math.max(0, p.attachment - CONTRACT.attachmentDown);
   if (talk.refused >= CONTRACT.maxRefusals) {
     talk.status = 'left';
+    // FA権があれば退団ではなくFA宣言（この後のFA市場で行き先が決まる）
+    if (faRight) return 'left';
     p.teamId = null;
     p.retired = true;
     return 'left';

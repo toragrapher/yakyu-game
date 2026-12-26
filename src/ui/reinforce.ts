@@ -56,7 +56,7 @@ function candidateRow(w: World, d: DraftState, p: Player, canPick: boolean): str
 
 export function renderReinforce(el: HTMLElement): void {
   const w = app.world!;
-  const items: [typeof tab, string][] = [['draft', 'ドラフト'], ['contract', '契約更改'], ['trade', 'トレード'], ['foreign', '助っ人外国人'], ['scout', 'スカウト配置']];
+  const items: [typeof tab, string][] = [['draft', 'ドラフト'], ['contract', w.offseason?.phase === 'fa' ? 'FA' : w.offseason?.phase === 'active' ? '現役ドラフト' : w.offseason?.phase === 'roster' ? '戦力の整理' : '契約更改'], ['trade', 'トレード'], ['foreign', '助っ人外国人'], ['scout', 'スカウト配置']];
   const tabs = `<h1>補強</h1>
     <div class="teamtabs tabs-wrap" style="margin-bottom:10px">${items.map(([k, l]) => `<button class="${tab === k ? '' : 'sub'}" data-tab="${k}">${l}${k === 'contract' && w.offseason && w.offseason.phase !== 'camp' ? '<span class="nav-dot" style="top:2px;right:2px"></span>' : ''}${k === 'trade' && w.trade?.offers.length ? '<span class="nav-dot" style="top:2px;right:2px"></span>' : ''}</button>`).join('')}</div>
     ${rosterSummary(w)}`;

@@ -273,12 +273,48 @@ export interface ContractTalk {
   salary: number | null;
 }
 
+/** FA権を持つ選手の、元の球団・旧年俸・補償のランク */
+export interface FaInfo {
+  from: number;
+  salary: number;
+  rank: 'A' | 'B' | 'C';
+  /** 2度目以降のFA */
+  again: boolean;
+}
+
+/** FA市場 */
+export interface FaState {
+  /** 条件を出す → 補償 → 終わり */
+  phase: 'bid' | 'comp' | 'done';
+  list: { playerId: number; wish: number; status: 'open' | 'signed'; to: number | null; salary: number | null }[];
+  /** 自球団が出している条件（選手ID → 年俸） */
+  offers: Record<number, number>;
+  /** 残っている補償 */
+  due: { playerId: number; from: number; to: number }[];
+  /** 自球団のプロテクト */
+  protect?: number[];
+  log: string[];
+}
+
+/** 現役ドラフト */
+export interface ActiveDraftState {
+  /** 出す選手を決める → 投票 → 指名 → 終わり */
+  phase: 'list' | 'vote' | 'pick' | 'done';
+  /** 球団ごとの、出す選手 */
+  lists: Record<number, number[]>;
+  /** 球団ごとの、投票した選手 */
+  votes: Record<number, number>;
+  picks: { teamId: number; playerId: number; from: number }[];
+  /** 今の番の球団 */
+  turn: number | null;
+}
+
 /** オフシーズンの進み具合 */
 export interface OffseasonState {
   year: number;
   /** 球団設立の年（ドラフト → 戦力の整理 → キャンプ → 開幕。契約更改はない） */
   firstYear?: boolean;
-  phase: 'draft' | 'contracts' | 'roster' | 'camp';
+  phase: 'draft' | 'contracts' | 'fa' | 'active' | 'roster' | 'camp';
   awards: Award[];
   /** 引退した選手（名前と年齢・成績の要約） */
   retired: { name: string; teamId: number; age: number; note: string }[];
@@ -289,6 +325,10 @@ export interface OffseasonState {
   growth?: { playerId: number; name: string; before: number; after: number }[];
   /** AI球団が自由契約にした選手（合同トライアウトの候補になる） */
   cutIds?: number[];
+  /** FA権を持つ選手（年度を締めたときの年俸と補償のランク） */
+  faInfo?: Record<number, FaInfo>;
+  fa?: FaState;
+  active?: ActiveDraftState;
   /** 選手の扱いで離れたコア層のファン */
   fanLoss?: { text: string; lost: number }[];
 }

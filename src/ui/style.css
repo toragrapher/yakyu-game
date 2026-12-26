@@ -386,3 +386,6 @@ button.bc-go { display: block; width: 100%; margin-top: 12px; padding: 14px 0; f
 /* トレード */
 .tr-pick { width: 26px; height: 26px; flex: none; }
 .tr-sum { position: sticky; top: 0; z-index: 3; }
+
+/* FA権の印 */
+.fa-mark { display: inline-block; padding: 0 5px; border-radius: 3px; background: var(--gold); color: #1a1300; font-size: 11px; font-weight: 700; }

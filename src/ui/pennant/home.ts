@@ -252,9 +252,11 @@ function offseasonPanel(w: World): string {
       <button id="os-close" style="width:100%">${w.season.year}年度を締める</button>`;
   }
   if (off.phase === 'contracts') return `<p><b>契約更改</b>：自球団の選手と年俸を交渉します。</p><button id="go-contract" style="width:100%">契約更改へ（補強）</button>`;
+  if (off.phase === 'fa') return `<p><b>FA</b>：宣言した選手に条件を出し、補償を決めます。</p><button id="go-contract" style="width:100%">FAへ（補強）</button>`;
+  if (off.phase === 'active') return `<p><b>現役ドラフト</b>：各球団が選手を出し合い、1人ずつ獲ります。</p><button id="go-contract" style="width:100%">現役ドラフトへ（補強）</button>`;
   if (off.phase === 'roster') return w.offseason?.firstYear
     ? `<p><b>戦力の整理</b>：合同トライアウトで足りない選手を獲り、開幕に必要な人数をそろえます。</p><button id="go-contract" style="width:100%">戦力の整理へ（補強）</button>`
-    : `<p><b>戦力の整理</b>：支配下を70人以内にします（自由契約・育成からの昇格）。合同トライアウトで、自由契約の選手も獲れます。</p><button id="go-contract" style="width:100%">戦力の整理へ（補強）</button>`;
+    : `<p><b>戦力の整理</b>：支配下を70人以内にします（自由契約・育成からの昇格）。合同トライアウトのほか、トレードや助っ人の獲得もこの間にできます。</p><button id="go-contract" style="width:100%">戦力の整理へ（補強）</button>`;
   const funds = availableFunds(w);
   return `<p><b>キャンプ</b>：キャンプ地を選ぶと、全選手の能力が上がります。ランクが高いほど効果が大きく、費用もかかります。</p>
     <p class="small">使える資金：<b>${moneyLabel(funds)}</b></p>

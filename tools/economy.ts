@@ -2,7 +2,7 @@
 // 使い方： npx tsx tools/economy.ts omakase|expansion|tryout [年数] [シード]
 import { availableFunds, payroll } from '../src/core/finance';
 import { autoPick, chooseMethod, finishFounding, startFounding, type MemberMethod } from '../src/core/founding';
-import { closeYear, finishCamp, finishContracts, finishRoster, makeOffer, releasePlayer, userRosterCount } from '../src/core/offseason/offseason';
+import { autoActive, autoFa, closeYear, finishCamp, finishContracts, finishRoster, makeOffer, releasePlayer, userRosterCount } from '../src/core/offseason/offseason';
 import { overall } from '../src/core/ratings';
 import { advanceDays } from '../src/core/season/advance';
 import { runPostseason } from '../src/core/season/postseason';
@@ -42,6 +42,8 @@ for (let y = 0; y < years; y++) {
     if (r.result === 'left') left++;
   }
   finishContracts(w);
+  autoFa(w);
+  autoActive(w);
   autoFillTryout(w);
   while (userRosterCount(w).roster > 70) {
     releasePlayer(w, w.players.filter((p) => p.teamId === w.userTeamId && !p.retired && p.contract === 'roster').sort((a, b) => overall(a) - overall(b))[0].id);

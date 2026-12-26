@@ -4,7 +4,7 @@ import { ROSTER_LIMIT } from '../src/config/league';
 import { availableFunds } from '../src/core/finance';
 import { acceptChance, minOffer, offer } from '../src/core/offseason/contract';
 import {
-  closeYear, finishCamp, finishContracts, finishRoster, makeOffer, releasePlayer, runOffseasonAuto, shouldRetire, userRosterCount,
+  autoActive, autoFa, closeYear, finishCamp, finishContracts, finishRoster, makeOffer, releasePlayer, runOffseasonAuto, shouldRetire, userRosterCount,
 } from '../src/core/offseason/offseason';
 import { overall } from '../src/core/ratings';
 import { Rng } from '../src/core/rng';
@@ -97,8 +97,11 @@ describe('オフシーズン', () => {
     const w = toAfterDraft(4);
     closeYear(w);
     expect(finishContracts(w)).not.toBeNull(); // 交渉が残っている
-    for (const c of Object.values(w.offseason!.contracts)) makeOffer(w, c.playerId, c.wish);
+    // FA権を持つ選手は、希望額でも保留することがある（3回で宣言）
+    for (const c of Object.values(w.offseason!.contracts)) while (c.status === 'pending') makeOffer(w, c.playerId, c.wish);
     expect(finishContracts(w)).toBeNull();
+    autoFa(w);
+    autoActive(w);
     // AI球団は70人以内
     for (const t of w.teams.filter((x) => x.id !== w.userTeamId)) {
       expect(w.players.filter((p) => p.teamId === t.id && !p.retired && p.contract === 'roster').length).toBeLessThanOrEqual(ROSTER_LIMIT);

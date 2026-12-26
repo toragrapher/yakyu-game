@@ -4,7 +4,8 @@ import { OPENING_MIN, ROSTER_LIMIT } from '../config/league';
 import { annualCosts, availableFunds, expectedIncome, proratedPayroll, payroll } from '../core/finance';
 import { fullName, POS_LABEL, ROLE_LABEL } from '../core/labels';
 import { minOffer } from '../core/offseason/contract';
-import { demoteToIkusei, finishContracts, finishRoster, makeOffer, promoteIkusei, releasePlayer, userRosterCount } from '../core/offseason/offseason';
+import { bindMarketPhase, renderMarketPhase } from './fa';
+import { letDeclareFa, demoteToIkusei, finishContracts, finishRoster, makeOffer, promoteIkusei, releasePlayer, userRosterCount } from '../core/offseason/offseason';
 import { FAN_PENALTY, SEATS, type SeatKey } from '../config/gate';
 import { canChangePrices, defaultPrices, fansOf } from '../core/gate';
 import { overall } from '../core/ratings';
@@ -126,25 +127,27 @@ export function renderContractTab(w: World): string {
         <p><b>契約更改</b>　残り${pending.length}人 / ${talks.length}人</p>
         <p class="small">使える資金：<b>${moneyLabel(funds)}</b></p>
         <p class="muted small">希望額より低い提示は断られることがあります。断られるたびに愛着が下がり、<b>${CONTRACT.maxRefusals}回断られると退団</b>（自由契約）します。減額は1億円以下で25%、1億円超で40%までです。</p>
+        <p class="muted small"><b>FA権</b>の印がある選手は希望額が高く、希望どおりでも保留することがあります。3回断られるか「宣言を認める」を押すと、FAを宣言します。</p>
         <div class="row"><button class="sub" id="ct-all" ${pending.length ? '' : 'disabled'}>残り全員に希望額で提示</button>
         <button id="ct-done" ${pending.length ? 'disabled' : ''}>契約更改を終える</button></div>
       </div>
       <div class="card">${rows.map(({ c, p }) => {
         const val = offers.get(p.id) ?? c.wish;
-        const status = c.status === 'agreed' ? `<span class="win">合意 ${moneyLabel(c.salary!)}</span>` : c.status === 'left' ? '<span class="lose">決裂・退団</span>' : c.refused ? `<span class="lose">保留（${c.refused}回）</span>` : '';
+        const status = c.status === 'agreed' ? `<span class="win">合意 ${moneyLabel(c.salary!)}</span>` : c.status === 'left' ? `<span class="lose">${off.faInfo?.[p.id] ? 'FA宣言' : '決裂・退団'}</span>` : c.refused ? `<span class="lose">保留（${c.refused}回）</span>` : '';
         return `<div class="prow" style="flex-wrap:wrap">
-          <div class="grow"><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''} <span class="muted small">${posOf(p)} ${p.age}歳 総合${Math.round(overall(p))}</span> ${status}
+          <div class="grow"><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''} <span class="muted small">${posOf(p)} ${p.age}歳 総合${Math.round(overall(p))}</span>${off.faInfo?.[p.id] ? ` <span class="fa-mark">FA権・${off.faInfo[p.id].rank}</span>` : ''} ${status}
             <div class="small muted">${seasonLine(w, p)}</div>
             <div class="small">今 ${moneyLabel(c.current)} → 希望 <b>${moneyLabel(c.wish)}</b></div></div>
           ${c.status === 'pending' ? `<div class="row" style="width:100%;gap:4px;margin-top:4px">
             <input type="number" inputmode="numeric" data-offer="${p.id}" value="${val}" min="${minOffer(c.current)}" step="10" style="width:7em">万円
             <button class="sub" data-adj="${p.id}" data-rate="-0.1">-10%</button>
             <button class="sub" data-adj="${p.id}" data-rate="0">希望額</button>
-            <button data-send="${p.id}">提示</button>
+            <button data-send="${p.id}">提示</button>${off.faInfo?.[p.id] ? `<button class="sub" data-fa-let="${p.id}">宣言を認める</button>` : ''}
           </div>` : ''}
         </div>`;
       }).join('')}</div>`;
   }
+  if (off.phase === 'fa' || off.phase === 'active') return renderMarketPhase(w);
   if (off.phase === 'roster') {
     const mine = w.players.filter((p) => p.teamId === w.userTeamId && !p.retired);
     const cnt = userRosterCount(w);
@@ -170,6 +173,7 @@ export function renderContractTab(w: World): string {
 }
 
 export function bindContractTab(el: HTMLElement, w: World): void {
+  if (w.offseason?.phase === 'fa' || w.offseason?.phase === 'active') return bindMarketPhase(el, w);
   const on = (sel: string, ev: string, fn: (x: HTMLElement) => void) => el.querySelectorAll<HTMLElement>(sel).forEach((x) => x.addEventListener(ev, () => fn(x)));
   on('[data-offer]', 'change', (x) => offers.set(Number(x.dataset.offer), Number((x as HTMLInputElement).value)));
   on('[data-adj]', 'click', (b) => {
@@ -189,7 +193,7 @@ export function bindContractTab(el: HTMLElement, w: World): void {
     if ('error' in r) alert(r.error);
     else if (r.result === 'agreed') alert(`${fullName(p)}と${moneyLabel(w.offseason!.contracts[id].salary!)}で合意しました`);
     else if (r.result === 'refused') alert(`${fullName(p)}は納得しませんでした（保留）`);
-    else alert(`${fullName(p)}との交渉は決裂し、退団しました`);
+    else alert(w.offseason!.faInfo?.[id] ? `${fullName(p)}はFAを宣言しました` : `${fullName(p)}との交渉は決裂し、退団しました`);
     app.refresh();
   });
   on('#ct-all', 'click', () => {
@@ -202,6 +206,13 @@ export function bindContractTab(el: HTMLElement, w: World): void {
         break;
       }
     }
+    app.refresh();
+  });
+  on('[data-fa-let]', 'click', (b) => {
+    const id = Number(b.dataset.faLet);
+    if (!confirm(`${fullName(w.players.find((x) => x.id === id)!)}のFA宣言を認めますか？（このあとのFAで、残留の条件は出せます）`)) return;
+    const why = letDeclareFa(w, id);
+    if (why) alert(why);
     app.refresh();
   });
   on('#ct-done', 'click', () => {

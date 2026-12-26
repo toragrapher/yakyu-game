@@ -74,6 +74,11 @@ export interface Player {
   career: Career;
   proYears: number; // プロ在籍年数
   firstTeamDays: number; // 一軍登録日数の累計
+  /** FA権の日数の累計（1年に数える上限あり）と、前に年度を締めたときの firstTeamDays */
+  faDays?: number;
+  faMark?: number;
+  /** FA宣言した回数 */
+  faCount?: number;
   draftTeamId: number | null; // ドラフトで入団した球団
   teamId: number | null; // 所属球団（null＝無所属）
   level: Level;
