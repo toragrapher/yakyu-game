@@ -1,8 +1,9 @@
 // テスト用：ドラフトや球団設立の年を自動で進める
 import { ROSTER_LIMIT } from '../src/config/league';
-import { advanceDraft, available, beginRound1, currentTeam, drawLottery, submitRound1, userPass, userPick } from '../src/core/draft';
+import { advanceDraft, available, beginRound1, currentTeam, drawLottery, passRound1, submitRound1, userPass, userPick } from '../src/core/draft';
 import { finishCamp, finishRoster, releasePlayer, syncFirstYear, userRosterCount } from '../src/core/offseason/offseason';
 import { overall, potentialOverall } from '../src/core/ratings';
+import { availableFunds } from '../src/core/finance';
 import type { World } from '../src/core/season/types';
 import { autoFillTryout } from '../src/core/tryout';
 
@@ -15,12 +16,15 @@ export function playDraft(w: World, n: number, m: number): void {
     if (d.lottery) {
       const used = new Set(Object.values(d.lottery.choices));
       drawLottery(w, [...Array(d.lottery.teams.length).keys()].find((x) => !used.has(x))!);
-    } else if (d.phase === 'round1') submitRound1(w, d.round1Pending.includes(w.userTeamId) ? best() : null);
+    } else if (d.phase === 'round1') {
+      const mine = d.round1Pending.includes(w.userTeamId);
+      // お金が足りなければ1位指名を見送る
+      if (submitRound1(w, mine ? best() : null) && mine) passRound1(w);
+    }
     else if (currentTeam(d) === w.userTeamId) {
       const ik = d.phase === 'ikusei';
       const have = d.picks.filter((x) => x.teamId === w.userTeamId && x.ikusei === ik).length;
-      if (have < (ik ? m : n)) userPick(w, best());
-      else userPass(w);
+      if (have >= (ik ? m : n) || userPick(w, best())) userPass(w);
     } else advanceDraft(w);
   }
 }
@@ -34,6 +38,8 @@ export function completeFirstYear(w: World, siteId = 'kagoshima'): void {
     const worst = w.players.filter((p) => p.teamId === w.userTeamId && !p.retired && p.contract === 'roster').sort((a, b) => overall(a) - overall(b))[0];
     releasePlayer(w, worst.id);
   }
-  const why = finishRoster(w) ?? finishCamp(w, siteId);
+  // 資金が足りなければ、費用の安い地元でキャンプを行う
+  const site = availableFunds(w) >= 15000 ? siteId : 'home-farm';
+  const why = finishRoster(w) ?? finishCamp(w, site);
   if (why) throw new Error(why);
 }

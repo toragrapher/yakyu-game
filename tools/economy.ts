@@ -1,0 +1,52 @@
+// 検証ツール：自球団を自動で運営して何年か続け、資金の流れを確かめる
+// 使い方： npx tsx tools/economy.ts omakase|expansion|tryout [年数] [シード]
+import { availableFunds, payroll } from '../src/core/finance';
+import { autoPick, chooseMethod, finishFounding, startFounding, type MemberMethod } from '../src/core/founding';
+import { closeYear, finishCamp, finishContracts, finishRoster, makeOffer, releasePlayer, userRosterCount } from '../src/core/offseason/offseason';
+import { overall } from '../src/core/ratings';
+import { advanceDays } from '../src/core/season/advance';
+import { runPostseason } from '../src/core/season/postseason';
+import { standingsTable } from '../src/core/season/standings';
+import { autoFillTryout } from '../src/core/tryout';
+import { completeFirstYear, playDraft } from '../tests/helpers';
+
+const method = (process.argv[2] ?? 'expansion') as MemberMethod;
+const years = Number(process.argv[3] ?? 4);
+const seed = Number(process.argv[4] ?? 11);
+const oku = (n: number) => (n / 10000).toFixed(1).padStart(6);
+const f = startFounding(seed, 2027, { teamCounts: [6, 6], games: null, interleague: { mode: 'period', games: 18 }, dh: [true, true], postseason: { teams: [3, 3], advantage: true } }, 0, {
+  name: '湘南シーガルズ', shortName: '湘南', homePref: '神奈川県',
+  stadium: { name: '湘南スタジアム', size: 'normal', fence: 'normal', terrace: false, dome: false, turf: 'natural', seaside: true },
+  logo: { shape: 'shield', motif: 'wave', text: 'S', main: '#0b3d91', sub: '#f2a900' }, colorMain: '#0b3d91', colorSub: '#f2a900',
+});
+chooseMethod(f, method);
+if (method !== 'omakase') autoPick(f);
+const w = finishFounding(f);
+console.log(`${method}：設立時 残高${oku(w.finance!.balance)}億 使える${oku(availableFunds(w))}億 年俸${oku(payroll(w))}億`);
+completeFirstYear(w);
+for (let y = 0; y < years; y++) {
+  const open = `開幕 残高${oku(w.finance!.balance)} 使える${oku(availableFunds(w))} 年俸${oku(payroll(w))}`;
+  advanceDays(w, 99999);
+  const s = w.season.standings.first[w.userTeamId];
+  const rank = standingsTable(w, 'first', w.teams.find((t) => t.id === w.userTeamId)!.league).findIndex((r) => r.teamId === w.userTeamId) + 1;
+  runPostseason(w);
+  const before = w.finance!.balance;
+  playDraft(w, 5, 1);
+  const picks = w.draft!.picks.filter((x) => x.teamId === w.userTeamId).length;
+  closeYear(w);
+  const closed = w.finance!.balance;
+  let left = 0;
+  for (const c of Object.values(w.offseason!.contracts)) {
+    let r = makeOffer(w, c.playerId, c.wish);
+    while ('error' in r || r.result === 'refused') r = makeOffer(w, c.playerId, Math.min(c.wish, c.current));
+    if (r.result === 'left') left++;
+  }
+  finishContracts(w);
+  autoFillTryout(w);
+  while (userRosterCount(w).roster > 70) {
+    releasePlayer(w, w.players.filter((p) => p.teamId === w.userTeamId && !p.retired && p.contract === 'roster').sort((a, b) => overall(a) - overall(b))[0].id);
+  }
+  const why = finishRoster(w) ?? finishCamp(w, availableFunds(w) > 15000 ? 'kagoshima' : 'home-farm');
+  console.log(`${w.season.year - 1}年 ${open}｜${s.w}勝${s.l}敗 ${rank}位｜締める前${oku(before)} 後${oku(closed)}｜指名${picks} 決裂${left}${why ? `｜止まった：${why}` : ''}`);
+  if (why) break;
+}

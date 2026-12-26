@@ -1,7 +1,7 @@
 // 補強画面の「契約更改」と「お金」のタブ
 import { CONTRACT } from '../config/contract';
 import { OPENING_MIN, ROSTER_LIMIT } from '../config/league';
-import { availableFunds, payroll } from '../core/finance';
+import { annualCosts, availableFunds, expectedIncome, proratedPayroll, payroll } from '../core/finance';
 import { fullName, POS_LABEL, ROLE_LABEL } from '../core/labels';
 import { minOffer } from '../core/offseason/contract';
 import { demoteToIkusei, finishContracts, finishRoster, makeOffer, promoteIkusei, releasePlayer, userRosterCount } from '../core/offseason/offseason';
@@ -89,9 +89,13 @@ export function renderMoneyTab(w: World): string {
   return `
     <div class="card">
       <div class="row" style="justify-content:space-between"><span>残高</span><b class="big">${moneyLabel(f.balance)}</b></div>
-      <div class="row small" style="justify-content:space-between"><span>選手の年俸総額</span><span>${moneyLabel(payroll(w))}</span></div>
-      <div class="row small" style="justify-content:space-between"><span>使える資金（年俸と運営費の見込みを引いた額）</span><b>${moneyLabel(availableFunds(w))}</b></div>
-      <p class="muted small">年俸と運営費は年度を締めるときに払います。ドラフトの契約金とキャンプの費用は、そのときに払います。入場料などの収入は第2段階で追加します。</p>
+      <table class="box" style="margin-top:6px">
+        <tr><td class="tl">これから入る見込みの収入</td><td class="win">+${moneyLabel(expectedIncome(w))}</td></tr>
+        <tr><td class="tl">選手の年俸</td><td class="lose">−${moneyLabel(w.offseason ? payroll(w) : proratedPayroll(w, true))}</td></tr>
+        ${annualCosts(w).map((x) => `<tr><td class="tl">${x.label}</td><td class="lose">−${moneyLabel(x.amount)}</td></tr>`).join('')}
+      </table>
+      <div class="row" style="justify-content:space-between;margin-top:6px"><span>使える資金</span><b class="${availableFunds(w) < 0 ? 'lose' : ''}">${moneyLabel(availableFunds(w))}</b></div>
+      <p class="muted small">使える資金は、残高に見込みの収入を足し、これから払う年俸と費用を引いた額です（残高は超えません）。見込みの収入は、残りのホームゲームの黒字を控えめに見た額と、スポンサーの基本額です。年俸と費用は年度を締めるときに払い、契約金・工事費・キャンプの費用はそのときに払います。</p>
     </div>
     ${gateSection(w)}
     ${years.map((y) => {

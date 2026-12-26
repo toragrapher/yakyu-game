@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { ROSTER_LIMIT } from '../src/config/league';
 import { autoPick, chooseMethod, finishFounding, startFounding, type NewTeamInput } from '../src/core/founding';
-import { finishRoster, syncFirstYear } from '../src/core/offseason/offseason';
+import { closeYear, finishCamp, finishContracts, finishRoster, syncFirstYear } from '../src/core/offseason/offseason';
+import { advanceDays, createWorld } from '../src/core/season/advance';
+import { runPostseason } from '../src/core/season/postseason';
 import { autoFillTryout, openingShortfall, signTryout, tryoutCandidates, tryoutSigned, unsignTryout } from '../src/core/tryout';
 import type { LeagueConfig } from '../src/core/types';
 import { playDraft } from './helpers';
@@ -59,5 +61,26 @@ describe('合同トライアウト（初年度の戦力の整理）', () => {
       expect(left.every((p) => p.retired)).toBe(true);
       expect(w.tryout).toBeUndefined();
     }
+  });
+});
+
+describe('毎年の合同トライアウト', () => {
+  it('人数が足りない球団でも、2年目以降の開幕にたどり着ける', () => {
+    const w = createWorld(21, { teamCounts: [6, 6], games: null, interleague: { mode: 'period', games: 18 }, dh: [true, true], postseason: { teams: [3, 3], advantage: true } }, 2027);
+    advanceDays(w, 99999);
+    runPostseason(w);
+    playDraft(w, 2, 0);
+    closeYear(w);
+    // 投手を大きく減らして、交渉をすべて終える
+    w.players.filter((p) => p.teamId === w.userTeamId && p.mainPos === 'P').slice(0, 20).forEach((p) => { p.teamId = null; p.retired = true; });
+    for (const c of Object.values(w.offseason!.contracts)) c.status = 'agreed';
+    expect(finishContracts(w)).toBeNull();
+    expect(w.tryout!.pool.length).toBeGreaterThan(0);
+    expect(finishRoster(w)).not.toBeNull();
+    autoFillTryout(w);
+    expect(finishRoster(w)).toBeNull();
+    expect(finishCamp(w, 'home-farm')).toBeNull();
+    expect(w.tryout).toBeUndefined();
+    expect(w.season.year).toBe(2028);
   });
 });

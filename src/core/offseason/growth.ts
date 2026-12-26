@@ -1,10 +1,11 @@
 // 成長と衰え（年に1回、年度を締めるときに計算する。design.md 4.3）
 import { PEAK_AGES } from '../../config/generate';
 import {
-  COACH_FACTOR, DECLINE_BASE, DECLINE_FACTOR, DECLINE_PER_YEAR, FACILITY_FACTOR, FARM_WEIGHT, FULL_IP_RELIEVER,
+  DECLINE_BASE, DECLINE_FACTOR, DECLINE_PER_YEAR, FARM_WEIGHT, FULL_IP_RELIEVER,
   FULL_IP_STARTER, FULL_PA, GAIN_AT_PEAK, GAIN_BEFORE_PEAK, GROWTH_NOISE, PEAK_SD, PERF_MAX, PERF_MIN, PLAY_MAX,
   PLAY_MIN, STEADY_FACTOR,
 } from '../../config/growth';
+import { facilityGrowth } from '../facilities';
 import type { Rng } from '../rng';
 import { era, ops } from '../season/stats';
 import type { World } from '../season/types';
@@ -41,12 +42,12 @@ export function perfFactor(w: World, p: Player): number {
   return clamp(1 + (ops(f.bat) - 0.7) * 1.0 * trust, PERF_MIN, PERF_MAX);
 }
 
-/** 1つの能力の1年の変化量 */
-export function abilityDelta(rng: Rng, p: Player, key: string, play: number, perf: number): number {
+/** 1つの能力の1年の変化量（boost は施設などによる伸びの倍率） */
+export function abilityDelta(rng: Rng, p: Player, key: string, play: number, perf: number, boost = 1): number {
   const [peakStart, peakEnd] = PEAK_AGES[p.growthType];
   const steady = p.growthType === 'steady' ? STEADY_FACTOR : 1;
   const noise = Math.max(0, 1 + rng.normal(0, GROWTH_NOISE));
-  if (p.age < peakStart) return GAIN_BEFORE_PEAK * steady * play * perf * COACH_FACTOR * FACILITY_FACTOR * noise;
+  if (p.age < peakStart) return GAIN_BEFORE_PEAK * steady * play * perf * boost * noise;
   if (p.age <= peakEnd) return rng.normal(GAIN_AT_PEAK, PEAK_SD) * (play >= 1 ? 1 : 0.8);
   const years = p.age - peakEnd;
   return -(DECLINE_BASE + DECLINE_PER_YEAR * (years - 1)) * (DECLINE_FACTOR[key] ?? 1) * steady * noise;
@@ -57,9 +58,10 @@ export function applyGrowth(w: World, rng: Rng, players: Player[]): void {
   for (const p of players) {
     const play = playFactor(w, p);
     const perf = perfFactor(w, p);
+    const boost = facilityGrowth(w, p);
     const apply = (cur: Record<string, number>, cap: Record<string, number>, keys: string[]) => {
       for (const k of keys) {
-        const d = abilityDelta(rng, p, k, play, perf);
+        const d = abilityDelta(rng, p, k, play, perf, boost);
         const next = cur[k] + d;
         // 伸びるときは能力上限まで、衰えるときは下限1まで
         cur[k] = Math.round(clamp(d > 0 ? Math.min(next, Math.max(cur[k], cap[k])) : next, 1, 100));

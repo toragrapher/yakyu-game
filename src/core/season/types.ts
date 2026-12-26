@@ -1,4 +1,5 @@
 // ペナントの状態（セーブするデータ）
+import type { FacilityKey } from '../../config/facilities';
 import type { SeatKey } from '../../config/gate';
 import type { LineupPos } from '../sim/types';
 import type { LeagueConfig, Player, Schedule, Tactics, Team } from '../types';
@@ -168,6 +169,10 @@ export interface SeasonState {
   streak?: Record<number, number>;
   /** シーズン途中で入団した選手が、入団したときにその球団が消化していた試合数（年俸の日割り用） */
   joinedAt?: Record<number, number>;
+  /** シーズン途中で自球団を出た選手に、期末に払う年俸（在籍した試合数の日割り。万円） */
+  leftPay?: number;
+  /** 球場運営費を年額で払い始めたときの消化試合数（古いセーブの途中の年だけ。それまでは試合ごとの費用に含まれていた） */
+  stadiumFrom?: number;
 }
 
 /** ドラフトの候補ごとのスカウト情報 */
@@ -277,6 +282,8 @@ export interface OffseasonState {
   contracts: Record<number, ContractTalk>;
   /** 自由契約にした選手 */
   released: { name: string; teamId: number }[];
+  /** AI球団が自由契約にした選手（合同トライアウトの候補になる） */
+  cutIds?: number[];
   /** 選手の扱いで離れたコア層のファン */
   fanLoss?: { text: string; lost: number }[];
 }
@@ -285,6 +292,14 @@ export interface OffseasonState {
 export interface Finance {
   balance: number;
   ledger: { year: number; label: string; amount: number }[];
+}
+
+/** 自球団の運営（施設など） */
+export interface ClubState {
+  /** 施設のレベル（1〜5） */
+  facilities: Record<FacilityKey, number>;
+  /** 今年のレベルの合計と日数（年度末の成長に、その年の平均レベルを使う） */
+  facilityAcc: { days: number; sum: Record<FacilityKey, number> };
 }
 
 export interface World {
@@ -308,8 +323,10 @@ export interface World {
   history?: YearRecord[];
   /** 自球団のお金 */
   finance?: Finance;
-  /** 初年度のストーブリーグの合同トライアウト（候補の選手ID。獲った選手もここに残し、戦力の整理を終えるまで取り消せる） */
+  /** ストーブリーグの合同トライアウト（候補の選手ID。獲った選手もここに残し、戦力の整理を終えるまで取り消せる） */
   tryout?: { pool: number[]; signed: number[] };
+  /** 自球団の運営（施設など） */
+  club?: ClubState;
   /** 球団ごとのファン */
   fans?: Record<number, Fans>;
   /** 自球団のチケットの値段（円） */

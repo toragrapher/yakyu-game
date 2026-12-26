@@ -31,10 +31,6 @@ export const FULL_IP_RELIEVER = 55;
 export const PERF_MIN = 0.85;
 export const PERF_MAX = 1.2;
 
-/** コーチと施設の効果（第1段階は1.0） */
-export const COACH_FACTOR = 1.0;
-export const FACILITY_FACTOR = 1.0;
-
 /** 引退：総合の値が低い（年齢ごとの下限）または、総合の下がり方が大きい */
 export const RETIRE_LOW_OVERALL: readonly [number, number][] = [
   // [この年齢以上で, 総合がこの値未満なら引退]

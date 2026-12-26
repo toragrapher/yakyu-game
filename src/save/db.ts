@@ -1,5 +1,6 @@
 // セーブ：端末の中（IndexedDB）に保存する。サーバーは使わない
 import type { World } from '../core/season/types';
+import { upgradeWorld } from '../core/upgrade';
 
 const DB_NAME = 'yakyu-game';
 const STORE = 'saves';
@@ -120,5 +121,6 @@ async function moveOldSave(): Promise<void> {
 /** 古い形のセーブを今の形に直す（今は版1だけ） */
 function migrate(rec: SaveRecord): SaveRecord {
   if (rec.version > SAVE_VERSION) throw new Error('新しい版のアプリで作られたセーブです。アプリを最新にしてください');
+  upgradeWorld(rec.world);
   return rec;
 }

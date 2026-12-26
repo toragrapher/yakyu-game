@@ -14,13 +14,14 @@ export const SALARY_SCALE = 8.5;
 /** プロ1〜3年目は相場より低い（年数ごとの倍率） */
 export const ROOKIE_SALARY_FACTOR: readonly number[] = [0.35, 0.5, 0.7];
 
-/** 運営費（コーチ給与・スカウト費・遠征費などをまとめた1年分。万円） */
-export const OPERATING_COST = 120000;
-/** 初年度の支給額 ＝ 必要資金 × この倍率（design.md 7.0） */
-export const INITIAL_GRANT_RATE = 1.1;
-/** 初年度の必要資金に入れる、ドラフト契約金の見込み（万円）と昇給の見込み（年俸総額に対する割合） */
-export const DRAFT_COST_ESTIMATE = 32000;
-export const RAISE_ESTIMATE_RATE = 0.05;
+/** 初期資金：オーナーが初年度に出す額（万円。2026-12-26 決定） */
+export const INITIAL_FUNDS = 150000;
+/** 遠征費・事務費（1年分。万円） */
+export const TRAVEL_OFFICE_COST = 50000;
+/** 球場運営費（1年分。万円）：球場の使用料・芝の手入れ・光熱費など、試合数によらずかかる分 */
+export const STADIUM_COST = 210000;
+/** 使える資金に数える、これからのホームゲームの黒字の見込み（控えめに見るための倍率） */
+export const GATE_FORECAST_RATE = 0.95;
 
 /** スポンサー収益（万円）：基本額＋順位＋ポストシーズン＋スター選手 */
 export const SPONSOR_BASE = 20000;

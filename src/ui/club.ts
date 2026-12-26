@@ -1,0 +1,68 @@
+// 球団の画面：施設・お金
+import { FACILITIES, FACILITY_MAX, RUNNING_COST, UPGRADE_COST, type FacilityKey } from '../config/facilities';
+import { downgradeFacility, facilityCost, facilityLevel, upgradeFacility } from '../core/facilities';
+import { availableFunds } from '../core/finance';
+import type { World } from '../core/season/types';
+import { app } from './app';
+import { bindMoneyTab, renderMoneyTab } from './contracts';
+import { moneyLabel } from './money';
+
+type ClubTab = 'facility' | 'money';
+let tab: ClubTab = 'facility';
+
+/** ほかの画面から、開くタブを指定する */
+export function openClubTab(t: ClubTab): void {
+  tab = t;
+}
+
+function facilityTab(w: World): string {
+  const card = (key: FacilityKey) => {
+    const f = FACILITIES.find((x) => x.key === key)!;
+    const lv = facilityLevel(w, key);
+    const top = lv >= FACILITY_MAX;
+    return `<div class="card fac">
+      <div class="fac-head"><div><b>${f.name}</b><div class="muted small">${f.note}</div></div>
+        <div class="fac-lv" aria-label="レベル${lv}">Lv<b>${lv}</b></div></div>
+      <div class="fac-bar">${Array.from({ length: FACILITY_MAX }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="small">今：${f.effect[lv - 1]}</div>
+      ${top ? '' : `<div class="small muted">次：${f.effect[lv]}</div>`}
+      <div class="small muted">運用費 年${moneyLabel(RUNNING_COST[lv - 1])}${top ? '' : ` → ${moneyLabel(RUNNING_COST[lv])}`}</div>
+      <div class="row fac-btns">
+        ${top ? '<span class="muted small">最高のレベルです</span>' : `<button data-up="${key}">上げる（工事費 ${moneyLabel(UPGRADE_COST[lv - 1])}）</button>`}
+        ${lv > 1 ? `<button class="sub" data-down="${key}">下げる</button>` : ''}
+      </div>
+    </div>`;
+  };
+  return `<div class="card">
+      <div class="row" style="justify-content:space-between"><span>使える資金</span><b class="big">${moneyLabel(availableFunds(w))}</b></div>
+      <div class="row small" style="justify-content:space-between"><span>施設の運用費の合計</span><span>年${moneyLabel(facilityCost(w))}</span></div>
+      <p class="muted small">工事費はその場で払い、効果はすぐに出ます。選手の伸びは年度の終わりに、その年の平均のレベルで決まります。レベルを下げると運用費は減りますが、工事費は戻りません。</p>
+    </div>
+    ${FACILITIES.map((f) => card(f.key)).join('')}`;
+}
+
+export function renderClub(el: HTMLElement): void {
+  const w = app.world!;
+  const items: [ClubTab, string][] = [['facility', '施設'], ['money', 'お金']];
+  el.innerHTML = `<h1>球団</h1>
+    <div class="teamtabs" style="margin-bottom:10px">${items.map(([k, l]) => `<button class="${tab === k ? '' : 'sub'}" data-tab="${k}">${l}</button>`).join('')}</div>
+    ${tab === 'facility' ? facilityTab(w) : renderMoneyTab(w)}`;
+  const on = (sel: string, fn: (b: HTMLElement) => void) => el.querySelectorAll<HTMLElement>(sel).forEach((b) => b.addEventListener('click', () => fn(b)));
+  on('[data-tab]', (b) => { tab = b.dataset.tab as ClubTab; app.refresh(); });
+  if (tab === 'money') bindMoneyTab(el, w);
+  const nameOf = (k: string) => FACILITIES.find((f) => f.key === k)!.name;
+  on('[data-up]', (b) => {
+    const key = b.dataset.up as FacilityKey;
+    if (!confirm(`${nameOf(key)}のレベルを上げますか？（工事費 ${moneyLabel(UPGRADE_COST[facilityLevel(w, key) - 1])}）`)) return;
+    const why = upgradeFacility(w, key);
+    if (why) alert(why);
+    app.refresh();
+  });
+  on('[data-down]', (b) => {
+    const key = b.dataset.down as FacilityKey;
+    if (!confirm(`${nameOf(key)}のレベルを1つ下げますか？（工事費は戻りません）`)) return;
+    const why = downgradeFacility(w, key);
+    if (why) alert(why);
+    app.refresh();
+  });
+}

@@ -1,9 +1,10 @@
 // 自球団のお金（design.md 7.0）：初年度の支給、ドラフト契約金・キャンプ費用の支払い、決算とスポンサー収益
 import {
-  DRAFT_COST_ESTIMATE, INITIAL_GRANT_RATE, OPERATING_COST, RAISE_ESTIMATE_RATE, SPONSOR_BASE, SPONSOR_CHAMPION,
-  SPONSOR_LEAGUE_WIN, SPONSOR_PER_STAR, SPONSOR_PER_TITLE, SPONSOR_POSTSEASON, SPONSOR_RANK_BONUS, SPONSOR_STAR_OVERALL,
+  GATE_FORECAST_RATE, INITIAL_FUNDS, SPONSOR_BASE, SPONSOR_CHAMPION, SPONSOR_LEAGUE_WIN, SPONSOR_PER_STAR, SPONSOR_PER_TITLE,
+  SPONSOR_POSTSEASON, SPONSOR_RANK_BONUS, SPONSOR_STAR_OVERALL, STADIUM_COST, TRAVEL_OFFICE_COST,
 } from '../config/budget';
-import { ROSTER_TEMPLATE } from '../config/generate';
+import { facilityCost } from './facilities';
+import { estimateGateNet } from './gate';
 import { overall } from './ratings';
 import { standingsTable } from './season/standings';
 import type { Award, Finance, World } from './season/types';
@@ -13,28 +14,10 @@ export function payroll(w: World): number {
   return w.players.filter((p) => p.teamId === w.userTeamId && !p.retired).reduce((s, p) => s + p.salary, 0);
 }
 
-/** 初年度の支給額（必要資金 × 1.1） */
-export function initialGrant(w: World): number {
-  const pr = payroll(w);
-  return Math.round((pr + DRAFT_COST_ESTIMATE + pr * RAISE_ESTIMATE_RATE + OPERATING_COST + fillEstimate(w)) * INITIAL_GRANT_RATE);
-}
-
-/** 補強の見込み：基本人数（支配下）に足りない人数を、合同トライアウトの候補の平均年俸で埋めた場合の年俸 */
-function fillEstimate(w: World): number {
-  if (!w.tryout?.pool.length) return 0;
-  const base = ROSTER_TEMPLATE.reduce((s, t) => s + t.count, 0);
-  const have = w.players.filter((p) => p.teamId === w.userTeamId && !p.retired && p.contract === 'roster').length;
-  const pool = new Set(w.tryout.pool);
-  const cands = w.players.filter((p) => pool.has(p.id));
-  const avg = cands.reduce((s, p) => s + p.salary, 0) / cands.length;
-  return Math.round(Math.max(0, base - have) * avg);
-}
-
 /** お金の記録を始める（自球団があるときだけ） */
 export function initFinance(w: World): void {
   if (!w.teams.some((t) => t.id === w.userTeamId) || w.finance) return;
-  const grant = initialGrant(w);
-  w.finance = { balance: grant, ledger: [{ year: w.season.year, label: 'オーナーからの初年度資金', amount: grant }] };
+  w.finance = { balance: INITIAL_FUNDS, ledger: [{ year: w.season.year, label: 'オーナーからの初年度資金', amount: INITIAL_FUNDS }] };
 }
 
 /** 入出金を記録する（amount は入金がプラス、支払いがマイナス） */
@@ -76,7 +59,7 @@ export function proratedPayroll(w: World, upToEnd = false): number {
     const games = Math.max(0, played - (joined[p.id] ?? 0));
     sum += (p.salary * games) / total;
   }
-  return Math.round(sum);
+  return Math.round(sum + (w.season.leftPay ?? 0));
 }
 
 /** シーズン途中に入団した選手を記録する（獲得・トレードなど。契約金はその場で払い、年俸は日割りで期末に払う） */
@@ -85,19 +68,46 @@ export function registerJoin(w: World, playerId: number, teamId: number): void {
   (w.season.joinedAt ??= {})[playerId] = st ? st.w + st.l + st.t : 0;
 }
 
-/**
- * これから払う支出の見込み：シーズン中は今年の年俸（日割りでシーズン最後までの見込み）と運営費、
- * オフシーズンは来年の年俸総額と運営費
- */
-export function pendingCosts(w: World): number {
-  if (w.offseason) return payroll(w) + OPERATING_COST;
-  return proratedPayroll(w, true) + OPERATING_COST;
+/** 選手がシーズン途中で自球団を出たとき：在籍した分の年俸を、期末に払う分として残す（teamId を変える前に呼ぶ） */
+export function registerLeave(w: World, playerId: number): void {
+  const p = w.players.find((x) => x.id === playerId);
+  if (!p || p.teamId !== w.userTeamId || w.offseason) return;
+  const games = Math.max(0, teamGamesPlayed(w) - (w.season.joinedAt?.[playerId] ?? 0));
+  w.season.leftPay = (w.season.leftPay ?? 0) + (p.salary * games) / w.season.schedule.games;
 }
 
-/** 使える資金 ＝ 残高 − これから払う年俸と運営費の見込み */
+/** 選手の年俸のほかに、1年にかかる費用の内訳（年度を締めるときに払う） */
+export function annualCosts(w: World): { label: string; amount: number }[] {
+  // 古いセーブの途中の年は、球場運営費のうち、もう試合ごとに払った分を除く
+  const from = w.offseason ? 0 : (w.season.stadiumFrom ?? 0);
+  const stadium = Math.round(STADIUM_COST * (1 - from / w.season.schedule.games));
+  return [
+    { label: '球場運営費', amount: stadium },
+    { label: '球団施設の運用費', amount: facilityCost(w) },
+    { label: '遠征費・事務費', amount: TRAVEL_OFFICE_COST },
+  ].filter((x) => x.amount > 0);
+}
+
+/** これから入る収入の見込み（残りのホームゲームの黒字と、スポンサーの基本額） */
+export function expectedIncome(w: World): number {
+  const s = w.season;
+  const me = w.userTeamId;
+  // オフシーズンに入ったら、次のシーズン（全試合の半分がホーム）で考える
+  const homeGames = w.offseason
+    ? Math.floor(s.schedule.games / 2)
+    : s.schedule.days.slice(s.dayIndex).reduce((n, d) => n + d.games.filter((g) => g.homeId === me).length, 0);
+  return Math.round(Math.max(0, estimateGateNet(w, me)) * homeGames * GATE_FORECAST_RATE) + SPONSOR_BASE;
+}
+
+/** これから払う支出の見込み：年俸（シーズン中は日割りでシーズン最後まで）と、年間の費用 */
+export function pendingCosts(w: World): number {
+  return (w.offseason ? payroll(w) : proratedPayroll(w, true)) + annualCosts(w).reduce((a, x) => a + x.amount, 0);
+}
+
+/** 使える資金 ＝ 残高 ＋ これから入る見込みの収入 − これから払う年俸と費用（手元の残高は超えない） */
 export function availableFunds(w: World): number {
   if (!w.finance) return Infinity;
-  return w.finance.balance - pendingCosts(w);
+  return Math.min(w.finance.balance, w.finance.balance + expectedIncome(w) - pendingCosts(w));
 }
 
 export function canAfford(w: World, cost: number): boolean {
@@ -124,11 +134,11 @@ export function sponsorIncome(w: World, awards: Award[], teamId = w.userTeamId):
   return items;
 }
 
-/** 決算：年俸と運営費を払い、スポンサー収益を受け取る */
+/** 決算：年俸と年間の費用を払い、スポンサー収益を受け取る */
 export function settleYear(w: World, awards: Award[]): void {
   if (!w.finance) return;
   pay(w, '選手の年俸（所属した試合数で日割り）', -proratedPayroll(w));
-  pay(w, '運営費', -OPERATING_COST);
+  for (const x of annualCosts(w)) pay(w, x.label, -x.amount);
   for (const x of sponsorIncome(w, awards)) pay(w, x.label, x.amount);
 }
 

@@ -17,7 +17,7 @@ export function applyCamp(w: World, rng: Rng, teamId: number, siteId: string): s
   if (!site) return 'キャンプ地が見つかりません';
   const { cost, mult } = CAMP_RANKS[site.rank];
   if (teamId === w.userTeamId) {
-    if (!canAfford(w, cost)) return 'お金が足りません';
+    if (site.rank !== 'C' && !canAfford(w, cost)) return 'お金が足りません';
     pay(w, `キャンプ（${site.name}）`, -cost);
   }
   for (const p of w.players.filter((x) => x.teamId === teamId && !x.retired)) {

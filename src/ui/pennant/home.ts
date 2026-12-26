@@ -252,20 +252,20 @@ function offseasonPanel(w: World): string {
       <button id="os-close" style="width:100%">${w.season.year}年度を締める</button>`;
   }
   if (off.phase === 'contracts') return `<p><b>契約更改</b>：自球団の選手と年俸を交渉します。</p><button id="go-contract" style="width:100%">契約更改へ（補強）</button>`;
-  if (off.phase === 'roster') return w.offseason?.firstYear && w.tryout
+  if (off.phase === 'roster') return w.offseason?.firstYear
     ? `<p><b>戦力の整理</b>：合同トライアウトで足りない選手を獲り、開幕に必要な人数をそろえます。</p><button id="go-contract" style="width:100%">戦力の整理へ（補強）</button>`
-    : `<p><b>戦力の整理</b>：支配下を70人以内にします（自由契約・育成からの昇格）。</p><button id="go-contract" style="width:100%">戦力の整理へ（補強）</button>`;
+    : `<p><b>戦力の整理</b>：支配下を70人以内にします（自由契約・育成からの昇格）。合同トライアウトで、自由契約の選手も獲れます。</p><button id="go-contract" style="width:100%">戦力の整理へ（補強）</button>`;
   const funds = availableFunds(w);
   return `<p><b>キャンプ</b>：キャンプ地を選ぶと、全選手の能力が上がります。ランクが高いほど効果が大きく、費用もかかります。</p>
     <p class="small">使える資金：<b>${moneyLabel(funds)}</b></p>
     ${CAMP_SITES.map((site) => {
       const { cost, mult } = CAMP_RANKS[site.rank];
-      const ok = funds >= cost;
+      const ok = site.rank === 'C' || funds >= cost;
       return `<label class="prow" style="${ok ? '' : 'opacity:.5'}"><input type="radio" name="camp" value="${site.id}" ${campChoice === site.id ? 'checked' : ''} ${ok ? '' : 'disabled'}>
         <div class="grow"><b>${esc(site.name)}</b> <span class="rank rank-${site.rank === 'S' ? 'S' : site.rank === 'A' ? 'A' : site.rank === 'B' ? 'B' : 'C'}">${site.rank}</span>
         <div class="small muted">${esc(site.note)}（効果×${mult}）</div></div><span class="small">${moneyLabel(cost)}</span></label>`;
     }).join('')}
-    <p class="muted small">チケットの値段は、開幕前の今だけ「補強」の「お金」で変えられます。</p>
+    <p class="muted small">チケットの値段は、開幕前の今だけ「球団」の「お金」で変えられます。</p>
     <button id="os-camp" style="width:100%;margin-top:8px">キャンプを行い、${off.firstYear ? w.season.year : w.season.year + 1}年の開幕へ</button>`;
 }
 

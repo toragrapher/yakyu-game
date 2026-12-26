@@ -1,7 +1,8 @@
 // 補強の画面：ドラフト候補（シーズン中の視察とドラフト会議）、助っ人外国人とスカウト配置（第2段階）
-import { MAX_IKUSEI_PICKS, MAX_REGULAR_PICKS } from '../config/draft';
+import { MAX_IKUSEI_PICKS, MAX_REGULAR_PICKS, SCOUT_VISITS_PER_MONTH } from '../config/draft';
+import { extraVisits } from '../core/facilities';
 import {
-  available, beginRound1, currentTeam, drawLottery, ensureDraftCandidates, scoutReport, submitRound1, takeDraftEvents, userPass, userPick, visit,
+  available, beginRound1, currentTeam, drawLottery, ensureDraftCandidates, passRound1, scoutReport, submitRound1, widthFactor, takeDraftEvents, userPass, userPick, visit,
   visitedThisMonth, visitsLeftThisMonth,
 } from '../core/draft';
 import type { World } from '../core/season/types';
@@ -13,7 +14,7 @@ import { app } from './app';
 import { rosterSummary } from './rosterSummary';
 import { runDraftShow } from './draftShow';
 import { syncFirstYear } from '../core/offseason/offseason';
-import { bindContractTab, bindMoneyTab, renderContractTab, renderMoneyTab } from './contracts';
+import { bindContractTab, renderContractTab } from './contracts';
 import { availableFunds } from '../core/finance';
 import { moneyLabel } from './money';
 import { esc, teamChip } from './common';
@@ -26,7 +27,7 @@ let pos: 'all' | 'P' | 'C' | 'IF' | 'OF' = 'all';
 let sortKey: 'pot' | 'now' | 'age' = 'pot';
 let shown = 40;
 let showAllLog = false;
-let tab: 'draft' | 'contract' | 'money' | 'foreign' | 'scout' = 'draft';
+let tab: 'draft' | 'contract' | 'foreign' | 'scout' = 'draft';
 
 /** ほかの画面から、開くタブを指定する */
 export function openReinforceTab(t: typeof tab): void {
@@ -46,7 +47,7 @@ function rankRangeBadge(r: [number, number]): string {
 }
 
 function candidateRow(w: World, d: DraftState, p: Player, canPick: boolean): string {
-  const rep = scoutReport(d, p);
+  const rep = scoutReport(d, p, widthFactor(w, p));
   const v = d.scout[p.id]?.visits ?? 0;
   const posL = p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos];
   return `<div class="prow">
@@ -64,7 +65,7 @@ function candidateRow(w: World, d: DraftState, p: Player, canPick: boolean): str
 
 export function renderReinforce(el: HTMLElement): void {
   const w = app.world!;
-  const items: [typeof tab, string][] = [['draft', 'ドラフト'], ['contract', '契約更改'], ['money', 'お金'], ['foreign', '助っ人外国人'], ['scout', 'スカウト配置']];
+  const items: [typeof tab, string][] = [['draft', 'ドラフト'], ['contract', '契約更改'], ['foreign', '助っ人外国人'], ['scout', 'スカウト配置']];
   const tabs = `<h1>補強</h1>
     <div class="teamtabs" style="margin-bottom:10px">${items.map(([k, l]) => `<button class="${tab === k ? '' : 'sub'}" data-tab="${k}">${l}${k === 'contract' && w.offseason && w.offseason.phase !== 'camp' ? '<span class="nav-dot" style="top:2px;right:2px"></span>' : ''}</button>`).join('')}</div>
     ${rosterSummary(w)}`;
@@ -73,12 +74,6 @@ export function renderReinforce(el: HTMLElement): void {
     el.innerHTML = tabs + renderContractTab(w);
     bindTabs();
     bindContractTab(el, w);
-    return;
-  }
-  if (tab === 'money') {
-    el.innerHTML = tabs + renderMoneyTab(w);
-    bindTabs();
-    bindMoneyTab(el, w);
     return;
   }
   if (tab !== 'draft') {
@@ -100,7 +95,7 @@ function renderDraft(el: HTMLElement, w: World, tabs: string): void {
   let status = '';
   if (d.phase === 'scouting') {
     const ready = !!w.season.postseason?.finished || !!d.firstYear;
-    status = `<p>候補を見比べ、気になる選手を<b>視察</b>すると、能力の幅が狭まります。視察は<b>1か月に3回まで</b>、同じ選手は同じ月に1回までです（今月の残り${visitsLeftThisMonth(w)}回）。</p>
+    status = `<p>候補を見比べ、気になる選手を<b>視察</b>すると、能力の幅が狭まります。視察は<b>1か月に${SCOUT_VISITS_PER_MONTH + extraVisits(w)}回まで</b>、同じ選手は同じ月に1回までです（今月の残り${visitsLeftThisMonth(w)}回）。</p>
       ${ready ? '<button id="dr-begin" style="width:100%">ドラフト会議を始める（1位指名へ）</button>' : '<p class="muted small">ドラフト会議はポストシーズンの後に行います。</p>'}`;
   } else if (d.phase === 'round1') {
     const lost = mine.length === 0 && d.log.length > 0;
@@ -108,7 +103,7 @@ function renderDraft(el: HTMLElement, w: World, tabs: string): void {
       ? '<p><b>1位指名</b>：競合しました。くじを引いてください。</p><button id="dr-lottery" style="width:100%">くじを引く</button>'
       : mine.some((x) => x.round === 1)
         ? '<p><b>1位指名</b>：交渉権を獲得しました。ほかの球団の外れ1位を待っています。</p>'
-        : `<p><b>1位指名</b>：${lost ? '<span class="lose">抽選に外れました。</span>もう一度、' : ''}入札する選手の「指名」を押してください。全球団が同時に入札し、重なればくじ引きです。</p>`;
+        : `<p><b>1位指名</b>：${lost ? '<span class="lose">抽選に外れました。</span>もう一度、' : ''}入札する選手の「指名」を押してください。全球団が同時に入札し、重なればくじ引きです。</p><button class="sub" id="dr-pass1" style="width:100%">1位指名を見送る</button>`;
   } else if (d.phase === 'regular' || d.phase === 'ikusei') {
     const ik = d.phase === 'ikusei';
     const count = mine.filter((x) => x.ikusei === ik).length;
@@ -143,8 +138,8 @@ function renderDraft(el: HTMLElement, w: World, tabs: string): void {
   const mid = (r: [number, number]) => (r[0] + r[1]) / 2;
   list.sort((a, b) => {
     if (sortKey === 'age') return a.age - b.age;
-    const ra = scoutReport(d, a);
-    const rb = scoutReport(d, b);
+    const ra = scoutReport(d, a, widthFactor(w, a));
+    const rb = scoutReport(d, b, widthFactor(w, b));
     return sortKey === 'now' ? mid(rb.now) - mid(ra.now) : mid(rb.pot) - mid(ra.pot);
   });
   const seg = <T extends string>(name: string, cur: T, items: [T, string][]) =>
@@ -177,6 +172,12 @@ function renderDraft(el: HTMLElement, w: World, tabs: string): void {
   on('#dr-pass', () => {
     if (!confirm(d.phase === 'ikusei' ? '育成の指名を終えますか？' : '支配下の指名を終えますか？（育成ドラフトに進みます）')) return;
     userPass(w);
+    app.refresh();
+  });
+  on('#dr-pass1', () => {
+    if (!confirm('1位指名を見送りますか？（2位以降の指名には参加できます）')) return;
+    const why = passRound1(w);
+    if (why) alert(why);
     app.refresh();
   });
   on('#dr-home', () => { app.screen = 'home'; app.refresh(); });

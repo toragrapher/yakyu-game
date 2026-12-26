@@ -5,6 +5,7 @@ import {
   LIGHT_PRICE_ELASTICITY, LIGHT_STREAK, LIGHT_TO_CORE, LIGHT_WIN, CORE_DECAY, SEATS, VISITOR_RATE, WEEKDAY_FACTOR,
   WEEKEND_FACTOR, type SeatKey,
 } from '../config/gate';
+import { goodsFactor, lightWinFactor } from './facilities';
 import type { Rng } from './rng';
 import { winPct } from './season/standings';
 import type { Fans, GateResult, GateTotals, World } from './season/types';
@@ -77,8 +78,29 @@ export function computeGate(w: World, rng: Rng, homeId: number, awayId: number, 
   }
   const attendance = Object.values(seats).reduce((a, b) => a + b, 0);
   const t = Math.round(ticket / 10000);
-  const goods = Math.round((attendance * GOODS_FOOD_PER_FAN) / 10000);
+  const goods = Math.round((attendance * GOODS_FOOD_PER_FAN * goodsFactor(w, homeId)) / 10000);
   return { attendance, seats, soldOut, ticket: t, goods, cost: GAME_COST, net: t + goods - GAME_COST };
+}
+
+/** ホームゲーム1試合の黒字の見込み（勝率5割・平均的な曜日。使える資金の計算に使う） */
+export function estimateGateNet(w: World, teamId: number): number {
+  const fans = fansOf(w, teamId);
+  const prices = pricesOf(w, teamId);
+  const others = w.teams.filter((t) => t.id !== teamId).map((t) => fansOf(w, t.id));
+  const visitors = others.reduce((s, f) => s + f.core + f.light, 0) / Math.max(1, others.length);
+  const day = (WEEKEND_FACTOR + WEEKDAY_FACTOR) / 2;
+  let ticket = 0;
+  let people = 0;
+  for (const s of SEATS) {
+    const r = s.price / prices[s.key];
+    const want = s.key === 'OV'
+      ? visitors * VISITOR_RATE * Math.pow(r, LIGHT_PRICE_ELASTICITY) * day
+      : (fans.core * CORE_ATTEND_RATE * Math.pow(r, CORE_PRICE_ELASTICITY) + fans.light * LIGHT_ATTEND_RATE * day * Math.pow(r, LIGHT_PRICE_ELASTICITY)) * s.share;
+    const n = Math.min(s.capacity, want);
+    people += n;
+    ticket += n * prices[s.key];
+  }
+  return Math.round((ticket + people * GOODS_FOOD_PER_FAN * goodsFactor(w, teamId)) / 10000) - GAME_COST;
 }
 
 /** シーズンの合計に足す */
@@ -104,7 +126,7 @@ export function updateFans(w: World, teamId: number, result: 'W' | 'L' | 'T'): n
   const run = Math.min(5, Math.abs(next) - 1);
   const before = fans.core + fans.light;
   if (result === 'W') {
-    fans.light = Math.round(fans.light * (1 + LIGHT_WIN + LIGHT_STREAK * run));
+    fans.light = Math.round(fans.light * (1 + (LIGHT_WIN + LIGHT_STREAK * run) * lightWinFactor(w, teamId)));
     fans.core = Math.round(fans.core * (1 + CORE_WIN));
   } else {
     fans.light = Math.round(fans.light * (1 - LIGHT_LOSS - LIGHT_STREAK * run));

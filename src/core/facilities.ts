@@ -1,0 +1,90 @@
+// 球団施設：レベル、工事、効果（自球団だけが持つ。AI球団は Lv1 と同じ扱い）
+import {
+  FACILITIES, FACILITY_MAX, GOODS_BY_LEVEL, GROWTH_BY_LEVEL, LIGHT_BY_LEVEL, RECOVERY_BY_LEVEL, RUNNING_COST, SCOUT_VISITS_BY_LEVEL,
+  SCOUT_WIDTH_BY_LEVEL, UPGRADE_COST, YOUNG_AGE, YOUNG_GROWTH_BY_LEVEL, type FacilityKey,
+} from '../config/facilities';
+import { canAfford, pay } from './finance';
+import type { World } from './season/types';
+import type { Player } from './types';
+
+const KEYS: readonly FacilityKey[] = ['batting', 'pitching', 'farm', 'stretch', 'medical', 'scout', 'data', 'stadium'];
+const filled = (v: number) => Object.fromEntries(KEYS.map((k) => [k, v])) as Record<FacilityKey, number>;
+
+/** 自球団の運営の記録を用意する（古いセーブにも足す） */
+export function initClub(w: World): void {
+  if (!w.teams.some((t) => t.id === w.userTeamId)) return;
+  w.club ??= { facilities: filled(1), facilityAcc: { days: 0, sum: filled(0) } };
+}
+
+export function facilityLevel(w: World, key: FacilityKey, teamId = w.userTeamId): number {
+  return teamId === w.userTeamId ? (w.club?.facilities[key] ?? 1) : 1;
+}
+
+/** レベルごとの値を引く（年平均のレベルのように、間の値なら前後から求める） */
+function at(table: readonly number[], level: number): number {
+  const lo = Math.max(1, Math.min(FACILITY_MAX, Math.floor(level)));
+  const hi = Math.min(FACILITY_MAX, lo + 1);
+  return table[lo - 1] + (table[hi - 1] - table[lo - 1]) * Math.max(0, level - lo);
+}
+
+/** 今ある施設の、1年の運用費（万円） */
+export function facilityCost(w: World): number {
+  if (!w.club) return 0;
+  return FACILITIES.reduce((s, f) => s + RUNNING_COST[facilityLevel(w, f.key) - 1], 0);
+}
+
+/** 1つ上げる。できないときは理由 */
+export function upgradeFacility(w: World, key: FacilityKey): string | null {
+  if (!w.club) return '自球団がありません';
+  const lv = w.club.facilities[key];
+  if (lv >= FACILITY_MAX) return 'もう最高のレベルです';
+  const cost = UPGRADE_COST[lv - 1];
+  const more = RUNNING_COST[lv] - RUNNING_COST[lv - 1];
+  if (!canAfford(w, cost + more)) return '使える資金が足りません（工事費と、増える運用費が必要です）';
+  const def = FACILITIES.find((f) => f.key === key)!;
+  w.club.facilities[key] = lv + 1;
+  pay(w, `施設の工事（${def.name} Lv${lv + 1}）`, -cost);
+  return null;
+}
+
+/** 1つ下げる（工事費は戻らない。運用費が下がる） */
+export function downgradeFacility(w: World, key: FacilityKey): string | null {
+  if (!w.club) return '自球団がありません';
+  if (w.club.facilities[key] <= 1) return 'これ以上は下げられません';
+  w.club.facilities[key]--;
+  return null;
+}
+
+/** 1日分のレベルを記録する（年平均を出すため） */
+export function noteFacilityDay(w: World): void {
+  const c = w.club;
+  if (!c) return;
+  c.facilityAcc.days++;
+  for (const k of KEYS) c.facilityAcc.sum[k] += c.facilities[k];
+}
+
+/** 今年の平均のレベル */
+export function yearLevel(w: World, key: FacilityKey): number {
+  const a = w.club?.facilityAcc;
+  return a && a.days > 0 ? a.sum[key] / a.days : facilityLevel(w, key);
+}
+
+/** 新しい年：記録を空にする */
+export function resetFacilityYear(w: World): void {
+  if (w.club) w.club.facilityAcc = { days: 0, sum: filled(0) };
+}
+
+// ---------- 効果 ----------
+
+/** 成長の倍率（その年の平均のレベルで決まる） */
+export function facilityGrowth(w: World, p: Player): number {
+  if (p.teamId !== w.userTeamId || !w.club) return 1;
+  const main = at(GROWTH_BY_LEVEL, yearLevel(w, p.mainPos === 'P' ? 'pitching' : 'batting'));
+  return main * (p.age <= YOUNG_AGE ? at(YOUNG_GROWTH_BY_LEVEL, yearLevel(w, 'farm')) : 1);
+}
+
+export const recoveryFactor = (w: World, teamId: number | null) => (teamId === w.userTeamId ? at(RECOVERY_BY_LEVEL, facilityLevel(w, 'stretch')) : 1);
+export const goodsFactor = (w: World, teamId: number) => at(GOODS_BY_LEVEL, facilityLevel(w, 'stadium', teamId));
+export const lightWinFactor = (w: World, teamId: number) => at(LIGHT_BY_LEVEL, facilityLevel(w, 'stadium', teamId));
+export const scoutWidthFactor = (w: World) => at(SCOUT_WIDTH_BY_LEVEL, facilityLevel(w, 'scout'));
+export const extraVisits = (w: World) => SCOUT_VISITS_BY_LEVEL[facilityLevel(w, 'scout') - 1];

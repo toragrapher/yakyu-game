@@ -1,0 +1,23 @@
+// 古いセーブに、あとから増えた機能の記録を補う（何度呼んでもよい）
+import { initClub } from './facilities';
+import { Rng } from './rng';
+import { openYearlyTryout } from './tryout';
+import type { World } from './season/types';
+
+export function upgradeWorld(w: World): World {
+  // 施設ができる前のセーブ：シーズンの途中なら、球場運営費は残りの試合の分だけにする
+  // （それまでのホームゲームの費用に、もう含めて払っているため）
+  if (!w.club && w.finance && !w.offseason) {
+    const st = w.season.standings.first[w.userTeamId];
+    w.season.stadiumFrom = st ? st.w + st.l + st.t : 0;
+  }
+  initClub(w);
+  // 戦力の整理の途中のセーブ：合同トライアウトを開く
+  if (w.offseason?.phase === 'roster' && !w.offseason.firstYear && !w.tryout) {
+    const rng = new Rng(0);
+    rng.state = w.rngState;
+    openYearlyTryout(w, rng);
+    w.rngState = rng.state;
+  }
+  return w;
+}

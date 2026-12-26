@@ -6,6 +6,7 @@ import { detachDnd } from './ui/dnd';
 import { renderLocker } from './ui/locker';
 import { renderHome } from './ui/pennant/home';
 import { renderRecords } from './ui/records';
+import { renderClub } from './ui/club';
 import { renderReinforce } from './ui/reinforce';
 import './ui/style.css';
 import { scheduleSave } from './save/autosave';
@@ -27,6 +28,8 @@ const ICONS: Record<string, string> = {
   locker: '<path d="M8 3h8l4 3-2.5 3.5L16 8.5V21H8V8.5L6.5 9.5 4 6Z"/><path d="M10.5 12h3"/>',
   // 人を加える
   reinforce: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c.6-3.6 3-5.5 6-5.5s5.4 1.9 6 5.5"/><path d="M18 8v6M15 11h6"/>',
+  // 球団の建物
+  club: '<path d="M3 20h18"/><path d="M5 20V9l7-5 7 5v11"/><path d="M10 20v-5h4v5M8.5 11h.01M12 11h.01M15.5 11h.01"/>',
   // 工具
   dev: '<path d="M14.5 5.5a4 4 0 0 0-5 5L4 16l4 4 5.5-5.5a4 4 0 0 0 5-5L16 12l-4-4Z"/>',
 };
@@ -36,6 +39,7 @@ const ALL_MENU: [ScreenName, string, string][] = [
   ['records', ICONS.records, '成績'],
   ['locker', ICONS.locker, 'ロッカー'],
   ['reinforce', ICONS.reinforce, '補強'],
+  ['club', ICONS.club, '球団'],
   ['dev', ICONS.dev, '開発'],
 ];
 // 開発用の画面は、アドレスに ?dev を付けたときだけ出す
@@ -65,6 +69,7 @@ function refresh(): void {
   else if (app.screen === 'records') renderRecords(screen);
   else if (app.screen === 'locker') renderLocker(screen);
   else if (app.screen === 'reinforce') renderReinforce(screen);
+  else if (app.screen === 'club') renderClub(screen);
   else if (app.screen === 'found') renderWizard(screen);
   else mountDev(screen);
   window.scrollTo(0, changed ? 0 : y);

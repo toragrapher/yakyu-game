@@ -3,7 +3,7 @@ import type { LockerState } from '../core/locker';
 import type { World } from '../core/season/types';
 import type { GameResult, GameTeam } from '../core/sim/types';
 
-export type ScreenName = 'home' | 'records' | 'locker' | 'reinforce' | 'dev' | 'found';
+export type ScreenName = 'home' | 'records' | 'locker' | 'reinforce' | 'club' | 'dev' | 'found';
 
 export const app = {
   world: null as World | null,

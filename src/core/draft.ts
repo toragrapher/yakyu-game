@@ -11,7 +11,9 @@ import { NameRegistry } from './names';
 import { batterOverall, overall, pitcherOverall, potentialOverall } from './ratings';
 import { Rng } from './rng';
 import { winPct } from './season/standings';
-import { canAfford, pay, registerJoin } from './finance';
+import { extraVisits, scoutWidthFactor } from './facilities';
+import { pay, registerJoin } from './finance';
+import { canAffordMember } from './tryout';
 import type { DraftEvent, DraftLottery, DraftState, World } from './season/types';
 import type { BatAbilities, FieldPos, MainPos, PitchAbilities, PitcherRole, Player } from './types';
 
@@ -91,14 +93,14 @@ export function startDraft(w: World, year = w.season.year, firstYear = false): D
 // ---------- スカウト（能力の幅） ----------
 
 /** 能力の幅の大きさ（ポイント） */
-export function scoutWidth(d: DraftState, id: number): number {
+export function scoutWidth(d: DraftState, id: number, k = 1): number {
   const v = d.scout[id]?.visits ?? 0;
-  return Math.max(SCOUT_MIN_WIDTH, (SCOUT_BASE_WIDTH / REGION_SCOUT_POWER) * Math.pow(SCOUT_NARROW_RATE, v));
+  return Math.max(SCOUT_MIN_WIDTH, (SCOUT_BASE_WIDTH / REGION_SCOUT_POWER) * k * Math.pow(SCOUT_NARROW_RATE, v));
 }
 
 /** 本当の値を含む幅 [下, 上] */
-function rangeOf(d: DraftState, p: Player, key: string, truth: number): [number, number] {
-  const wdt = scoutWidth(d, p.id) * (key.startsWith('cap:') ? 1.3 : 1);
+function rangeOf(d: DraftState, p: Player, key: string, truth: number, k: number): [number, number] {
+  const wdt = scoutWidth(d, p.id, k) * (key.startsWith('cap:') ? 1.3 : 1);
   const u = d.scout[p.id]?.offsets[key] ?? 0.5;
   const lo = Math.max(1, Math.round(truth - u * wdt));
   const hi = Math.min(100, Math.round(truth + (1 - u) * wdt));
@@ -111,14 +113,17 @@ export interface ScoutReport {
   pot: [number, number];
 }
 
-/** スカウト報告（画面に出すのはランクの幅だけ） */
-export function scoutReport(d: DraftState, p: Player): ScoutReport {
+/** その候補の能力の幅の倍率（自球団のスカウト体制による） */
+export const widthFactor = (w: World, _p: Player) => scoutWidthFactor(w);
+
+/** スカウト報告（画面に出すのはランクの幅だけ）。widthK は widthFactor の値 */
+export function scoutReport(d: DraftState, p: Player, widthK = 1): ScoutReport {
   const isP = p.mainPos === 'P';
   const keys = isP ? PITCH_KEYS : BAT_KEYS;
   const cur = (isP ? p.pitch! : p.bat) as unknown as Record<string, number>;
   const cap = (isP ? p.pitchCap! : p.batCap) as unknown as Record<string, number>;
-  const abilities = keys.map((k) => ({ key: k, range: rangeOf(d, p, k, cur[k]) }));
-  const capRanges = keys.map((k) => rangeOf(d, p, `cap:${k}`, cap[k]));
+  const abilities = keys.map((k) => ({ key: k, range: rangeOf(d, p, k, cur[k], widthK) }));
+  const capRanges = keys.map((k) => rangeOf(d, p, `cap:${k}`, cap[k], widthK));
   const ov = (vals: number[]) => {
     if (isP) {
       const a: PitchAbilities = { velocity: vals[0], control: vals[1], breaking: vals[2], stamina: vals[3] };
@@ -145,7 +150,7 @@ export function todayOf(w: World): string {
 export function visitsLeftThisMonth(w: World): number {
   const d = w.draft!;
   const month = todayOf(w).slice(0, 7);
-  return SCOUT_VISITS_PER_MONTH - (d.visitLog[month]?.length ?? 0);
+  return SCOUT_VISITS_PER_MONTH + extraVisits(w) - (d.visitLog[month]?.length ?? 0);
 }
 
 /** 今月すでに視察した候補か */
@@ -241,7 +246,7 @@ export function submitRound1(w: World, userPickId: number | null): string | null
   if (d.round1Pending.includes(user)) {
     if (userPickId == null) return '指名する選手を選んでください';
     if (!available(d).some((p) => p.id === userPickId)) return 'その選手はもう指名されています';
-    if (!canAfford(w, bonusFor(1, false))) return 'お金が足りないため、1位の契約金を払えません';
+    if (!canAffordMember(w, bonusFor(1, false))) return 'お金が足りないため、1位の契約金を払えません';
   }
   withRng(w, (rng) => {
     let first = true;
@@ -251,6 +256,20 @@ export function submitRound1(w: World, userPickId: number | null): string | null
     }
   });
   if (d.round1Pending.length === 0 && !d.lottery) beginRegular(w);
+  return null;
+}
+
+/** 1位指名を見送る（資金が足りないときなど）。2位以降の指名には参加できる */
+export function passRound1(w: World): string | null {
+  const d = w.draft!;
+  if (d.phase !== 'round1') return '1位指名の途中ではありません';
+  if (d.lottery) return '先にくじを引いてください';
+  const i = d.round1Pending.indexOf(w.userTeamId);
+  if (i < 0) return 'もう1位指名は終わっています';
+  d.round1Pending.splice(i, 1);
+  d.log.push(`${teamName(w, w.userTeamId)}は1位指名を見送りました`);
+  if (d.round1Pending.length === 0) beginRegular(w);
+  else submitRound1(w, null);
   return null;
 }
 
@@ -428,7 +447,7 @@ export function userPick(w: World, id: number): string | null {
   const have = countPicks(d, w.userTeamId, ik);
   if (!ik && have >= MAX_REGULAR_PICKS) return `支配下の指名は${MAX_REGULAR_PICKS}人までです`;
   if (ik && have >= MAX_IKUSEI_PICKS) return `育成の指名は${MAX_IKUSEI_PICKS}人までです`;
-  if (!canAfford(w, bonusFor(ik ? have + 1 : d.round, ik))) return 'お金が足りないため、契約金を払えません';
+  if (!canAffordMember(w, bonusFor(ik ? have + 1 : d.round, ik))) return 'お金が足りないため、契約金を払えません';
   addPick(w, w.userTeamId, d.candidates.find((p) => p.id === id)!, ik ? have + 1 : d.round, ik);
   nextTurn(w);
   advanceDraft(w);

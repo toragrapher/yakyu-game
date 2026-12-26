@@ -25,6 +25,9 @@ export const FILLER_CAP_SHIFT = -1;
 /** 初年度のストーブリーグの合同トライアウト：自由契約の候補の数（年齢・能力はトライアウトと同じ作り方） */
 export const JOINT_TRYOUT_POOL = 120;
 
+/** 毎年のストーブリーグの合同トライアウト：候補の数（ほかの球団を自由契約になった選手を入れ、足りない分を作る） */
+export const YEARLY_TRYOUT_POOL = 60;
+
 /** ポジションごとに、1球団の基本人数より何人まで多く獲れるか */
 export const SLOT_SLACK = 3;
 

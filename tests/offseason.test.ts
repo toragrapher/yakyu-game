@@ -40,7 +40,9 @@ describe('オフシーズン', () => {
     const labels = w.finance!.ledger.map((x) => x.label);
     expect(labels).toContain('選手の年俸（所属した試合数で日割り）');
     expect(labels).toContain('入場料収入');
-    expect(labels).toContain('運営費');
+    expect(labels).toContain('球場運営費');
+    expect(labels).toContain('球団施設の運用費');
+    expect(labels).toContain('遠征費・事務費');
     expect(labels).toContain('スポンサー収益（基本）');
     expect(w.finance!.balance).not.toBe(before);
     // 引退した選手がいる。残った選手は1歳年をとる（ドラフト新人を除く）

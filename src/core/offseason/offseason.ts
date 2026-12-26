@@ -14,7 +14,7 @@ import { Rng } from '../rng';
 import { newSeason, setStartFirstYearHook } from '../season/advance';
 import { standingsTable } from '../season/standings';
 import { selectFirstTeam } from '../season/firstTeam';
-import { closeTryout, openingShortfall } from '../tryout';
+import { closeTryout, openingShortfall, openYearlyTryout } from '../tryout';
 import type { OffseasonState, World } from '../season/types';
 import type { MainPos, Player, PitcherRole } from '../types';
 import { computeAwards } from './awards';
@@ -22,6 +22,7 @@ import { applyCamp, chooseAiCamp } from './camp';
 import { computeWish } from './contract';
 import { applyGrowth } from './growth';
 import { availableFunds, settleYear } from '../finance';
+import { resetFacilityYear } from '../facilities';
 import { offer } from './contract';
 import { fanPenalty, yearEndFans } from '../gate';
 
@@ -127,6 +128,7 @@ export function aiRosterManage(w: World, rng: Rng, teamId: number): void {
     p.retired = true;
     p.teamId = null;
     off?.released.push({ name: fullName(p), teamId });
+    if (off) (off.cutIds ??= []).push(p.id);
   };
   // 育成は一定年数で自由契約
   for (const p of active(w, teamId).filter((x) => x.contract === 'ikusei' && x.proYears >= IKUSEI_YEARS)) release(p);
@@ -197,6 +199,7 @@ export function finishContracts(w: World): string | null {
   }
   withRng(w, (rng) => {
     for (const t of w.teams) if (t.id !== w.userTeamId) aiRosterManage(w, rng, t.id);
+    openYearlyTryout(w, rng);
   });
   off.phase = 'roster';
   return null;
@@ -314,6 +317,7 @@ export function startNextSeason(w: World): void {
   withRng(w, (rng) => {
     w.season = newSeason(rng, w.teams, w.players, w.config, year, prevSettings);
   });
+  resetFacilityYear(w);
   w.offseason = null;
   w.draft = null;
   ensureDraftCandidates(w);

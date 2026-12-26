@@ -8,6 +8,7 @@ import { simulateGame } from '../sim/game';
 import { summaryFor } from '../sim/summary';
 import type { GameResult, GameTeam } from '../sim/types';
 import { addGate, computeGate, initFans, updateFans } from '../gate';
+import { initClub, noteFacilityDay, recoveryFactor } from '../facilities';
 import { payAccum } from '../finance';
 import { weatherLabel } from '../sim/weather';
 import { generateAiTeams } from '../generate/team';
@@ -91,6 +92,7 @@ export function createWorld(seed: number, config: LeagueConfig, year: number, us
   ensureDraftCandidates(w);
   initFans(w, new Rng(seed ^ 0x5eed));
   initFinance(w);
+  initClub(w);
   if (firstYear) startFirstYearHook?.(w);
   return w;
 }
@@ -108,7 +110,7 @@ export function passDays(w: World, rng: Rng, days: number): void {
   for (const p of w.players) {
     if (p.retired || p.teamId == null) continue;
     const rec = p.mainPos === 'P' ? FATIGUE.pitcherRecoveryPerDay : FATIGUE.fielderRecoveryPerDay;
-    p.fatigue = Math.max(0, p.fatigue - rec * days);
+    p.fatigue = Math.max(0, p.fatigue - rec * days * recoveryFactor(w, p.teamId));
     for (let i = 0; i < days; i++) {
       if (rng.chance(CONDITION.changePerDay)) {
         const toward = p.condition === 3 ? 0 : p.condition > 3 ? -1 : 1;
@@ -271,6 +273,7 @@ export function advanceDay(w: World, keepResult = false): DayOutcome | null {
     }
   }
 
+  noteFacilityDay(w);
   s.dayIndex++;
   if (s.dayIndex >= s.schedule.days.length) s.finished = true;
   w.rngState = rng.state;

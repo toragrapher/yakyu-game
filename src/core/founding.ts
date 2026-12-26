@@ -14,6 +14,7 @@ import { salaryFor } from './salary';
 import { newSeason } from './season/advance';
 import { startFirstYear } from './offseason/offseason';
 import { ensureDraftCandidates } from './draft';
+import { initClub } from './facilities';
 import { initFinance } from './finance';
 import { initFans } from './gate';
 import type { World } from './season/types';
@@ -294,6 +295,7 @@ export function finishFounding(f: Founding): World {
   ensureDraftCandidates(w);
   initFans(w, new Rng(f.seed ^ 0x5eed));
   initFinance(w);
+  initClub(w);
   // 開幕前に、ドラフト → 戦力の整理 → キャンプを行う
   startFirstYear(w);
   return w;
