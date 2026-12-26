@@ -3,7 +3,10 @@ import {
   INJURY_AGE_FROM, INJURY_DROP_ABILITIES, INJURY_FATIGUE, INJURY_KINDS, INJURY_OFFSEASON_DAYS, INJURY_PER_AGE, INJURY_PER_GAME, INJURY_PER_PITCH, INJURY_TURF,
 } from '../config/injury';
 import { healFactor, injuryFactor } from './facilities';
+import { abilitiesOf } from './abilities';
+import { describeChange } from './abilityNews';
 import { fullName } from './labels';
+import { overall } from './ratings';
 import { Rng } from './rng';
 import type { World } from './season/types';
 import { pickReplacement } from './transfer';
@@ -22,11 +25,15 @@ export function injure(w: World, rng: Rng, p: Player, date: string): void {
   const kind = rng.weighted(INJURY_KINDS.map((k) => [k, k.weight] as const));
   const days = Math.max(3, Math.round(rng.int(kind.days[0], kind.days[1]) * healFactor(w, p.teamId)));
   p.injury = { name: rng.pick(p.mainPos === 'P' ? kind.pitch : kind.bat), days };
+  const before = { ab: { ...abilitiesOf(p) }, ovr: overall(p) };
   if (kind.drop) {
     const cur = (p.pitch ?? p.bat) as unknown as Record<string, number>;
     for (const k of rng.shuffle(Object.keys(cur)).slice(0, INJURY_DROP_ABILITIES)) cur[k] = Math.max(1, cur[k] - rng.int(1, kind.drop));
   }
-  if (p.teamId === w.userTeamId) w.season.news.unshift({ date, text: `【故障】${fullName(p)}が${p.injury.name}で離脱しました（復帰まで約${days}日）` });
+  if (p.teamId !== w.userTeamId) return;
+  const change = describeChange(p, before);
+  if (change) w.season.news.unshift({ date, text: `${change.text}（故障の影響）`, kind: 'down' });
+  w.season.news.unshift({ date, text: `【故障】${fullName(p)}が${p.injury.name}で離脱しました（復帰まで約${days}日）` });
 }
 
 /** 試合に出た選手が故障するか */

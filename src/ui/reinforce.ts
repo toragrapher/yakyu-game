@@ -15,6 +15,7 @@ import { bindScoutTab, renderScoutTab } from './scouting';
 import { bindForeignTab, renderForeignTab } from './foreign';
 import { reportAbilities } from './report';
 import { bindTradeTab, renderTradeTab } from './trade';
+import { briefingHtml, showBriefing } from './briefing';
 import { rosterSummary } from './rosterSummary';
 import { runDraftShow } from './draftShow';
 import { syncFirstYear } from '../core/offseason/offseason';
@@ -30,6 +31,8 @@ let pos: 'all' | 'P' | 'C' | 'IF' | 'OF' = 'all';
 let sortKey: 'pot' | 'now' | 'age' = 'pot';
 let shown = 40;
 let showAllLog = false;
+/** 補強ポイントを開いているか */
+let briefOpen = true;
 let tab: 'draft' | 'contract' | 'trade' | 'foreign' | 'scout' = 'draft';
 
 /** ほかの画面から、開くタブを指定する */
@@ -154,6 +157,7 @@ function renderDraft(el: HTMLElement, w: World, tabs: string): void {
     ${tabs}
     <h2>${d.year}年 ドラフト会議${d.firstYear ? '（球団設立の年）' : ''}</h2>
     <div class="card">${status}</div>
+    ${d.phase !== 'done' ? `<details class="card" id="bf" ${briefOpen ? 'open' : ''}><summary><b>補強ポイント（スカウト部長の報告）</b></summary>${briefingHtml(w, d, { visit: d.phase === 'scouting', pick: myTurn })}</details>` : ''}
     ${pickedList}
     ${d.log.length ? `<h2>指名の経過</h2><div class="card small">${logs.map((l) => `<div>${esc(l)}</div>`).join('')}
       ${d.log.length > 8 ? `<button class="sub" id="dr-log" style="margin-top:6px">${showAllLog ? '最近だけ表示' : `すべて表示（${d.log.length}件）`}</button>` : ''}</div>` : ''}
@@ -172,7 +176,8 @@ function renderDraft(el: HTMLElement, w: World, tabs: string): void {
   `;
 
   const on = (sel: string, fn: (b: HTMLElement) => void) => el.querySelectorAll<HTMLElement>(sel).forEach((b) => b.addEventListener('click', () => fn(b)));
-  on('#dr-begin', () => { beginRound1(w); app.refresh(); });
+  on('#dr-begin', () => showBriefing(w, d, () => { beginRound1(w); app.refresh(); }));
+  el.querySelector<HTMLDetailsElement>('#bf')?.addEventListener('toggle', (e) => { briefOpen = (e.target as HTMLDetailsElement).open; });
   on('#dr-pass', () => {
     if (!confirm(d.phase === 'ikusei' ? '育成の指名を終えますか？' : '支配下の指名を終えますか？（育成ドラフトに進みます）')) return;
     userPass(w);

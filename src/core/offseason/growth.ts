@@ -1,11 +1,12 @@
 // 成長と衰え（年に1回、年度を締めるときに計算する。design.md 4.3）
 import { PEAK_AGES } from '../../config/generate';
 import {
-  DECLINE_BASE, DECLINE_FACTOR, DECLINE_PER_YEAR, FARM_WEIGHT, FULL_IP_RELIEVER,
+  DECLINE_MONTHLY_SHARE, FARM_WEIGHT, FULL_IP_RELIEVER,
   FULL_IP_STARTER, FULL_PA, GAIN_AT_PEAK, GAIN_BEFORE_PEAK, GROWTH_NOISE, PEAK_SD, PERF_MAX, PERF_MIN, PLAY_MAX,
   PLAY_MIN, STEADY_FACTOR,
 } from '../../config/growth';
 import type { AbilityKey } from '../../config/camp';
+import { declinePerYear } from '../ageing';
 import { growthBoost } from '../training';
 import type { Rng } from '../rng';
 import { era, ops } from '../season/stats';
@@ -50,8 +51,8 @@ export function abilityDelta(rng: Rng, p: Player, key: string, play: number, per
   const noise = Math.max(0, 1 + rng.normal(0, GROWTH_NOISE));
   if (p.age < peakStart) return GAIN_BEFORE_PEAK * steady * play * perf * boost * noise;
   if (p.age <= peakEnd) return rng.normal(GAIN_AT_PEAK, PEAK_SD) * (play >= 1 ? 1 : 0.8);
-  const years = p.age - peakEnd;
-  return -(DECLINE_BASE + DECLINE_PER_YEAR * (years - 1)) * (DECLINE_FACTOR[key] ?? 1) * steady * noise;
+  // シーズン中の月ごとに落ちた分（training.ts）を除いた残り。1年の合計のぶれは noise のまま
+  return -declinePerYear(p, key) * Math.max(0, noise - DECLINE_MONTHLY_SHARE);
 }
 
 /** 年度を締めるときの成長と衰え。年齢とプロ年数も1つ増やす */

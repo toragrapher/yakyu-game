@@ -8,6 +8,10 @@ export const PEAK_SD = 1.2;
 /** ピーク後の1年の衰え（平均）と、ピークを過ぎた年数ごとの上乗せ */
 export const DECLINE_BASE = 2.5;
 export const DECLINE_PER_YEAR = 0.4;
+/** 1年の衰えのうち、シーズン中の月ごとに落ちる割合（残りは年度末。1年の合計は同じ） */
+export const DECLINE_MONTHLY_SHARE = 0.4;
+/** シーズン中に月が替わる回数（3月末の開幕から10月の初めまで） */
+export const SEASON_MONTH_CHANGES = 7;
 /** 能力ごとの衰えやすさ（走塁・体力は早く、巧打・制球はゆっくり） */
 export const DECLINE_FACTOR: Record<string, number> = {
   contact: 0.8, power: 1.0, speed: 1.3, defense: 1.1,

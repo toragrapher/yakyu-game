@@ -412,6 +412,23 @@ function renderFired(el: HTMLElement, w: World): void {
   });
 }
 
+type NewsFilter = 'all' | 'ability' | 'other';
+let newsFilter: NewsFilter = 'all';
+let newsShown = 15;
+let newsOpen = false;
+
+/** お知らせ：能力の変化とそのほかで絞り込める */
+function newsCard(w: World): string {
+  if (!w.season.news.length) return '';
+  const list = w.season.news.filter((n) => newsFilter === 'all' || (newsFilter === 'ability') === !!n.kind);
+  const tabs: [NewsFilter, string][] = [['all', 'すべて'], ['ability', '成長・衰え'], ['other', 'そのほか']];
+  const cls = { ability: 'news-sum', up: 'news-up', down: 'news-down' } as const;
+  return `<details class="card" id="news" ${newsOpen ? 'open' : ''}><summary><b>お知らせ</b></summary>
+    <div class="seg" style="margin-top:8px">${tabs.map(([k, l]) => `<button data-news="${k}" class="${k === newsFilter ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <ul class="list">${list.slice(0, newsShown).map((n) => `<li class="small ${n.kind ? cls[n.kind] : ''}">${n.kind === 'up' ? '<b>▲</b> ' : n.kind === 'down' ? '<b>▼</b> ' : ''}${dateLabel(n.date)} ${esc(n.text)}</li>`).join('') || '<li class="muted">まだありません</li>'}</ul>
+    ${list.length > newsShown ? `<button class="sub" id="news-more" style="width:100%">もっと見る（残り${list.length - newsShown}件）</button>` : ''}</details>`;
+}
+
 export function renderHome(el: HTMLElement): void {
   const w = app.world;
   if (!w) return renderStart(el);
@@ -488,7 +505,8 @@ export function renderHome(el: HTMLElement): void {
     </div>`;
   }
 
-  const news = w.season.news.slice(0, 6);
+  // 流れる帯には、1人ずつの能力の変化は出さない（人数のまとめだけ）
+  const news = w.season.news.filter((n) => n.kind !== 'up' && n.kind !== 'down').slice(0, 6);
   el.innerHTML = `
     <div class="bc-title" style="--tc:${me.colorMain};--ts:${me.colorSub}">
       <div class="bc-top"><span class="bc-tag">${w.season.year}年</span><span>${w.offseason?.firstYear ? '開幕前' : w.season.finished ? 'レギュラーシーズン終了' : dateLabel(date)}</span></div>
@@ -554,13 +572,16 @@ export function renderHome(el: HTMLElement): void {
         return `<tr><td class="tl">${dateLabel(g.date)}</td><td class="tl">${haChip(g.home)} ${teamChip(o)}</td><td class="${g.result === 'W' ? 'win' : g.result === 'L' ? 'lose' : ''}">${mark(g.result)} ${g.runsFor}-${g.runsAgainst}</td><td class="tl small">${esc(g.result === 'W' ? (g.win ?? '') : g.result === 'L' ? (g.loss ?? '') : '')}</td></tr>`;
       }).join('')}</table></details>` : ''}
 
-    ${w.season.news.length ? `<details class="card"><summary><b>お知らせ</b></summary><ul class="list">${w.season.news.slice(0, 12).map((n) => `<li class="small">${dateLabel(n.date)} ${esc(n.text)}</li>`).join('')}</ul></details>` : ''}
+    ${newsCard(w)}
     <div class="card small"><div class="muted">セーブ${app.slot}｜${saveLine()}</div>
       <div class="bc-go2"><button class="sub" id="to-title">セーブ枠の選択へ</button><button class="sub" id="new-season">最初からやり直す</button></div></div>
   `;
   el.querySelectorAll<HTMLButtonElement>('[data-run]').forEach((b) =>
     b.addEventListener('click', () => run(b.dataset.run === 'end' ? 'end' : Number(b.dataset.run))),
   );
+  el.querySelector<HTMLDetailsElement>('#news')?.addEventListener('toggle', (e) => { newsOpen = (e.target as HTMLDetailsElement).open; });
+  el.querySelectorAll<HTMLButtonElement>('[data-news]').forEach((b) => b.addEventListener('click', () => { newsFilter = b.dataset.news as NewsFilter; newsShown = 15; app.refresh(); }));
+  el.querySelector('#news-more')?.addEventListener('click', () => { newsShown += 30; app.refresh(); });
   el.querySelector('#go-draft')?.addEventListener('click', () => { openReinforceTab('draft'); app.screen = 'reinforce'; app.refresh(); });
   el.querySelector('#go-contract')?.addEventListener('click', () => { openReinforceTab('contract'); app.screen = 'reinforce'; app.refresh(); });
   el.querySelector('#os-close')?.addEventListener('click', () => {

@@ -185,7 +185,8 @@ export interface SeasonState {
   lastRosterReview: Record<number, string>;
   /** 自球団の直近の試合 */
   recentGames: GameLog[];
-  news: { date: string; text: string }[];
+  /** お知らせ（新しい順）。kind は能力の変化（ability＝人数のまとめ、up＝伸びた、down＝衰えた）。なければそのほか */
+  news: { date: string; text: string; kind?: 'ability' | 'up' | 'down' }[];
   finished: boolean;
   /** ポストシーズン（レギュラーシーズン後に始める） */
   postseason: PostseasonState | null;

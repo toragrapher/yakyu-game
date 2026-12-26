@@ -6,17 +6,18 @@ import {
   MONTHLY_GAIN_CHANCE, type CoachKind,
 } from '../config/coach';
 import { PEAK_AGES } from '../config/generate';
+import { DECLINE_MONTHLY_SHARE, SEASON_MONTH_CHANGES } from '../config/growth';
+import { abilitiesOf } from './abilities';
+import { reportAbilityChanges, snapshotAbilities } from './abilityNews';
+import { declinePerYear } from './ageing';
 import { facilityGrowth } from './facilities';
-import { fullName } from './labels';
+
+export { ABILITY_NAME } from './abilities';
 import { NameRegistry } from './names';
-import { rankOf } from './ratings';
 import { Rng } from './rng';
 import type { Coach, World } from './season/types';
 import type { Player } from './types';
 
-export const ABILITY_NAME: Record<AbilityKey, string> = {
-  contact: '巧打', power: '長打', speed: '走塁', defense: '守備', velocity: '速球', control: '制球', breaking: '変化球', stamina: '体力',
-};
 const BAT_KEYS: AbilityKey[] = ['contact', 'power', 'speed', 'defense'];
 const PITCH_KEYS: AbilityKey[] = ['velocity', 'control', 'breaking', 'stamina'];
 
@@ -126,31 +127,39 @@ export function toggleFocus(w: World, id: number): string | null {
 
 // ---------- 月ごとの伸び ----------
 
-/** 月が替わったとき：ピーク前の選手の能力が少し伸びる（全球団） */
+/** 月が替わったとき：ピーク前の選手の能力が少し伸び、ピークを過ぎた選手は少し衰える（全球団） */
 export function monthlyTraining(w: World, rng: Rng, date: string): void {
   const month = Number(date.slice(5, 7)) - 1;
   const gains: { playerId: number; key: AbilityKey }[] = [];
-  const rankUps: string[] = [];
   const c = w.club;
+  const before = snapshotAbilities(w);
   for (const id of c?.focus ?? []) if (c) (c.focusMonths ??= {})[id] = (c.focusMonths[id] ?? 0) + 1;
   for (const p of w.players) {
-    if (p.teamId == null || p.retired || p.age >= PEAK_AGES[p.growthType][0]) continue;
+    if (p.teamId == null || p.retired) continue;
+    const [peakStart, peakEnd] = PEAK_AGES[p.growthType];
+    if (p.age >= peakStart && p.age <= peakEnd) continue;
+    const cur = abilitiesOf(p);
+    const keys = p.pitch ? PITCH_KEYS : BAT_KEYS;
+    if (p.age > peakEnd) {
+      // 1か月に落ちる量の平均。1より小さい分は確率で落とす
+      for (const k of keys) {
+        const d = (declinePerYear(p, k) * DECLINE_MONTHLY_SHARE) / SEASON_MONTH_CHANGES;
+        const drop = Math.floor(d) + (rng.chance(d % 1) ? 1 : 0);
+        cur[k] = Math.max(1, cur[k] - drop);
+      }
+      continue;
+    }
     const mine = p.teamId === w.userTeamId && !!c;
-    const cur = (p.pitch ?? p.bat) as unknown as Record<string, number>;
     const cap = (p.pitchCap ?? p.batCap) as unknown as Record<string, number>;
-    for (const k of p.pitch ? PITCH_KEYS : BAT_KEYS) {
+    for (const k of keys) {
       const boost = mine ? facilityGrowth(w, p) * coachFactor(w, p, k) * (isFocus(w, p.id) ? FOCUS_MONTHLY : 1) : 1;
       if (!rng.chance(Math.min(0.9, MONTHLY_GAIN_CHANCE * boost)) || cur[k] >= cap[k]) continue;
-      const before = rankOf(cur[k]);
       cur[k]++;
-      if (!mine) continue;
-      gains.push({ playerId: p.id, key: k });
-      if (rankOf(cur[k]) !== before) rankUps.push(`${fullName(p)}の${ABILITY_NAME[k]}が${before}から${rankOf(cur[k])}に上がりました`);
+      if (mine) gains.push({ playerId: p.id, key: k });
     }
   }
-  if (!c) return;
-  c.lastMonth = { month, gains };
-  for (const text of rankUps) w.season.news.unshift({ date, text: `【成長】${text}` });
+  if (c) c.lastMonth = { month, gains };
+  reportAbilityChanges(w, before, date, `${month}月`);
 }
 
 /** 新しい年：強化指定の月数を空にし、いなくなった選手を外す */

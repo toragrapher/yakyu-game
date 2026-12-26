@@ -22,7 +22,7 @@ export type TradeGroup = 'SP' | 'RP' | 'C' | 'IF' | 'OF';
 export const TRADE_GROUP_LABEL: Record<TradeGroup, string> = { SP: '先発', RP: '救援', C: '捕手', IF: '内野手', OF: '外野手' };
 export const tradeGroup = (p: Player): TradeGroup => (p.mainPos === 'P' ? (p.role === 'SP' ? 'SP' : 'RP') : p.mainPos === 'C' ? 'C' : p.mainPos === 'OF' ? 'OF' : 'IF');
 /** ポジションの強さを見るときの人数 */
-const TOP: Record<TradeGroup, number> = { SP: 6, RP: 7, C: 2, IF: 5, OF: 4 };
+export const TOP: Record<TradeGroup, number> = { SP: 6, RP: 7, C: 2, IF: 5, OF: 4 };
 
 export const tradeState = (w: World): TradeState => (w.trade ??= { offers: [], refused: {}, moved: [] });
 
@@ -45,7 +45,7 @@ export function tradeValue(p: Player): number {
 }
 
 /** 球団のポジションの強さ（上位の平均） */
-function strength(w: World, teamId: number, g: TradeGroup): number {
+export function strength(w: World, teamId: number, g: TradeGroup): number {
   const top = rosterOf(w, teamId).filter((p) => tradeGroup(p) === g).map(overall).sort((a, b) => b - a).slice(0, TOP[g]);
   return top.length ? top.reduce((a, b) => a + b, 0) / TOP[g] : 0;
 }

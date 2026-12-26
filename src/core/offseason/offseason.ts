@@ -26,6 +26,7 @@ import { aiDropsForeigner, aiForeignOffseason, refreshForeignPool } from '../for
 import { offseasonTradeOffers, tradeValue } from '../trade';
 import { addFaDays, faPending, openFa, receiveCompensation, recordFaInfo, resolveFa, submitProtect } from '../fa';
 import { activeChoices, advanceActive, openActiveDraft, pickActive, voteActive } from '../activeDraft';
+import { reportAbilityChanges, snapshotAbilities } from '../abilityNews';
 import { judgeTenure } from '../gameover';
 import { healOffseason } from '../injury';
 import { resetFacilityYear } from '../facilities';
@@ -89,6 +90,7 @@ export function closeYear(w: World): OffseasonState {
   const faInfo = recordFaInfo(w, draftees);
   const retired: OffseasonState['retired'] = [];
   const growth: NonNullable<OffseasonState['growth']> = [];
+  const abilityBefore = snapshotAbilities(w);
   withRng(w, (rng) => {
     const players = w.players.filter((p) => p.teamId != null && !p.retired && !draftees.has(p.id));
     const before = new Map(players.map((p) => [p.id, overall(p)]));
@@ -96,10 +98,12 @@ export function closeYear(w: World): OffseasonState {
     for (const p of players) {
       const b = before.get(p.id)!;
       const a = overall(p);
+      // 引退の判定は、前の年の終わりからの下落で見る（シーズン中の衰えも含める）
+      const from = Math.max(b, p.prevOverall ?? b);
       // 成長レポート：前の年の終わりから、今年の終わりまでの変化
       if (p.teamId === w.userTeamId) growth.push({ playerId: p.id, name: fullName(p), before: p.prevOverall ?? b, after: a });
       p.prevOverall = a;
-      if (shouldRetire(p, b, a)) {
+      if (shouldRetire(p, from, a)) {
         const st2 = s.stats.first[p.id];
         const note = st2 ? (p.mainPos === 'P' ? `一軍${st2.pitch.g}登板` : `一軍${st2.bat.g}試合`) : '一軍出場なし';
         retired.push({ name: fullName(p), teamId: p.teamId!, age: p.age, note });
@@ -108,6 +112,7 @@ export function closeYear(w: World): OffseasonState {
       }
     }
   });
+  reportAbilityChanges(w, abilityBefore, s.postseason.date, `${s.year}年度末`);
   for (const r of retired.filter((x) => x.teamId === w.userTeamId)) {
     s.news.unshift({ date: s.postseason.date, text: `${r.name}（${r.age}歳）が引退しました` });
   }
@@ -342,6 +347,7 @@ export function finishRoster(w: World): string | null {
 
 /** キャンプを行い、翌年のシーズンを始める */
 export function finishCamp(w: World, userSiteId: string | null): string | null {
+  const before = snapshotAbilities(w);
   const why = withRng(w, (rng) => {
     for (const t of w.teams) {
       const site = t.id === w.userTeamId ? userSiteId : chooseAiCamp(rng);
@@ -359,9 +365,11 @@ export function finishCamp(w: World, userSiteId: string | null): string | null {
     w.offseason = null;
     refreshFirstTeams(w);
     ensureDraftCandidates(w);
+    reportAbilityChanges(w, before, w.season.schedule.days[0].date, 'キャンプ');
     return null;
   }
   startNextSeason(w);
+  reportAbilityChanges(w, before, w.season.schedule.days[0].date, 'キャンプ');
   return null;
 }
 

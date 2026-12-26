@@ -14,6 +14,7 @@ const cfg = () => ({ teamCounts: [6, 6] as [number, number], games: 60, interlea
 function toOld(w: World): World {
   const o = JSON.parse(JSON.stringify(w)) as World;
   for (const k of ['club', 'foreign', 'trade', 'tenure', 'tryout'] as const) delete o[k];
+  for (const k of ['paidMonths', 'payFrom', 'months', 'gameMoney'] as const) delete o.season[k];
   for (const p of o.players) { delete p.foreign; delete p.injury; delete p.faDays; delete p.faMark; delete p.faCount; }
   if (o.offseason) for (const k of ['faInfo', 'fa', 'active', 'growth', 'cutIds'] as const) delete o.offseason[k];
   return o;
@@ -37,6 +38,8 @@ describe('前の版のセーブ', () => {
     runPostseason(mid);
     playDraft(mid, 3, 0);
     closeYear(mid);
+    // 年俸は、過ぎた月の分も含めて1年分を払い終える
+    expect(mid.season.paidMonths).toBe(7);
     const off = upgradeWorld(toOld(mid));
     expect(off.foreign!.candidates.length).toBeGreaterThan(0);
     finishOff(off);

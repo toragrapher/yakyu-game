@@ -26,8 +26,9 @@ beforeAll(() => {
   w.finance!.balance = 5e6;
   base = JSON.stringify(w);
 });
-const closed = (): World => {
+const closed = (seed = 0): World => {
   const w = JSON.parse(base) as World;
+  if (seed) w.rngState = new Rng(seed).state;
   // 自球団の主力2人に、FA権を持たせる
   for (const p of rosterOf(w, w.userTeamId).filter((x) => !x.foreign).sort((a, b) => b.salary - a.salary).slice(0, 2)) p.faDays = 99 * FA_DAYS_PER_YEAR;
   closeYear(w);
@@ -83,22 +84,24 @@ describe('FA', () => {
   it('他球団の選手を獲ると、プロテクトの外から取られるか、金銭を払う。条件を出せるのは2人まで', () => {
     let got = false;
     for (let seed = 1; seed <= 20 && !got; seed++) {
-      const w = closed();
+      const w = closed(seed);
       agreeAll(w);
       finishContracts(w);
       const fa = w.offseason!.fa!;
       const out = fa.list.filter((x) => w.offseason!.faInfo![x.playerId].from !== w.userTeamId);
+      if (out.length < 2) continue;
       expect(setFaOffer(w, out[0].playerId, out[0].wish * 0.5)).not.toBeNull();
       expect(setFaOffer(w, out[0].playerId, out[0].wish * 2)).toBeNull();
       expect(setFaOffer(w, out[1].playerId, out[1].wish * 2)).toBeNull();
       if (out[2]) expect(setFaOffer(w, out[2].playerId, out[2].wish * 2)).toContain('2人まで');
-      const before = w.finance!.balance;
       resolveFa(w, new Rng(seed));
       const mine = fa.due.filter((d) => d.to === w.userTeamId);
       if (!mine.length) continue;
       got = true;
       expect(fa.protect!.length).toBe(Math.min(FA_PROTECT, protectCandidates(w).length));
       for (const d of fa.due.filter((x) => x.from === w.userTeamId)) receiveCompensation(w, d.playerId, null);
+      // 自球団から出た選手の補償金を受け取った後と比べる
+      const before = w.finance!.balance;
       const kept = [...fa.protect!];
       expect(submitProtect(w)).toBeNull();
       expect(w.finance!.balance).toBeLessThan(before + 1);

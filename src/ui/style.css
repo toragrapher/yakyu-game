@@ -447,3 +447,40 @@ body.lv-open { overflow: hidden; }
 .lv-ctl { padding-top: 8px; }
 .lv-btns { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
 .lv-btns button { padding: 10px 0; font-size: 14px; }
+
+/* お知らせ：能力の変化 */
+.news-up b { color: #4fd67a; }
+.news-down b { color: #ff7a7a; }
+.news-sum { font-weight: 700; color: var(--gold); }
+
+/* チーム分析 */
+.up { color: #4fd67a; }
+.down { color: #ff7a7a; }
+.sc, .rd { display: block; width: 100%; height: auto; }
+.sc-grid line { stroke: rgba(255,255,255,.08); }
+.sc-grid text { fill: var(--muted); font-size: 10px; }
+.sc-dot { cursor: pointer; }
+.sc-dot circle { fill: var(--pc); stroke: #0a1124; stroke-width: 1; }
+.sc-dot text { fill: #fff; font-size: 8.5px; font-weight: 800; pointer-events: none; }
+.sc-dot.lk-if text { fill: #1a1300; }
+.sc-dot.on circle { stroke: #fff; stroke-width: 2.5; }
+.sc-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; margin: 6px 0; }
+.sc-legend i { display: inline-block; width: 18px; height: 18px; line-height: 18px; margin-right: 3px; border-radius: 50%; background: var(--pc); color: #fff; text-align: center; font-size: 10px; font-weight: 800; font-style: normal; }
+.sc-legend .lk-if i { color: #1a1300; }
+.sc-detail { border-left: 4px solid var(--pc); background: rgba(0,0,0,.3); padding: 6px 8px; margin: 6px 0; }
+.rd-ring { fill: none; stroke: rgba(255,255,255,.13); }
+.rd-avg { fill: rgba(143,160,191,.18); stroke: #b8c4dc; stroke-width: 1.5; stroke-dasharray: 5 3; }
+.rd-me { fill: rgba(255,197,46,.25); stroke: var(--gold); stroke-width: 2.5; stroke-linejoin: round; }
+.rd text { fill: var(--text); font-size: 13px; font-weight: 700; }
+.rd .rd-v { fill: var(--gold); font-weight: 900; }
+.rd-legend { display: flex; gap: 16px; justify-content: center; font-size: 12px; }
+.rd-legend i { display: inline-block; width: 18px; height: 0; margin-right: 5px; vertical-align: middle; border-top: 3px solid var(--gold); }
+.rd-legend i.avg { border-top: 2px dashed #b8c4dc; }
+
+/* 補強ポイント */
+.bf { padding: 8px 0 4px; border-top: 1px solid var(--line); margin-top: 8px; }
+.bf-head { display: flex; align-items: center; gap: 8px; }
+.bf-head b { font-size: 17px; }
+.bf-no { width: 26px; height: 26px; line-height: 26px; text-align: center; font-weight: 900; font-style: italic; background: var(--accent2); color: #fff; }
+.bf-top .bf-no { background: var(--gold); color: #1a1300; }
+.bf-why { margin: 6px 0; padding-left: 20px; font-size: 13px; }
