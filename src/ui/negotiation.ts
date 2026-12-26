@@ -14,6 +14,8 @@ import { app } from './app';
 import { esc } from './common';
 import { moneyLabel, moneyShort } from './money';
 import { moneyInput, readMoney } from './moneyInput';
+import { runMarketShow, takeMarketEvents } from './marketShow';
+import { MIN_SALARY_IKUSEI } from '../config/budget';
 import { showSkipSummary } from './skipSummary';
 
 /** 入力中の条件（画面を描き直しても残す）と、開いている選手 */
@@ -38,7 +40,7 @@ export function draftOf(w: World, id: number): Terms {
 }
 export const clearDraft = (id: number) => drafts.delete(id);
 
-const termsText = (t: Terms) => `年俸${moneyLabel(t.salary)}・${t.years}年${t.bonus ? `・契約金${moneyLabel(t.bonus)}` : ''}${t.firstTeam ? '・一軍確約' : ''}`;
+const termsText = (t: Terms) => t.ikusei ? `育成契約（年俸${moneyLabel(MIN_SALARY_IKUSEI)}）` : `年俸${moneyLabel(t.salary)}・${t.years}年${t.bonus ? `・契約金${moneyLabel(t.bonus)}` : ''}${t.firstTeam ? '・一軍確約' : ''}`;
 
 /** 相手の希望（スカウトとデータ分析室の力で、わかることが増える） */
 export function wishHtml(w: World, id: number): string {
@@ -51,7 +53,10 @@ export function wishHtml(w: World, id: number): string {
 /** 条件の入力欄（年俸・年数・契約金・一軍確約） */
 export function termsInputs(w: World, id: number, withSalary = true): string {
   const d = draftOf(w, id);
-  return `<div class="ng-in">
+  const free = target(w, id)?.kind === 'free';
+  const kind = free ? `<label>契約 <select data-ng-i="${id}"><option value="" ${d.ikusei ? '' : 'selected'}>支配下</option><option value="1" ${d.ikusei ? 'selected' : ''}>育成</option></select></label>` : '';
+  if (d.ikusei) return `<div class="ng-in">${kind}<span class="small">年俸${moneyLabel(MIN_SALARY_IKUSEI)}。受けるかどうかは、選手しだいです。</span></div>`;
+  return `<div class="ng-in">${kind}
     ${withSalary ? `<label>年俸 ${moneyInput(`data-ng-s="${id}"`, d.salary, '6.5em')}万円</label>` : ''}
     <label>年数 <select data-ng-y="${id}">${Array.from({ length: DEAL_MAX_YEARS }, (_, i) => `<option value="${i + 1}" ${d.years === i + 1 ? 'selected' : ''}>${i + 1}年</option>`).join('')}</select></label>
     <label>契約金 ${moneyInput(`data-ng-b="${id}"`, d.bonus, '6em')}万円</label>
@@ -64,6 +69,7 @@ export function outlookHtml(w: World, id: number, salary?: number): string {
 }
 function outlookText(w: World, id: number, salary?: number): string {
   const d = draftOf(w, id);
+  if (d.ikusei) return '';
   const o = outlook(w, id, salary == null ? d : { ...d, salary });
   return `この条件での見込み：<b class="${o === '高い' ? 'up' : o === '低い' ? 'down' : ''}">${o}</b>`;
 }
@@ -98,6 +104,7 @@ export function bindTerms(el: HTMLElement, w: World): void {
   const typed = (sel: string, fn: (x: HTMLInputElement) => number) => el.querySelectorAll<HTMLInputElement>(sel).forEach((x) => x.addEventListener('input', () => updateOutlook(el, w, fn(x))));
   typed('[data-ng-s]', (x) => { const id = Number(x.dataset.ngS); draftOf(w, id).salary = readMoney(x.value); return id; });
   typed('[data-ng-b]', (x) => { const id = Number(x.dataset.ngB); draftOf(w, id).bonus = readMoney(x.value); return id; });
+  on('[data-ng-i]', (x) => { const d = draftOf(w, Number(x.dataset.ngI)); if (x.value) d.ikusei = true; else delete d.ikusei; });
   on('[data-ng-y]', (x) => { draftOf(w, Number(x.dataset.ngY)).years = Number(x.value); });
   on('[data-ng-f]', (x) => { draftOf(w, Number(x.dataset.ngF)).firstTeam = x.checked; });
 }
@@ -127,7 +134,7 @@ export function bindTalks(el: HTMLElement, w: World): void {
 
 // ---------- オフの日付 ----------
 
-const PHASE_NAME = { contracts: '契約更改', fa: 'FA', active: '現役ドラフト', roster: '戦力の整理', camp: 'キャンプ' } as const;
+const PHASE_NAME = { contracts: '契約更改', fa: 'FA交渉', active: '現役ドラフト', roster: 'ストーブリーグ', camp: 'キャンプ' } as const;
 
 /** オフの日付と「1週間進む」 */
 export function offBar(w: World): string {
@@ -147,8 +154,10 @@ export function bindOffBar(el: HTMLElement, w: World): void {
     const start = startSkip(w);
     const why = passWeek(w);
     if (why) return alert(why);
+    const events = takeMarketEvents(w);
+    const sum = endSkip(w, start);
     app.refresh();
-    showSkipSummary(endSkip(w, start));
+    void runMarketShow(w, events).then(() => showSkipSummary(sum));
   }));
 }
 

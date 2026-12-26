@@ -12,6 +12,7 @@ import { minOffer } from './offseason/contract';
 import { worthKeeping } from './aiClub';
 import { clubPay } from './clubs';
 import { availableFunds, pay } from './finance';
+import { noteMarket } from './freeAgents';
 import { fullName } from './labels';
 import { overall } from './ratings';
 import { Rng } from './rng';
@@ -133,6 +134,15 @@ function move(w: World, p: Player, to: number): void {
  * 自球団が条件を出していなければ、ほかの球団（元の球団を含む）だけで決まる。決まった球団を返す
  */
 export function settleFa(w: World, rng: Rng, playerId: number, mine: number | null = null, mineSalary = 0): number | null {
+  const bidders: number[] = [];
+  const to = decideFa(w, rng, playerId, mine, mineSalary, bidders);
+  const from = w.offseason!.faInfo![playerId].from;
+  noteMarket(w, { kind: 'fa', playerId, name: fullName(pById(w, playerId)), date: dateOf(w), bidders, to, mine: mine != null || from === w.userTeamId, ...(to == null ? { message: '所属先が決まらず、自由契約になりました' } : to === from ? { message: '残留しました' } : {}) });
+  return to;
+}
+
+/** settleFa の中身（bidders に、条件を出した球団を入れる） */
+function decideFa(w: World, rng: Rng, playerId: number, mine: number | null = null, mineSalary = 0, bidders: number[] = []): number | null {
   const off = w.offseason!;
   const fa = off.fa!;
   const x = fa.list.find((y) => y.playerId === playerId)!;
@@ -156,6 +166,7 @@ export function settleFa(w: World, rng: Rng, playerId: number, mine: number | nu
   p.faDays = (p.faDays ?? 0) >= need(p) ? need(p) - FA_YEARS_AGAIN * FA_DAYS_PER_YEAR : p.faDays;
   p.faCount = (p.faCount ?? 0) + 1;
   x.status = 'signed';
+  bidders.push(...new Set(bids.map((b) => b.teamId)));
   if (!best && info.from !== w.userTeamId && worthKeeping(p)) {
     // 手を挙げる球団がなくても、力のある選手は、元の球団が年俸を抑えて引き留める
     p.salary = minOffer(p.salary);
@@ -169,6 +180,7 @@ export function settleFa(w: World, rng: Rng, playerId: number, mine: number | nu
     p.teamId = null;
     p.retired = true;
     (off.cutIds ??= []).push(p.id);
+    if (info.from === w.userTeamId) (off.ownCut ??= []).push(p.id);
     fa.log.push(`${fullName(p)}は所属先が決まらず、自由契約になりました`);
     return null;
   }

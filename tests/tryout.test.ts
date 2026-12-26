@@ -61,8 +61,8 @@ describe('合同トライアウト（初年度の戦力の整理）', () => {
       expect(roster).toBeLessThanOrEqual(ROSTER_LIMIT);
       const left = tryoutCandidates(w);
       expect(finishRoster(w)).toBeNull();
-      // 獲らなかった候補はいなくなる
-      expect(left.every((p) => p.retired)).toBe(true);
+      // 獲らなかった候補は、ほかの球団と契約するか、いなくなる
+      expect(left.every((p) => p.retired || (p.teamId != null && p.teamId !== w.userTeamId))).toBe(true);
       expect(w.tryout).toBeUndefined();
     }
   });

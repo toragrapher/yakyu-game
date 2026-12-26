@@ -5,6 +5,7 @@ import { initCareer } from './career';
 import { initScouts } from './scouts';
 import { initClub } from './facilities';
 import { refreshForeignPool } from './foreign';
+import { refreshInterest } from './freeAgents';
 import { refreshWishes } from './offseason/contract';
 import { Rng } from './rng';
 import { openYearlyTryout, topUpCatchers } from './tryout';
@@ -48,5 +49,13 @@ export function upgradeWorld(w: World): World {
   }
   initCareer(w);
   refreshWishes(w);
+  // 自由契約の交渉ができる前の、戦力の整理の途中のセーブ：関心のある球団を決める
+  if (w.offseason?.phase === 'roster' && w.tryout && !w.tryout.info) {
+    const rng = new Rng(0);
+    rng.state = w.rngState;
+    refreshInterest(w, rng);
+    w.tryout.info ??= {};
+    w.rngState = rng.state;
+  }
   return w;
 }

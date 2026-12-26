@@ -355,11 +355,10 @@ function offseasonPanel(w: World): string {
   }
   const cal = offBar(w);
   if (off.phase === 'contracts') return `${cal}<p><b>契約更改</b>：自球団の選手と年俸を交渉します。</p><button id="go-contract" style="width:100%">契約更改へ（補強）</button>`;
-  if (off.phase === 'fa') return `${cal}<p><b>FA</b>：宣言した選手に条件を出し、補償を決めます。</p><button id="go-contract" style="width:100%">FAへ（補強）</button>`;
+  if (off.phase === 'fa') return `${cal}<p><b>FA交渉</b>：宣言した選手に条件を出します。回答は約1週間後です。</p><button id="go-market" style="width:100%">FA交渉へ</button>`;
   if (off.phase === 'active') return `${cal}<p><b>現役ドラフト</b>：各球団が選手を出し合い、1人ずつ獲ります。</p><button id="go-contract" style="width:100%">現役ドラフトへ（補強）</button>`;
-  if (off.phase === 'roster') return w.offseason?.firstYear
-    ? `${cal}<p><b>戦力の整理</b>：合同トライアウトで足りない選手を獲り、開幕に必要な人数をそろえます。</p><button id="go-contract" style="width:100%">戦力の整理へ（補強）</button>`
-    : `${cal}<p><b>戦力の整理</b>：支配下を70人以内にします（自由契約・育成からの昇格）。合同トライアウトのほか、トレードや助っ人の獲得もこの間にできます。</p><button id="go-contract" style="width:100%">戦力の整理へ（補強）</button>`;
+  if (off.phase === 'roster') return `${cal}<p><b>自由契約交渉</b>：自由契約の選手に条件を出し、${off.firstYear ? '開幕に必要な人数をそろえます' : '足りない選手を補います'}。回答は約1週間後です。</p><button id="go-market" style="width:100%">自由契約交渉へ</button>
+    <p style="margin-top:12px"><b>戦力の整理</b>：支配下を70人以内にし、必要な人数がそろったら、キャンプへ進みます。トレードと助っ人の獲得も、この間にできます。</p><button class="sub" id="go-contract" style="width:100%">戦力の整理へ</button>`;
   const funds = availableFunds(w);
   return `<p><b>キャンプ</b>：キャンプ地を選ぶと、全選手の能力が上がります。ランクが高いほど効果が大きく、費用もかかります。</p>
     <p class="small">使える資金：<b>${moneyLabel(funds)}</b></p>
@@ -409,7 +408,7 @@ function firstYearPanel(w: World): string {
   const cur = off.phase === 'draft' ? 0 : off.phase === 'roster' ? 1 : 2;
   const bar = `<div class="seg" style="margin-bottom:8px">${steps.map((x, i) => `<button class="${i === cur ? 'on' : ''}" disabled>${x}</button>`).join('')}</div>`;
   if (off.phase === 'draft') {
-    return `${bar}<p><b>球団設立の年です。</b>今いる選手は${w.players.filter((p) => p.teamId === w.userTeamId && !p.retired).length}人です。開幕の前に、まず${off.year}年のドラフト会議で新人を指名し、そのあと合同トライアウトで足りない選手を補強します。</p>
+    return `${bar}<p><b>球団設立の年です。</b>今いる選手は${w.players.filter((p) => p.teamId === w.userTeamId && !p.retired).length}人です。開幕の前に、まず${off.year}年のドラフト会議で新人を指名し、そのあと自由契約交渉で足りない選手を補強します。</p>
       <button id="go-draft" style="width:100%">ドラフト会議へ（補強）</button>`;
   }
   return bar + offseasonPanel(w);
@@ -663,6 +662,7 @@ export function renderHome(el: HTMLElement): void {
   bindHall(el, w);
   el.querySelector('#go-visit')?.addEventListener('click', () => { if (app.busy) return; openReinforceTab('draft'); app.screen = 'reinforce'; app.refresh(); });
   el.querySelector('#go-draft')?.addEventListener('click', () => { openReinforceTab('draft'); app.screen = 'reinforce'; app.refresh(); });
+  el.querySelector('#go-market')?.addEventListener('click', () => { openReinforceTab('market'); app.screen = 'reinforce'; app.refresh(); });
   el.querySelector('#go-contract')?.addEventListener('click', () => { openReinforceTab('contract'); app.screen = 'reinforce'; app.refresh(); });
   el.querySelector('#os-close')?.addEventListener('click', () => {
     if (!confirm(`${w.season.year}年度を締めますか？（表彰・成長・引退・決算を行います）`)) return;

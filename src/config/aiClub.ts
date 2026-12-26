@@ -34,8 +34,7 @@ export const AI_KEEP_ALWAYS = 68;
 export const AI_CUT_STEPS = 16;
 /** 手元に余分があるとき、1年に赤字にしてよい割合 */
 export const AI_SPEND_DOWN = 0.35;
-/** 自由契約の選手を獲る人数の上限（1球団・1年）と、今いる主力より上回っていてほしいポイント */
-export const AI_PICKUP_MAX = 3;
+/** 金銭トレードで獲るとき、今いる主力より上回っていてほしいポイント */
 export const AI_PICKUP_GAIN = 1;
 /** コーチ：毎年の追加の候補の数（役割ごと）と、替えるのに必要な育成力の差、1年の費用に使う資金の割合 */
 export const AI_COACH_EXTRA = 6;

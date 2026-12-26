@@ -8,6 +8,12 @@ import { generatePlayer } from './generate/player';
 import { NameRegistry } from './names';
 import type { Rng } from './rng';
 import { salaryFor } from './salary';
+import { SUGGEST_EXTRA } from '../config/freeAgents';
+import { OFF_MARKET_END } from '../config/calendar';
+import { REPLY_DAYS } from '../config/negotiation';
+import { phaseDate } from './calendar';
+import { freePlayers, freeWish, isOwnCut } from './freeAgents';
+import { addDays } from './season/dates';
 import { availableFunds, canAfford } from './finance';
 import { overall } from './ratings';
 import { rivalReport } from './trade';
@@ -29,7 +35,7 @@ export function tryoutOpen(w: World): boolean {
 export function tryoutCandidates(w: World): Player[] {
   if (!w.tryout) return [];
   const pool = new Set(w.tryout.pool);
-  return w.players.filter((p) => pool.has(p.id) && p.teamId == null && !p.retired);
+  return w.players.filter((p) => pool.has(p.id) && p.teamId == null && !p.retired && !isOwnCut(w, p));
 }
 
 /** 合同トライアウトで獲った選手 */
@@ -39,20 +45,22 @@ export function tryoutSigned(w: World): Player[] {
   return w.players.filter((p) => signed.has(p.id) && p.teamId === w.userTeamId);
 }
 
-/** 獲る（支配下か育成か）。取り消しはできない。できないときは理由 */
-export function signTryout(w: World, id: number, contract: 'roster' | 'ikusei'): string | null {
+/** その場で入団させる（支配下か育成か）。交渉がまとまったとき（agreed）と、期限の日の穴埋め・検証ツールで使う。できないときは理由 */
+export function signTryout(w: World, id: number, contract: 'roster' | 'ikusei', agreed = false): string | null {
   if (!tryoutOpen(w)) return '今は合同トライアウトの期間ではありません';
   const p = tryoutCandidates(w).find((x) => x.id === id);
   if (!p) return '候補にいない選手です';
-  if (contract === 'roster' && mine(w).filter((x) => x.contract === 'roster').length >= ROSTER_LIMIT) return `支配下は${ROSTER_LIMIT}人までです`;
+  if (!agreed && contract === 'roster' && mine(w).filter((x) => x.contract === 'roster').length >= ROSTER_LIMIT) return `支配下は${ROSTER_LIMIT}人までです`;
   // 開幕に必要な人数にまだ足りないポジションなら、資金が足りなくても獲れる
   const needed = openingShortfall(w).some((s) => !s.group || s.group === groupOf(p));
-  if (contract === 'roster' && !needed && !canAfford(w, Math.max(p.salary, MIN_SALARY_ROSTER))) return '使える資金が足りません（年俸の分が必要です）';
+  if (!agreed && contract === 'roster' && !needed && !canAfford(w, Math.max(p.salary, MIN_SALARY_ROSTER))) return '使える資金が足りません（年俸の分が必要です）';
   p.teamId = w.userTeamId;
   p.contract = contract;
   p.level = 'farm';
   p.salary = contract === 'ikusei' ? MIN_SALARY_IKUSEI : Math.max(p.salary, MIN_SALARY_ROSTER);
   w.tryout!.signed.push(id);
+  w.tryout!.pool = w.tryout!.pool.filter((x) => x !== id);
+  if (!agreed) delete w.talks?.[id];
   return null;
 }
 
@@ -143,28 +151,72 @@ function freeAgent(w: World, rng: Rng, names: NameRegistry, spec: { pos: Player[
   }
 }
 
+/** 開幕に必要な人数をそろえる候補を選ぶ（回答待ちの人数も数え、断られる分を見込んで少し多めに）。まとめて条件を出すときの「おまかせ」 */
+export function suggestFree(w: World, waiting: number[]): number[] {
+  const wait = new Set(waiting);
+  const list = tryoutCandidates(w).filter((p) => !wait.has(p.id) && w.talks?.[p.id]?.status !== 'over').map((p) => ({ p, v: tryoutValue(w, p).value, price: freeWish(w, p) })).sort((a, b) => b.v - a.v);
+  const out: number[] = [];
+  const pend = w.players.filter((p) => wait.has(p.id));
+  let money = availableFunds(w);
+  for (const s of openingShortfall(w).filter((x) => x.group).concat(openingShortfall(w).filter((x) => !x.group))) {
+    const fits = (p: Player) => !s.group || groupOf(p) === s.group;
+    const have = [...pend, ...out.map((id) => list.find((x) => x.p.id === id)!.p)].filter(fits).length;
+    let need = Math.ceil((s.need - s.have) * SUGGEST_EXTRA) - have;
+    // 1人に使いすぎないよう、残りの人数で資金を分ける
+    for (const x of list) {
+      if (need <= 0) break;
+      if (out.includes(x.p.id) || !fits(x.p) || x.price > money / Math.max(1, need)) continue;
+      out.push(x.p.id);
+      money -= x.price;
+      need--;
+    }
+  }
+  return out;
+}
+
+/** 回答が期限に間に合わない日か（足りない人数を、その場で獲れる） */
+export const lastCall = (w: World): boolean => tryoutOpen(w) && !!w.offseason?.date && addDays(w.offseason.date, REPLY_DAYS[0]) > phaseDate(w.offseason, OFF_MARKET_END);
+
+/** 期限の日の穴埋め：残った選手をその場で獲る。候補が足りなければ用意する（ここで必ず人数がそろう） */
+export function emergencyFill(w: World, rng: Rng): void {
+  autoFillTryout(w);
+  for (let i = 0; i < 60 && openingShortfall(w).length; i++) {
+    const g = openingShortfall(w)[0].group ?? 'P';
+    const names = new NameRegistry(w.usedNames);
+    const p = freeAgent(w, rng, names, g === 'P' ? { pos: 'P', role: 'RP' } : { pos: g === 'C' ? 'C' : 'OF' });
+    p.salary = MIN_SALARY_ROSTER;
+    w.players.push(p);
+    w.tryout!.pool.push(p.id);
+    w.usedNames = names.toArray();
+    autoFillTryout(w);
+  }
+}
+
 /** 毎年の合同トライアウトを開く：ほかの球団を自由契約になった選手と、足りない分の自由契約の選手 */
 export function openYearlyTryout(w: World, rng: Rng): void {
   if (!w.teams.some((t) => t.id === w.userTeamId) || w.tryout) return;
-  const cut = new Set(w.offseason?.cutIds ?? []);
+  const own = new Set(w.offseason?.ownCut ?? []);
+  const cut = new Set([...(w.offseason?.cutIds ?? []), ...own]);
+  const info: NonNullable<NonNullable<World['tryout']>['info']> = {};
   const pool: number[] = [];
   for (const p of w.players) {
     if (!cut.has(p.id) || p.teamId != null) continue;
     p.retired = false;
     p.contract = 'roster';
-    blurSalary(rng, p);
+    info[p.id] = { last: Math.max(MIN_SALARY_ROSTER, p.salary), fans: [], ...(own.has(p.id) ? { own: true } : {}) };
     pool.push(p.id);
   }
   const names = new NameRegistry(w.usedNames);
   const slots = ROSTER_TEMPLATE.map((t) => [t, t.count] as const);
-  while (pool.length < YEARLY_TRYOUT_POOL) {
+  // 自球団が出した選手は獲り直せないので、候補の数には入れない
+  while (pool.filter((id) => !own.has(id)).length < YEARLY_TRYOUT_POOL) {
     const t = rng.weighted(slots);
     const p = freeAgent(w, rng, names, { pos: t.pos, role: t.role });
     w.players.push(p);
     pool.push(p.id);
   }
   w.usedNames = names.toArray();
-  w.tryout = { pool, signed: [] };
+  w.tryout = { pool, signed: [], info };
 }
 
 /** 合同トライアウトの候補の捕手が少なければ足す（何度呼んでもよい。途中のセーブにも使う） */
@@ -182,6 +234,6 @@ export function topUpCatchers(w: World, rng: Rng): void {
 /** 戦力の整理を終えるとき：獲らなかった候補はいなくなる（引退扱い） */
 export function closeTryout(w: World): void {
   if (!w.tryout) return;
-  for (const p of tryoutCandidates(w)) p.retired = true;
+  for (const p of freePlayers(w)) p.retired = true;
   w.tryout = undefined;
 }

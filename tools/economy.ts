@@ -5,17 +5,17 @@ import { FACILITIES, UPGRADE_COST } from '../src/config/facilities';
 import { facilityLevel, upgradeFacility } from '../src/core/facilities';
 import { availableFunds, payroll } from '../src/core/finance';
 import { autoPick, chooseMethod, finishFounding, startFounding, type MemberMethod } from '../src/core/founding';
-import { autoActive, autoFa, closeYear, finishCamp, finishContracts, finishRoster, makeOffer, passWeek, releasePlayer, userRosterCount } from '../src/core/offseason/offseason';
+import { autoActive, autoFa, closeYear, finishCamp, finishContracts, finishRoster, makeOffer, passWeek, releasePlayer, syncFirstYear, userRosterCount } from '../src/core/offseason/offseason';
 import { overall } from '../src/core/ratings';
 import { advanceDays } from '../src/core/season/advance';
 import { runPostseason } from '../src/core/season/postseason';
 import { standingsTable } from '../src/core/season/standings';
-import { sendOffer, talkOf, waitingTalks, wishView } from '../src/core/negotiation';
+import { sendBulk, sendOffer, talkOf, waitingTalks, wishView } from '../src/core/negotiation';
 import { Rng } from '../src/core/rng';
 import { foreignCount, foreignReport } from '../src/core/foreign';
 import { answerOffer, tradeValue } from '../src/core/trade';
-import { autoFillTryout } from '../src/core/tryout';
-import { completeFirstYear, playDraft } from '../tests/helpers';
+import { emergencyFill, openingShortfall, suggestFree } from '../src/core/tryout';
+import { playDraft } from '../tests/helpers';
 
 const method = (process.argv[2] ?? 'expansion') as MemberMethod;
 const years = Number(process.argv[3] ?? 4);
@@ -50,7 +50,27 @@ function negotiateForeigners(): void {
     }
   } while (waitingTalks(w).length && !passWeek(w));
 }
-completeFirstYear(w, 'kagoshima', true);
+
+/** 自由契約の交渉：足りない人数を「おまかせで選ぶ」→ 希望額で条件を出す → 1週間待つ、を繰り返す。期限の日にまだ足りなければ、その場で埋める */
+function negotiateFree(): void {
+  const rng = new Rng(seed + w.season.year);
+  for (let i = 0; i < 9; i++) {
+    const wait = waitingTalks(w).filter((t) => t.kind === 'free').map((t) => t.playerId);
+    const ids = suggestFree(w, wait);
+    if (ids.length) sendBulk(w, rng, ids, 0);
+    if (!waitingTalks(w).length || passWeek(w)) break;
+  }
+  if (openingShortfall(w).length) { emergencyFill(w, rng); filled++; }
+}
+let filled = 0;
+playDraft(w, 5, 1, true);
+syncFirstYear(w);
+negotiateFree();
+while (userRosterCount(w).roster > 70) releasePlayer(w, w.players.filter((p) => p.teamId === w.userTeamId && !p.retired && p.contract === 'roster').sort((a, b) => overall(a) - overall(b))[0].id);
+{
+  const why = finishRoster(w) ?? finishCamp(w, availableFunds(w) >= 15000 ? 'kagoshima' : 'home-farm');
+  if (why) throw new Error(why);
+}
 /** 主力28人の総合の平均 */
 const power = (id: number) => {
   const ps = w.players.filter((p) => p.teamId === id && !p.retired).map(overall).sort((a, b) => b - a).slice(0, 28);
@@ -107,15 +127,16 @@ for (let y = 0; y < years; y++) {
     }
     negotiateForeigners();
   }
-  autoFillTryout(w);
+  negotiateFree();
   while (userRosterCount(w).roster > 70) {
     releasePlayer(w, w.players.filter((p) => p.teamId === w.userTeamId && !p.retired && p.contract === 'roster').sort((a, b) => overall(a) - overall(b))[0].id);
   }
   // けがや引退で足りないポジションがあれば、もう一度埋める
-  autoFillTryout(w);
+  if (openingShortfall(w).length) emergencyFill(w, new Rng(seed));
   const why = finishRoster(w) ?? finishCamp(w, availableFunds(w) > 15000 ? 'kagoshima' : 'home-farm');
   console.log(`${w.season.year - 1}年 ${open}｜${s.w}勝${s.l}敗 ${rank}位｜途中の最低${oku(low)} 締める前${oku(before)} 後${oku(closed)}｜指名${picks} 決裂${left}${w.tenure?.fired ? `｜解任：${w.tenure.fired}` : ''}${why ? `｜止まった：${why}` : ''}`);
   if (why) break;
 }
 if (ai.length) console.log(`他球団（最小〜平均〜最大）\n${ai.join('\n')}`);
+console.log(`その場で埋めた回数 ${filled}`);
 console.log(`まとめ ${method} ${seed}：順位 ${ranks.join('')}｜4年目からの平均 ${(ranks.slice(3).reduce((a, b) => a + b, 0) / Math.max(1, ranks.length - 3)).toFixed(1)}｜主力の差 ${gaps.join(' ')}｜リーグ1位の球団 ${winners.join(' ')}`);

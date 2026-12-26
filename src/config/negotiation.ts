@@ -40,7 +40,7 @@ export const FA_WISH = {
 };
 
 /** 相手の希望の見え方：知識0〜1。助っ人は海外スカウト（1人ごと）とデータ分析室、FAはスカウトルームとデータ分析室（Lvが1つ上がるごと） */
-export const KNOW = { overseasScout: 0.12, dataForeign: 0.13, scoutRoom: 0.125, dataFa: 0.125, own: 0.6 };
+export const KNOW = { overseasScout: 0.12, dataForeign: 0.13, scoutRoom: 0.125, dataFa: 0.125, own: 0.6, free: 0.6 };
 /** 知識がこの値以上なら、年数・重く見ること・契約金がわかる／確約と見込みもわかる */
 export const KNOW_MID = 0.35;
 export const KNOW_HIGH = 0.7;

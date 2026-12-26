@@ -580,3 +580,11 @@ svg.face[data-player] { cursor: pointer; }
 .fit.bad { background: rgba(255,122,122,.18); color: #ff9a9a; }
 .prow .ct-sub { width: 100%; gap: 6px; margin-top: 4px; }
 .prow .ct-sub button { font-size: 12px; padding: 4px 8px; }
+
+/* FA交渉・自由契約交渉（独立したイベント） */
+.mk-title { margin: 0 0 10px; padding: 10px 14px; background: linear-gradient(100deg, #7a1230, #c8102e 55%, rgba(200,16,46,.15)); clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%); }
+.mk-title span { display: block; font-size: 11px; opacity: .85; }
+.mk-title b { font-size: 24px; font-style: italic; font-weight: 900; }
+.mk-bulk { border-left: 4px solid var(--gold); }
+.mk-name { text-align: center; font-size: 18px; font-weight: 800; }
+.mk-bids { min-height: 30px; margin: 8px 0; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; }

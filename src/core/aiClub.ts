@@ -1,6 +1,6 @@
 // 他球団の経営：資金・施設・コーチ・年俸のやりくり。自球団と同じ収入と費用で、裏で動く（画面にもお知らせにも出さない）
 import {
-  AI_BUILD_UNTIL, AI_BUILD_YEARLY, AI_COACH_EXTRA, AI_COACH_GAIN, AI_COACH_SHARE, AI_CUT_FLOOR, AI_CUT_MAX, AI_CUT_STEPS, AI_KEEP_AGE, AI_KEEP_ALWAYS, AI_KEEP_OVERALL, AI_DOWNGRADE_AT, AI_FOCUS_AGE, AI_PICKUP_GAIN, AI_PICKUP_MAX, AI_SPEND_DOWN, POLICIES, type PolicyKey,
+  AI_BUILD_UNTIL, AI_BUILD_YEARLY, AI_COACH_EXTRA, AI_COACH_GAIN, AI_COACH_SHARE, AI_CUT_FLOOR, AI_CUT_MAX, AI_CUT_STEPS, AI_KEEP_AGE, AI_KEEP_ALWAYS, AI_KEEP_OVERALL, AI_DOWNGRADE_AT, AI_FOCUS_AGE, AI_PICKUP_GAIN, AI_SPEND_DOWN, POLICIES, type PolicyKey,
 } from '../config/aiClub';
 import { INITIAL_FUNDS } from '../config/budget';
 import { COACH_DEFS, COACH_FIRST_SKILL, COACH_SKILL_MEAN, COACH_SKILL_SD, FOCUS_PLAYERS } from '../config/coach';
@@ -58,7 +58,7 @@ export function startAiYear(w: World): void {
 }
 
 /** 来年の年俸をあといくら増やせるか（マイナスなら減らす必要がある）。手元の余分は、何年かに分けて使う */
-function payrollRoom(w: World, id: number, c: AiClub): number {
+export function payrollRoom(w: World, id: number, c: AiClub): number {
   const spare = c.balance - POLICIES[c.policy].reserve;
   const level = Object.values(c.facilities).reduce((a, b) => a + b, 0) / FACILITIES.length;
   const build = level < AI_BUILD_UNTIL ? AI_BUILD_YEARLY : 0;
@@ -119,31 +119,6 @@ export function aiCutPayroll(w: World, teamId: number): void {
     p.retired = true;
     const off = w.offseason;
     if (off && !p.foreign) (off.cutIds ??= []).push(p.id);
-  }
-}
-
-/** 合同トライアウトの候補を、必要な球団が獲る（残った選手から、自球団が選ぶ） */
-export function aiPickup(w: World, rng: Rng): void {
-  const t = w.tryout;
-  if (!w.clubs || !t) return;
-  const signed: Record<number, number> = {};
-  const pool = t.pool.map((id) => w.players.find((p) => p.id === id)).filter((p): p is Player => !!p && p.teamId == null && !p.injury).sort((a, b) => overall(b) - overall(a));
-  for (const p of pool) {
-    const g = tradeGroup(p);
-    const price = salaryFor(p);
-    const wants = entries(w).filter(([id, c]) => (signed[id] ?? 0) < AI_PICKUP_MAX && price <= Math.min(availableFunds(w, id), payrollRoom(w, id, c)) && rosterOf(w, id).length < ROSTER_LIMIT)
-      .map(([id]) => {
-        const last = rosterOf(w, id).filter((x) => tradeGroup(x) === g).map(overall).sort((a, b) => b - a)[TOP[g] - 1] ?? 0;
-        return { id, gain: overall(p) - last + rng.normal(0, 1) };
-      }).filter((x) => x.gain >= AI_PICKUP_GAIN).sort((a, b) => b.gain - a.gain)[0];
-    if (!wants) continue;
-    p.teamId = wants.id;
-    p.retired = false;
-    p.contract = 'roster';
-    p.level = 'farm';
-    p.salary = price;
-    signed[wants.id] = (signed[wants.id] ?? 0) + 1;
-    t.pool = t.pool.filter((x) => x !== p.id);
   }
 }
 

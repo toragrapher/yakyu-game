@@ -39,7 +39,7 @@ export const TRADE_OFFER_MAX_CASH = 20000;
 /** 他球団の選手の能力の幅（ドラフト候補の幅に対する倍率） */
 export const RIVAL_WIDTH = 0.45;
 /** 他球団が年俸を減らすために持ちかける金銭トレード：1年の件数と、金額（年俸に対する割合。最低1,000万円） */
-export const SALE_OFFERS = 2;
+export const SALE_OFFERS = 1;
 export const SALE_PRICE = 0.5;
 /** 移籍した選手の、新しい球団への愛着 */
 export const TRANSFER_ATTACHMENT = 40;

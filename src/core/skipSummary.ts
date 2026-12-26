@@ -22,6 +22,7 @@ export interface SkipStart {
   waiting: Set<number>;
   /** 進む前の、FAの動きの数 */
   faLog: number;
+  freeLog: number;
 }
 
 const sumMonths = (w: World): MonthMoney => Object.values(w.season.months ?? {}).reduce((a, m) => ({ game: a.game + m.game, salary: a.salary + m.salary, other: a.other + m.other }), { game: 0, salary: 0, other: 0 });
@@ -35,7 +36,7 @@ export function startSkip(w: World): SkipStart {
     year: w.season.year, date: todayOf(w), record: { w: win, l, t }, rank: table(w).findIndex((r) => r.teamId === w.userTeamId) + 1,
     balance: w.finance?.balance ?? 0, months: sumMonths(w), fans: fansOfUser(w), abilities: snapshotAbilities(w),
     news: w.season.news.length, offers: new Set(w.trade?.offers ?? []),
-    waiting: new Set(waitingTalks(w).map((t) => t.playerId)), faLog: w.offseason?.fa?.log.length ?? 0,
+    waiting: new Set(waitingTalks(w).map((t) => t.playerId)), faLog: w.offseason?.fa?.log.length ?? 0, freeLog: w.tryout?.log?.length ?? 0,
   };
 }
 
@@ -62,13 +63,13 @@ export interface SkipSummary {
   /** まだ返事をしていない打診の数（この間に届いたもの） */
   offers: number;
   /** 届いた交渉の回答 */
-  replies: { text: string; kind: 'foreign' | 'fa' }[];
+  replies: { text: string; kind: 'foreign' | 'fa' | 'free' }[];
   /** 能力が変わった選手（総合の変化の大きい順） */
   ups: string[];
   downs: string[];
   /** そのほかの出来事（新しい順） */
   injuries: string[];
-  /** FAの動き（オフ） */
+  /** FAと自由契約の動き（オフ） */
   fa: string[];
   moves: string[];
   /** 達成した記録 */
@@ -105,6 +106,6 @@ export function endSkip(w: World, s: SkipStart): SkipSummary {
     injuries: news.filter(injury), moves: news.filter(move), others: news.filter((t) => !injury(t) && !move(t) && !t.startsWith('【記録】') && !TURN.test(t) && !t.startsWith('【交渉】') && !t.startsWith('【FA】')),
     feats: news.filter((t) => t.startsWith('【記録】')).map((t) => t.slice(4)),
     turns: news.filter((t) => TURN.test(t)),
-    fa: w.offseason?.fa?.log.slice(s.faLog) ?? [],
+    fa: [...(w.offseason?.fa?.log.slice(s.faLog) ?? []), ...(w.tryout?.log?.slice(s.freeLog) ?? [])],
   };
 }

@@ -2,6 +2,7 @@
 import { fitHtml } from './playerPage';
 import { bindMoneyInputs } from './moneyInput';
 import { bindOffBar, bindTalks, offBar, talkHtml } from './negotiation';
+import { runMarketShow, takeMarketEvents } from './marketShow';
 import { showSkipSummary } from './skipSummary';
 import { waitingTalks } from '../core/negotiation';
 import { endSkip, startSkip } from '../core/skipSummary';
@@ -36,8 +37,8 @@ function faView(w: World): string {
   const off = w.offseason!;
   const fa = off.fa!;
   if (fa.phase === 'bid') {
-    return `${offBar(w)}<div class="card">
-        <p><b>FA</b>　宣言した選手 ${fa.list.length}人（まだ決まっていない選手 ${fa.list.filter((x) => x.status === 'open').length}人）</p>
+    return `<div class="mk-title"><span>ストーブリーグ</span><b>FA交渉</b></div>${offBar(w)}<div class="card">
+        <p>宣言した選手 ${fa.list.length}人（まだ決まっていない選手 ${fa.list.filter((x) => x.status === 'open').length}人）</p>
         <p class="small">獲りたい選手に条件を出すと、5〜9日後に回答が届きます。<b>1週間進む</b>ごとに、ほかの選手の行き先も決まっていきます。他球団の選手と交渉できるのは<b>${FA_MAX_SIGN}人まで</b>です。自球団から宣言した選手にも、残留の条件を出せます。</p>
         <p class="muted small">合意できる条件でも、元の球団への思い・地元・チームの強さで、ほかの球団を選ぶことがあります。Aランク・Bランクの選手を獲ると、元の球団に補償（金銭、またはプロテクト${FA_PROTECT}人の外から1人＋金銭）が必要です。相手の希望は、スカウトルームとデータ分析室のレベルが高いほど、くわしくわかります。</p>
         <p class="small">使える資金：<b>${moneyLabel(availableFunds(w))}</b></p>
@@ -58,7 +59,7 @@ function faView(w: World): string {
   const lost = fa.due.filter((d) => d.from === w.userTeamId);
   const gained = fa.due.filter((d) => d.to === w.userTeamId);
   const protect = new Set(fa.protect ?? []);
-  return `${offBar(w)}<div class="card"><p><b>FAの結果</b></p>
+  return `<div class="mk-title"><span>ストーブリーグ</span><b>FA交渉の結果</b></div>${offBar(w)}<div class="card">
       ${fa.phase === 'done' ? '<button id="fa-next" style="width:100%">次へ（現役ドラフト）</button>' : '<p class="small">補償を決めると、次へ進めます。</p>'}</div>
     ${lost.map((d) => {
       const [money, plus] = compensation(off.faInfo![d.playerId]);
@@ -122,8 +123,10 @@ export function bindMarketPhase(el: HTMLElement, w: World): void {
     if (!confirm(`FAの期間を最後（12月5日）まで進めますか？${n ? `\n待っている${n}件の回答も届きます。まとまらなかった選手には、もう条件を出せません。` : ''}`)) return;
     const start = startSkip(w);
     answerFa(w);
+    const events = takeMarketEvents(w);
+    const sum = endSkip(w, start);
     done(null, true);
-    showSkipSummary(endSkip(w, start));
+    void runMarketShow(w, events).then(() => showSkipSummary(sum));
   });
   on('[data-fa-money]', 'click', (b) => { if (confirm('補償を金銭だけにしますか？')) done(receiveCompensation(w, Number(b.dataset.faMoney), null)); });
   on('[data-fa-take]', 'click', (b) => { if (confirm(`人的補償で${name(Number(b.dataset.faTake))}を獲得しますか？`)) done(receiveCompensation(w, Number(b.dataset.faFor), Number(b.dataset.faTake))); });

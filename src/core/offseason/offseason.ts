@@ -7,7 +7,7 @@ import { ROSTER_TEMPLATE } from '../../config/generate';
 import {
   AI_ROSTER_TARGET, IKUSEI_YEARS, RETIRE_DROP_AGE, RETIRE_DROP_RATE, RETIRE_LOW_OVERALL, RETIRE_MAX_AGE,
 } from '../../config/growth';
-import { IKUSEI_OFFER } from '../../config/contract';
+import { CONTRACT, IKUSEI_OFFER } from '../../config/contract';
 import { ROSTER_LIMIT } from '../../config/league';
 import { phaseFrom, phaseTo } from '../calendar';
 import { advanceDraft, beginRound1, ensureDraftCandidates, submitRound1, todayOf } from '../draft';
@@ -21,12 +21,13 @@ import { Rng } from '../rng';
 import { newSeason, setStartFirstYearHook } from '../season/advance';
 import { standingsTable } from '../season/standings';
 import { selectFirstTeam } from '../season/firstTeam';
-import { closeTryout, justSigned, openingShortfall, openYearlyTryout, topUpCatchers } from '../tryout';
-import type { OffseasonState, Terms, World } from '../season/types';
+import { closeTryout, justSigned, openingShortfall, openYearlyTryout, topUpCatchers, tryoutOpen } from '../tryout';
+import { refreshInterest, weeklyFree } from '../freeAgents';
+import type { ContractTalk, OffseasonState, Terms, World } from '../season/types';
 import type { MainPos, Player, PitcherRole } from '../types';
 import { computeAwards } from './awards';
 import { applyCamp, chooseAiCamp } from './camp';
-import { computeWish, usage } from './contract';
+import { computeWish, minOffer, usage } from './contract';
 import { applyGrowth } from './growth';
 import { clubPay } from '../clubs';
 import { buyout, setDeal } from '../deal';
@@ -36,7 +37,7 @@ import { offseasonTradeOffers, tradeValue } from '../trade';
 import { addFaDays, faPending, openFa, receiveCompensation, recordFaInfo, resolveFa, submitProtect, weeklyFa } from '../fa';
 import { activeChoices, advanceActive, openActiveDraft, pickActive, voteActive } from '../activeDraft';
 import { reportAbilityChanges, snapshotAbilities } from '../abilityNews';
-import { aiCutPayroll, aiInvest, aiPickup, startAiYear, worthKeeping } from '../aiClub';
+import { aiCutPayroll, aiInvest, startAiYear, worthKeeping } from '../aiClub';
 import { judgeTenure } from '../gameover';
 import { healOffseason } from '../injury';
 import { resetFacilityYear } from '../facilities';
@@ -234,6 +235,7 @@ export function passOffDays(w: World, to: string): void {
       if (++week % 7 === 0 || off.date === to) {
         if (off.phase !== 'camp' && week % 7 === 0) aiForeignWeekly(w, rng);
         if (off.phase === 'fa' && week % 7 === 0) weeklyFa(w, rng);
+        if (off.phase === 'roster' && week % 7 === 0) weeklyFree(w, rng);
       }
     }
     if (off.phase === 'fa' && off.date! >= phaseTo(off, 'fa')) resolveFa(w, rng);
@@ -277,7 +279,7 @@ export function syncFirstYear(w: World): void {
     topUpCatchers(w, rng);
   });
   enterPhase(w, 'roster');
-  withRng(w, (rng) => offseasonTradeOffers(w, rng));
+  withRng(w, (rng) => { refreshInterest(w, rng); offseasonTradeOffers(w, rng); });
 }
 
 /** 契約更改を終える（残っている交渉があれば進めない） */
@@ -327,11 +329,10 @@ export function finishActive(w: World): string | null {
     for (const t of w.teams) if (t.id !== w.userTeamId) aiCutPayroll(w, t.id);
     for (const t of w.teams) if (t.id !== w.userTeamId) aiRosterManage(w, rng, t.id);
     openYearlyTryout(w, rng);
-    aiPickup(w, rng);
     topUpCatchers(w, rng);
   });
   enterPhase(w, 'roster');
-  withRng(w, (rng) => offseasonTradeOffers(w, rng));
+  withRng(w, (rng) => { refreshInterest(w, rng); offseasonTradeOffers(w, rng); });
   return null;
 }
 
@@ -405,9 +406,15 @@ export function releasePlayer(w: World, id: number): void {
   w.offseason?.released.push({ name: fullName(p), teamId: w.userTeamId });
   const talk = w.offseason?.phase === 'contracts' ? w.offseason.contracts[id] : undefined;
   if (talk) talk.status = 'released';
-  if (fresh) {
-    w.tryout!.signed = w.tryout!.signed.filter((x) => x !== id);
-    w.tryout!.pool = w.tryout!.pool.filter((x) => x !== id);
+  if (fresh) w.tryout!.signed = w.tryout!.signed.filter((x) => x !== id);
+  // 市場に出る：他球団は獲れるが、自球団はこの冬は獲り直せない
+  if (w.offseason && !p.foreign) {
+    if (tryoutOpen(w)) {
+      p.retired = false;
+      p.contract = 'roster';
+      w.tryout!.pool.push(id);
+      (w.tryout!.info ??= {})[id] = { last: Math.max(MIN_SALARY_ROSTER, p.salary), fans: [], own: true };
+    } else (w.offseason.ownCut ??= []).push(id);
   }
   const count = w.offseason?.released.filter((x) => x.teamId === w.userTeamId).length ?? 0;
   const lost = fanPenalty(w, 'release', { proYears: p.proYears, attachment: p.attachment, releasesThisYear: count });
@@ -445,11 +452,13 @@ export function finishRoster(w: World): string | null {
     const short = openingShortfall(w);
     if (short.length) return `開幕に必要な人数が足りません：${short.map((s) => `${s.label} ${s.have}/${s.need}人`).join('、')}`;
   }
-  // 待っている交渉は打ち切り、残りの日は他球団だけが動く
+  // 待っている交渉は打ち切り、残りの日は他球団だけが動く（関心のある選手とは、ここで契約する）
   dropTalks(w, w.offseason!.date ?? '');
+  withRng(w, (rng) => weeklyFree(w, rng, 0.8));
+  w.offseason!.events = [];
   for (const id of w.tryout?.signed ?? []) {
     const p = w.players.find((x) => x.id === id);
-    if (p) noteMove(w, p, w.userTeamId, '合同トライアウト');
+    if (p) noteMove(w, p, w.userTeamId, '自由契約から入団');
   }
   closeTryout(w);
   ensureNumbers(w);
@@ -475,7 +484,7 @@ export function finishCamp(w: World, userSiteId: string | null): string | null {
   if (why) return why;
   if (w.offseason?.firstYear) {
     // 球団設立の年：用意してあったシーズンがそのまま開幕する。シーズン中に視察するドラフト候補を作る
-    // 設立のあとに入った選手（ドラフト・合同トライアウト）も含めて、一軍の登録を選び直す
+    // 設立のあとに入った選手（ドラフト・自由契約）も含めて、一軍の登録を選び直す
     w.offseason = null;
     w.talks = {};
     refreshFirstTeams(w);
@@ -570,10 +579,34 @@ export function makeOffer(w: World, playerId: number, amount: number, extra?: Om
   if (result === 'left' && off.faInfo?.[playerId]) {
     w.season.news.unshift({ date: todayOf(w), text: `【FA】${fullName(p)}がFAを宣言しました` });
   } else if (result === 'left') {
+    if (!p.foreign) (off.ownCut ??= []).push(p.id);
     w.season.news.unshift({ date: todayOf(w), text: `${fullName(p)}との交渉が決裂し、退団しました` });
     noteFanLoss(w, `${fullName(p)}との契約決裂`, fanPenalty(w, 'contractBreak', { proYears: p.proYears, attachment: p.attachment, releasesThisYear: 0 }));
   }
   return { result };
+}
+
+/** 一括提示の対象：まだ合意していない選手。あと1回断られると退団する選手と、FA権を持つ選手（withFa でなければ）は外す */
+export function bulkTargets(w: World, withFa = false): ContractTalk[] {
+  const off = w.offseason;
+  if (off?.phase !== 'contracts') return [];
+  return Object.values(off.contracts).filter((c) => c.status === 'pending' && c.refused < CONTRACT.maxRefusals - 1 && (withFa || !off.faInfo?.[c.playerId]));
+}
+/** 希望額から cut の割合だけ下げた提示額（減額の限度まで） */
+export const bulkAmount = (c: ContractTalk, cut: number): number => Math.max(minOffer(c.current), Math.round((c.wish * (1 - cut)) / 10) * 10);
+
+/** 残っている選手に、希望額から cut の割合だけ下げて、まとめて提示する */
+export function bulkOffer(w: World, cut: number, withFa = false): { agreed: number[]; refused: number[]; error: string | null } {
+  const agreed: number[] = [];
+  const refused: number[] = [];
+  let error: string | null = null;
+  // 使える資金の範囲で多く合意できるよう、増える額の小さい順に出す
+  for (const c of bulkTargets(w, withFa).sort((a, b) => (bulkAmount(a, cut) - a.current) - (bulkAmount(b, cut) - b.current))) {
+    const r = makeOffer(w, c.playerId, bulkAmount(c, cut));
+    if ('error' in r) error = r.error;
+    else (r.result === 'agreed' ? agreed : refused).push(c.playerId);
+  }
+  return { agreed, refused, error };
 }
 
 /** 引き留めずに、FA宣言を認める */

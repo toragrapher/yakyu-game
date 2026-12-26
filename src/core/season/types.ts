@@ -329,13 +329,15 @@ export interface Terms {
   bonus: number;
   /** 一軍確約 */
   firstTeam: boolean;
+  /** 育成契約（自由契約の選手だけ） */
+  ikusei?: boolean;
 }
 
 /** 助っ人・FAとの交渉 */
 export interface Talk {
   playerId: number;
   name: string;
-  kind: 'foreign' | 'fa';
+  kind: 'foreign' | 'fa' | 'free';
   terms: Terms;
   sent: string;
   /** 回答が届く日 */
@@ -394,6 +396,10 @@ export interface OffseasonState {
   cutIds?: number[];
   /** 他球団が、年俸を減らすために譲りたい選手（金銭トレードの打診になる） */
   forSale?: number[];
+  /** 自球団が自由契約にした選手（市場に出るが、自球団は獲り直せない） */
+  ownCut?: number[];
+  /** まだ画面で発表していない、交渉の結果 */
+  events?: MarketEvent[];
   /** FA権を持つ選手（年度を締めたときの年俸と補償のランク） */
   faInfo?: Record<number, FaInfo>;
   fa?: FaState;
@@ -481,6 +487,21 @@ export interface Moment {
   say?: string;
 }
 
+/** FA・自由契約・助っ人の交渉の結果（ドラフトのように、画面で順に発表する） */
+export interface MarketEvent {
+  kind: 'fa' | 'free' | 'foreign';
+  playerId: number;
+  name: string;
+  date: string;
+  /** 条件を出した球団 */
+  bidders: number[];
+  /** 決まった球団。まだ決まっていなければ null */
+  to: number | null;
+  /** 自球団が条件を出していたか */
+  mine: boolean;
+  message?: string;
+}
+
 /** 記録の1件（v は値。y は年度） */
 export interface RecordEntry {
   id: number;
@@ -536,8 +557,15 @@ export interface World {
   records?: RecordBook;
   /** 自球団のお金 */
   finance?: Finance;
-  /** ストーブリーグの合同トライアウト（候補の選手ID。獲った選手は signed に残す） */
-  tryout?: { pool: number[]; signed: number[] };
+  /** 自由契約の選手の市場（合同トライアウト）。info は今年の年俸・関心のある球団・自球団が出した選手か、taken は他球団が獲った人数
+   * （候補の選手ID。獲った選手は signed に残す） */
+  tryout?: {
+    pool: number[];
+    signed: number[];
+    info?: Record<number, { last: number; fans: number[]; own?: boolean }>;
+    taken?: Record<number, number>;
+    log?: string[];
+  };
   /** 自球団の運営（施設など） */
   club?: ClubState;
   /** 他球団の経営（球団ID → 記録。画面には出さない） */

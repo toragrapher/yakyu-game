@@ -219,7 +219,7 @@ function stepMethod(): string {
       <button data-method="${m}">${cur === m ? '選択中（続きへ）' : 'この方法にする'}</button>
     </div>`;
   return `${header('③ 初期メンバーの集め方')}
-    <p class="muted small">どの方法でも、最初に在籍するのは${INITIAL_MEMBERS}人（育成0人）です。残りは、このあとのドラフト会議と、ストーブリーグの合同トライアウトで自分で補強します。集め方による戦力の差は、選んだ難しさとして扱います（あとでそろえません）。</p>
+    <p class="muted small">どの方法でも、最初に在籍するのは${INITIAL_MEMBERS}人（育成0人）です。残りは、このあとのドラフト会議と、ストーブリーグの自由契約交渉で自分で補強します。集め方による戦力の差は、選んだ難しさとして扱います（あとでそろえません）。</p>
     ${card('omakase', 'おまかせ', 'ふつう', `ポジションの釣り合いを取った${INITIAL_MEMBERS}人を自動でもらいます。力はほかの球団の主力の平均くらいです。`)}
     ${card('expansion', 'エクスパンションドラフト', 'やや難しい', `既存の球団がプロテクトした28人以外から、${INITIAL_MEMBERS}人を指名します。目利きしだいで強くも弱くもなります。`)}
     ${card('tryout', 'トライアウト＋新人', '難しい', `自由契約の選手と、特別ドラフトの新人から、合わせて${INITIAL_MEMBERS}人を獲ります。有望な新人は他球団と取り合いです。最初は弱いですが、新人が育てば強くなります。`)}
@@ -285,7 +285,7 @@ function stepPick(): string {
     : `獲得 ${f.picks.length}/${INITIAL_MEMBERS}人（うち新人 ${rookies}人）`;
   const filters: [WizardState['filter'], string][] = [['all', '全員'], ['P', '投手'], ['C', '捕手'], ['IF', '内野'], ['OF', '外野'], ...(f.method === 'tryout' ? [['veteran', '自由契約'], ['rookie', '新人']] as [WizardState['filter'], string][] : []), ['picked', '獲得済み']];
   return `${header(f.method === 'expansion' ? '③ エクスパンションドラフト' : '③ トライアウト＋新人')}
-    <div class="card"><b>${counter}</b><p class="muted small">ちょうど${INITIAL_MEMBERS}人選ぶと先へ進めます。足りないポジションは、ドラフトと合同トライアウトで補強します。「総合」と「即」は今の力、「将」は将来性（ランクのみ）です。</p>
+    <div class="card"><b>${counter}</b><p class="muted small">ちょうど${INITIAL_MEMBERS}人選ぶと先へ進めます。足りないポジションは、ドラフトと自由契約交渉で補強します。「総合」と「即」は今の力、「将」は将来性（ランクのみ）です。</p>
       <div class="row"><button class="sub" id="pk-auto">おまかせで${INITIAL_MEMBERS}人まで選ぶ</button><button id="wz-next" ${f.picks.length === INITIAL_MEMBERS ? '' : 'disabled'}>確認へ</button></div></div>
     ${f.method === 'tryout' ? rivalCard(f) : ''}
     <div class="row" style="margin-bottom:8px">
@@ -318,7 +318,7 @@ function stepConfirm(): string {
       <p>${LEAGUE_NAMES[ws.userLeague]}に参入｜${LEAGUE_NAMES[0]} ${c.teamCounts[0]}球団・${LEAGUE_NAMES[1]} ${c.teamCounts[1]}球団</p>
       <p>試合数 ${c.games ?? '自動'}｜交流戦 ${{ period: '期間集中型', spread: '分散型', none: 'なし' }[c.interleague.mode]}｜DH ${c.dh.map((d, i) => `${LEAGUE_NAMES[i].slice(0, 2)}${d ? 'あり' : 'なし'}`).join('・')}</p>
       <p>ポストシーズン：各リーグ上位${c.postseason.teams[0]}・${c.postseason.teams[1]}球団${c.postseason.advantage ? '（1位にアドバンテージ）' : ''}</p>
-      <p>初期メンバー：${{ omakase: 'おまかせ', expansion: 'エクスパンションドラフト', tryout: 'トライアウト＋新人' }[f.method!]}（${INITIAL_MEMBERS}人・育成0人で始めます。残りはドラフトと合同トライアウトで補強）</p>
+      <p>初期メンバー：${{ omakase: 'おまかせ', expansion: 'エクスパンションドラフト', tryout: 'トライアウト＋新人' }[f.method!]}（${INITIAL_MEMBERS}人・育成0人で始めます。残りはドラフトと自由契約交渉で補強）</p>
     </div>
     ${top.length ? `<h2>主な選手</h2><div class="card">${top.map((p) => `<div class="prow">${faceOf(p, 40, f.teams.find((t) => t.isUser))}<div class="grow"><b>${esc(playerTag(p))}</b><div class="abil">${abilityLine(p)}</div></div></div>`).join('')}</div>` : ''}
     <h2>ほかの球団の名前</h2>

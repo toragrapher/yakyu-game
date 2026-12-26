@@ -1,0 +1,109 @@
+// 補強の「自由契約交渉」：候補の一覧、1人ずつの交渉、まとめて条件を出す
+import { BULK_CUTS } from '../config/freeAgents';
+import { OPENING_MIN, ROSTER_LIMIT } from '../config/league';
+import { availableFunds } from '../core/finance';
+import { freeIkuseiChance, interest, lastSalary } from '../core/freeAgents';
+import { fullName, POS_LABEL, ROLE_LABEL } from '../core/labels';
+import { bulkTerms, sendBulk, talkOf, waitingTalks, wishView } from '../core/negotiation';
+import { userRosterCount } from '../core/offseason/offseason';
+import { Rng } from '../core/rng';
+import type { World } from '../core/season/types';
+import { rivalReport } from '../core/trade';
+import { emergencyFill, lastCall, openingCounts, openingShortfall, suggestFree, tryoutCandidates, tryoutSigned, tryoutValue } from '../core/tryout';
+import type { Player } from '../core/types';
+import { app } from './app';
+import { esc } from './common';
+import { faceOf } from './face';
+import { moneyLabel } from './money';
+import { bindMoneyInputs } from './moneyInput';
+import { bindOffBar, bindTalks, offBar, talkHtml } from './negotiation';
+import { fitHtml } from './playerPage';
+import { reportAbilities } from './report';
+
+type Filter = 'all' | 'P' | 'C' | 'IF' | 'OF' | 'talk';
+let filter: Filter = 'all';
+let sort: 'now' | 'cheap' | 'quiet' | 'age' = 'now';
+let shown = 30;
+let cut = 0;
+let ikusei = false;
+/** まとめて条件を出す選手 */
+const chosen = new Set<number>();
+let chosenFor: World | null = null;
+
+const posOf = (p: Player) => (p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos]);
+const groupOf = (p: Player) => (p.mainPos === 'P' || p.mainPos === 'C' || p.mainPos === 'OF' ? p.mainPos : 'IF');
+const mid = ([a, b]: [number, number]) => (a + b) / 2;
+/** まとめて条件を出せる選手か */
+const pickable = (w: World, p: Player) => { const s = talkOf(w, p.id)?.status; return s == null || s === 'counter'; };
+
+export function renderFreeTab(w: World): string {
+  if (chosenFor !== w) { chosen.clear(); chosenFor = w; }
+  const all = tryoutCandidates(w);
+  for (const id of [...chosen]) if (!all.some((p) => p.id === id && pickable(w, p))) chosen.delete(id);
+  const rows = all.filter((p) => filter === 'all' || (filter === 'talk' ? !!talkOf(w, p.id) : groupOf(p) === filter)).map((p) => ({ p, now: tryoutValue(w, p).now, wish: mid(wishView(w, p.id).salary), n: interest(w, p) }));
+  rows.sort((a, b) => (sort === 'cheap' ? a.wish - b.wish : sort === 'quiet' ? a.n - b.n || b.now - a.now : sort === 'age' ? a.p.age - b.p.age : b.now - a.now));
+  const counts = openingCounts(w);
+  const short = openingShortfall(w).length > 0;
+  const signed = tryoutSigned(w);
+  const seg = <T extends string>(name: string, cur: T, items: [T, string][]) => `<div class="seg">${items.map(([k, l]) => `<button class="${cur === k ? 'on' : ''}" data-fr-${name}="${k}">${l}</button>`).join('')}</div>`;
+  const total = [...chosen].reduce((s, id) => s + bulkTerms(w, id, cut, ikusei).salary, 0);
+  const last = lastCall(w);
+  return `<div class="mk-title"><span>ストーブリーグ</span><b>自由契約交渉</b></div>${offBar(w)}
+    <div class="card">
+      <p class="small">自由契約になった選手と交渉します。条件を出すと<b>5〜9日後</b>に回答が届きます。ほかの球団も関心を持っていると、条件しだいで取られることがあります。人気のない選手は、日がたつほど安く契約できます。</p>
+      <p class="muted small">希望額は、今年の年俸より低めです。能力は視察でわかった幅で、くわしい力は入団後にわかります。自球団が自由契約にした選手とは、この冬は契約できません。</p>
+      <div class="row small" style="justify-content:space-between"><span>使える資金 <b>${moneyLabel(availableFunds(w))}</b></span><span>回答待ち <b>${waitingTalks(w).filter((t) => t.kind === 'free').length}件</b>・獲得 <b>${signed.length}人</b></span></div>
+      <div class="tiles" style="margin:8px 0">${counts.map((c) => `<div class="tile"><div class="tile-k">${c.label}</div><div class="tile-v ${c.have < c.need ? 'short' : 'ok'}">${c.have}<small>/${c.need}</small></div></div>`).join('')}</div>
+      <p class="muted small">上は、開幕に必要な人数（今／必要）です。支配下だけでも投手${OPENING_MIN.roster.P}人・捕手${OPENING_MIN.roster.C}人・ほかの野手${OPENING_MIN.roster.F}人以上が必要で、支配下は${ROSTER_LIMIT}人まで（今${userRosterCount(w).roster}人）です。</p>
+      ${last ? (short ? '<p class="small lose">もう回答が期限に間に合いません。足りない分は、残った選手をその場で獲れます。</p><button id="fr-fill" style="width:100%">足りない分をその場で獲る</button>' : '<p class="small">もう回答が期限に間に合わないので、新しい条件は出せません。</p>') : `<button class="sub" id="fr-suggest" style="width:100%" ${short ? '' : 'disabled'}>${short ? '足りない人数分をおまかせで選ぶ' : '必要な人数はそろっています'}</button>`}
+    </div>
+    ${last ? '' : `<div class="card mk-bulk"><div class="row" style="justify-content:space-between"><b>まとめて条件を出す</b><span class="small">選んだ選手 <b>${chosen.size}人</b></span></div>
+      <div class="row" style="margin-top:6px"><label class="small">契約 <select id="fr-kind"><option value="" ${ikusei ? '' : 'selected'}>支配下</option><option value="1" ${ikusei ? 'selected' : ''}>育成</option></select></label>
+        ${ikusei ? '' : `<label class="small">年俸 <select id="fr-cut">${BULK_CUTS.map((c) => `<option value="${c}" ${c === cut ? 'selected' : ''}>${c ? `希望から−${Math.round(c * 100)}%` : '希望額どおり'}</option>`).join('')}</select></label>`}</div>
+      <p class="small">年俸の合計 <b>${moneyLabel(total)}</b>（1年契約・契約金なし）</p>
+      <div class="row"><button id="fr-bulk" ${chosen.size ? '' : 'disabled'}>この条件を出す</button><button class="sub" id="fr-clear" ${chosen.size ? '' : 'disabled'}>選び直す</button></div></div>`}
+    ${seg('filter', filter, [['all', '全員'], ['P', '投'], ['C', '捕'], ['IF', '内'], ['OF', '外'], ['talk', '交渉中']])}
+    ${seg('sort', sort, [['now', '力の順'], ['cheap', '安い順'], ['quiet', '関心少なめ'], ['age', '若い順']])}
+    <div class="card">${rows.slice(0, shown).map(({ p, n }) => {
+      const can = !last && pickable(w, p);
+      const ch = freeIkuseiChance(w, p);
+      return `<div class="prow ng-row">${last ? '' : `<input type="checkbox" class="tr-pick" data-fr-pick="${p.id}" aria-label="${esc(fullName(p))}を選ぶ" ${chosen.has(p.id) ? 'checked' : ''} ${can ? '' : 'disabled'}>`}${faceOf(p)}<div class="grow">
+        <div><b>${esc(fullName(p))}</b> <span class="muted small">${posOf(p)}｜${p.age}歳｜今年の年俸${moneyLabel(lastSalary(w, p))}</span></div>
+        <div class="abil">${reportAbilities(rivalReport(w, p))}</div>
+        <div><span class="fit ${n ? 'bad' : 'good'}">${n ? `${n}球団が関心` : 'ほかの球団の関心なし'}</span>${fitHtml(w, p)}${ch >= 0.5 ? '<span class="fit">育成でも受けそう</span>' : ''}</div>
+        ${talkHtml(w, p.id, last)}</div></div>`;
+    }).join('') || '<p class="muted">該当する選手はいません</p>'}
+      ${rows.length > shown ? `<button class="sub" id="fr-more" style="width:100%;margin-top:8px">もっと見る（残り${rows.length - shown}人）</button>` : ''}</div>
+    ${w.tryout?.log?.length ? `<h2>ほかの球団の動き</h2><div class="card small">${w.tryout.log.slice().reverse().slice(0, 20).map((l) => `<div>${esc(l)}</div>`).join('')}</div>` : ''}`;
+}
+
+export function bindFreeTab(el: HTMLElement, w: World): void {
+  const on = (sel: string, ev: string, fn: (b: HTMLElement) => void) => el.querySelectorAll<HTMLElement>(sel).forEach((b) => b.addEventListener(ev, () => { fn(b); app.refresh(); }));
+  const withRng = <T>(fn: (rng: Rng) => T): T => { const rng = new Rng(0); rng.state = w.rngState; const r = fn(rng); w.rngState = rng.state; return r; };
+  bindMoneyInputs(el);
+  bindTalks(el, w);
+  bindOffBar(el, w);
+  on('[data-fr-filter]', 'click', (b) => { filter = b.dataset.frFilter as Filter; shown = 30; });
+  on('[data-fr-sort]', 'click', (b) => { sort = b.dataset.frSort as typeof sort; shown = 30; });
+  on('[data-fr-pick]', 'change', (b) => { const id = Number(b.dataset.frPick); if (!chosen.delete(id)) chosen.add(id); });
+  on('#fr-more', 'click', () => { shown += 30; });
+  on('#fr-clear', 'click', () => chosen.clear());
+  on('#fr-kind', 'change', (b) => { ikusei = !!(b as HTMLSelectElement).value; });
+  on('#fr-cut', 'change', (b) => { cut = Number((b as HTMLSelectElement).value); });
+  on('#fr-suggest', 'click', () => {
+    const ids = suggestFree(w, waitingTalks(w).filter((t) => t.kind === 'free').map((t) => t.playerId));
+    for (const id of ids) chosen.add(id);
+    if (!ids.length) alert(waitingTalks(w).length ? '回答待ちの選手で足りる見込みです。1週間進めて、回答を待ってください。' : '使える資金の中で選べる選手がいません。');
+  });
+  on('#fr-bulk', 'click', () => {
+    const ids = [...chosen];
+    if (!confirm(`${ids.length}人にまとめて条件を出しますか？\n${ikusei ? '育成契約' : `支配下・1年契約・${cut ? `希望額から−${Math.round(cut * 100)}%` : '希望額どおり'}`}\n回答は5〜9日後に届きます。`)) return;
+    const r = withRng((rng) => sendBulk(w, rng, ids, cut, ikusei));
+    chosen.clear();
+    alert(`${r.sent}人に条件を出しました。「1週間進む」で回答を待ってください。${r.errors.length ? `\n\n出せなかった選手（${r.errors.length}人）\n${r.errors.slice(0, 6).join('\n')}${r.errors.length > 6 ? '\nほか' : ''}` : ''}`);
+  });
+  on('#fr-fill', 'click', () => {
+    if (!confirm('残った選手から、足りない人数をその場で獲りますか？（支配下を中心に、今の希望額で契約します）')) return;
+    withRng((rng) => emergencyFill(w, rng));
+  });
+}

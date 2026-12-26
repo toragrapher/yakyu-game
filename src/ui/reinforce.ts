@@ -13,6 +13,8 @@ import type { DraftState } from '../core/season/types';
 import type { Player } from '../core/types';
 import { app } from './app';
 import { bindScoutTab, renderScoutTab } from './scouting';
+import { bindMarketPhase, renderMarketPhase } from './fa';
+import { bindFreeTab, renderFreeTab } from './freeAgents';
 import { bindForeignTab, renderForeignTab } from './foreign';
 import { reportAbilities } from './report';
 import { bindTradeTab, renderTradeTab } from './trade';
@@ -34,7 +36,7 @@ let shown = 40;
 let showAllLog = false;
 /** 補強ポイントを開いているか */
 let briefOpen = true;
-let tab: 'draft' | 'contract' | 'trade' | 'foreign' | 'scout' = 'draft';
+let tab: 'draft' | 'market' | 'contract' | 'trade' | 'foreign' | 'scout' = 'draft';
 
 /** ほかの画面から、開くタブを指定する */
 export function openReinforceTab(t: typeof tab): void {
@@ -60,11 +62,22 @@ function candidateRow(w: World, d: DraftState, p: Player, canPick: boolean): str
 
 export function renderReinforce(el: HTMLElement): void {
   const w = app.world!;
-  const items: [typeof tab, string][] = [['draft', 'ドラフト'], ['contract', w.offseason?.phase === 'fa' ? 'FA' : w.offseason?.phase === 'active' ? '現役ドラフト' : w.offseason?.phase === 'roster' ? '戦力の整理' : '契約更改'], ['trade', 'トレード'], ['foreign', '助っ人外国人'], ['scout', 'スカウト配置']];
+  // FAと自由契約は、その時期だけ独立したイベントとして出す
+  const phase = w.offseason?.phase;
+  const market = phase === 'fa' ? 'FA交渉' : phase === 'roster' ? '自由契約交渉' : null;
+  if (tab === 'market' && !market) tab = 'contract';
+  const items: [typeof tab, string][] = [['draft', 'ドラフト'], ...(market ? [['market', market] as [typeof tab, string]] : []), ['contract', w.offseason?.phase === 'active' ? '現役ドラフト' : w.offseason?.phase === 'roster' ? '戦力の整理' : '契約更改'], ['trade', 'トレード'], ['foreign', '助っ人外国人'], ['scout', 'スカウト配置']];
   const tabs = `<h1>補強</h1>
-    <div class="teamtabs tabs-wrap" style="margin-bottom:10px">${items.map(([k, l]) => `<button class="${tab === k ? '' : 'sub'}" data-tab="${k}">${l}${k === 'contract' && w.offseason && w.offseason.phase !== 'camp' ? '<span class="nav-dot" style="top:2px;right:2px"></span>' : ''}${k === 'draft' && visitsOpen(w) ? `<span class="nav-count tab-count" aria-label="視察 残り${visitsOpen(w)}回">${visitsOpen(w)}</span>` : ''}${k === 'trade' && w.trade?.offers.length ? '<span class="nav-dot" style="top:2px;right:2px"></span>' : ''}</button>`).join('')}</div>
+    <div class="teamtabs tabs-wrap" style="margin-bottom:10px">${items.map(([k, l]) => `<button class="${tab === k ? '' : 'sub'}" data-tab="${k}">${l}${(k === 'market' || (k === 'contract' && phase !== 'fa')) && w.offseason && w.offseason.phase !== 'camp' ? '<span class="nav-dot" style="top:2px;right:2px"></span>' : ''}${k === 'draft' && visitsOpen(w) ? `<span class="nav-count tab-count" aria-label="視察 残り${visitsOpen(w)}回">${visitsOpen(w)}</span>` : ''}${k === 'trade' && w.trade?.offers.length ? '<span class="nav-dot" style="top:2px;right:2px"></span>' : ''}</button>`).join('')}</div>
     ${rosterSummary(w)}`;
   const bindTabs = () => el.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab as typeof tab; app.refresh(); }));
+  if (tab === 'market') {
+    el.innerHTML = tabs + (phase === 'fa' ? renderMarketPhase(w) : renderFreeTab(w));
+    bindTabs();
+    if (phase === 'fa') bindMarketPhase(el, w);
+    else bindFreeTab(el, w);
+    return;
+  }
   if (tab === 'contract') {
     el.innerHTML = tabs + renderContractTab(w);
     bindTabs();

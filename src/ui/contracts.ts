@@ -1,13 +1,13 @@
 // 補強画面の「契約更改」と「お金」のタブ
 import { faceOf } from './face';
 import { CONTRACT } from '../config/contract';
-import { OPENING_MIN, ROSTER_LIMIT } from '../config/league';
+import { ROSTER_LIMIT } from '../config/league';
 import { annualCosts, availableFunds, expectedIncome, OFF_SEASON, BEFORE_OPENING, payroll, remainingPayroll } from '../core/finance';
 import { dealLabel } from '../core/deal';
 import { fullName, POS_LABEL, ROLE_LABEL } from '../core/labels';
 import { minOffer, usage } from '../core/offseason/contract';
 import { bindMarketPhase, renderMarketPhase } from './fa';
-import { letDeclareFa, finishContracts, finishRoster, ikuseiChance, makeOffer, offerIkusei, promoteIkusei, releaseCost, releasePlayer, userRosterCount } from '../core/offseason/offseason';
+import { bulkAmount, bulkOffer, bulkTargets, letDeclareFa, finishContracts, finishRoster, ikuseiChance, makeOffer, offerIkusei, promoteIkusei, releaseCost, releasePlayer, userRosterCount } from '../core/offseason/offseason';
 import { FAN_PENALTY, SEATS, type SeatKey } from '../config/gate';
 import { canChangePrices, defaultPrices, fansOf } from '../core/gate';
 import { overall, potentialOverall } from '../core/ratings';
@@ -16,9 +16,9 @@ import type { PlayerSeason, World } from '../core/season/types';
 import type { Player } from '../core/types';
 import { app } from './app';
 import { abilityLine, esc, rankBadge } from './common';
-import { autoFillTryout, openingCounts, signTryout, tryoutCandidates, tryoutOpen, tryoutValue } from '../core/tryout';
-import { rivalReport } from '../core/trade';
-import { reportAbilities } from './report';
+import { openingShortfall } from '../core/tryout';
+import { BULK_CUTS } from '../config/freeAgents';
+import { openReinforceTab } from './reinforce';
 import { bindMoneyInputs, moneyInput, readMoney } from './moneyInput';
 import { waitingTalks } from '../core/negotiation';
 import { bindOffBar, bindTerms, deadlineNotice, draftOf, offBar, outlookHtml, termsInputs, updateOutlook, wishHtml } from './negotiation';
@@ -26,31 +26,22 @@ import { moneyLabel, moneyShort } from './money';
 
 /** 提示額の入力（選手ごと。画面を描き直しても残す） */
 const offers = new Map<number, number>();
-/** 合同トライアウトの候補一覧の絞り込みと表示数 */
-let toFilter: 'all' | 'P' | 'C' | 'IF' | 'OF' = 'all';
-let toShown = 30;
+/** 一括提示：希望額から下げる割合と、FA権を持つ選手も含めるか */
+let bulkCut = 0;
+let bulkFa = false;
 
-/** 合同トライアウト（初年度の戦力の整理）の部分 */
-function jointTryout(w: World): string {
-  if (!tryoutOpen(w)) return '';
-  const groupOf = (p: Player) => (p.mainPos === 'P' ? 'P' : p.mainPos === 'C' ? 'C' : p.mainPos === 'OF' ? 'OF' : 'IF');
-  const list = tryoutCandidates(w).filter((p) => toFilter === 'all' || groupOf(p) === toFilter).map((p) => ({ p, now: tryoutValue(w, p).now })).sort((a, b) => b.now - a.now).map((x) => x.p);
-  const counts = openingCounts(w);
-  const filters: [typeof toFilter, string][] = [['all', '全員'], ['P', '投手'], ['C', '捕手'], ['IF', '内野'], ['OF', '外野']];
-  return `
-    <h2>合同トライアウト</h2>
-    <div class="card">
-      <p class="small">自由契約の選手から、足りない選手を獲れます（契約金なし。年俸は期末に払います）。戦力の整理を終えると、獲らなかった選手はいなくなります。</p>
-      <p class="muted small">能力は視察でわかった幅で、くわしい力は入団後にわかります（データ分析室で狭まります）。獲ったあとの取り消しはできず、すぐに自由契約にすると1年分の年俸を払います。</p>
-      <p class="small"><b>開幕に必要な人数</b>（今／必要）</p>
-      <div class="tiles" style="margin-bottom:8px">${counts.map((c) => `<div class="tile"><div class="tile-k">${c.label}</div><div class="tile-v ${c.have < c.need ? 'short' : 'ok'}">${c.have}<small>/${c.need}</small></div></div>`).join('')}</div>
-      <p class="muted small">投手・捕手・野手は支配下と育成の合計です。支配下だけでも投手${OPENING_MIN.roster.P}人・捕手${OPENING_MIN.roster.C}人・捕手以外の野手${OPENING_MIN.roster.F}人以上が必要です（一軍の登録のため）。</p>
-      <button class="sub" id="to-auto" style="width:100%">足りない分をおまかせで獲る</button>
-    </div>
-    <div class="teamtabs" style="margin-bottom:8px">${filters.map(([k, l]) => `<button class="${toFilter === k ? '' : 'sub'}" data-to-filter="${k}">${l}</button>`).join('')}</div>
-    <div class="card">${list.slice(0, toShown).map((p) => `<div class="prow">${faceOf(p)}<div class="grow"><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''} <span class="muted small">${posOf(p)} ${p.age}歳 年俸${moneyLabel(p.salary)}</span><div class="abil">${reportAbilities(rivalReport(w, p))}</div></div>
-      <div class="to-btns"><button data-to-sign="${p.id}" data-c="roster">支配下で獲る</button><button class="sub" data-to-sign="${p.id}" data-c="ikusei">育成で獲る</button></div></div>`).join('') || '<p class="muted">該当する選手はいません</p>'}
-      ${list.length > toShown ? `<button class="sub" id="to-more" style="width:100%;margin-top:8px">もっと見る（残り${list.length - toShown}人）</button>` : ''}</div>`;
+/** 一括提示の欄 */
+function bulkCard(w: World): string {
+  const list = bulkTargets(w, bulkFa);
+  const now = list.reduce((s, c) => s + c.current, 0);
+  const next = list.reduce((s, c) => s + bulkAmount(c, bulkCut), 0);
+  const out = Object.values(w.offseason!.contracts).filter((c) => c.status === 'pending').length - list.length;
+  return `<div class="card mk-bulk"><b>まとめて提示</b>
+    <div class="row" style="margin-top:6px"><label class="small">年俸 <select id="ct-cut">${BULK_CUTS.map((c) => `<option value="${c}" ${c === bulkCut ? 'selected' : ''}>${c ? `希望額から−${Math.round(c * 100)}%` : '希望額どおり'}</option>`).join('')}</select></label>
+      <label class="small"><input type="checkbox" id="ct-fa" ${bulkFa ? 'checked' : ''}> FA権を持つ選手も含める</label></div>
+    <p class="small">対象 <b>${list.length}人</b>　年俸の合計 ${moneyLabel(now)} → <b>${moneyLabel(next)}</b></p>
+    <p class="muted small">減額の限度より下には下げません。${out ? `FA権を持つ選手や、あと1回断られると退団する選手（${out}人）は外しています。` : ''}</p>
+    <button id="ct-all" style="width:100%" ${list.length ? '' : 'disabled'}>${list.length}人にまとめて提示する</button></div>`;
 }
 
 function seasonLine(w: World, p: Player): string {
@@ -180,9 +171,9 @@ export function renderContractTab(w: World): string {
         <p class="small">使える資金：<b>${moneyLabel(funds)}</b></p>
         <p class="muted small">一軍の出番が少ない選手は、大きな昇給を求めず、提示も受けやすくなります。希望額より低い提示は断られることがあります。断られるたびに愛着が下がり、<b>${CONTRACT.maxRefusals}回断られると退団</b>（自由契約）します。減額は1億円以下で25%、1億円超で40%までです。</p>
         <p class="muted small"><b>FA権</b>の印がある選手は希望額が高く、希望どおりでも保留することがあります。3回断られるか「宣言を認める」を押すと、FAを宣言します。</p>
-        <div class="row"><button class="sub" id="ct-all" ${pending.length ? '' : 'disabled'}>残り全員に希望額で提示</button>
-        <button id="ct-done" ${pending.length ? 'disabled' : ''}>契約更改を終える</button></div>
+        <button id="ct-done" style="width:100%" ${pending.length ? 'disabled' : ''}>契約更改を終える</button>
       </div>
+      ${pending.length ? bulkCard(w) : ''}
       <div class="card">${rows.map(({ c, p }) => {
         const val = offers.get(p.id) ?? c.wish;
         const status = c.status === 'agreed' ? `<span class="win">合意 ${moneyLabel(c.salary!)}</span>` : c.status === 'released' ? '<span class="lose">自由契約</span>' : c.status === 'left' ? `<span class="lose">${off.faInfo?.[p.id] ? 'FA宣言' : '決裂・退団'}</span>` : c.refused ? `<span class="lose">保留（${c.refused}回）</span>` : '';
@@ -200,13 +191,15 @@ export function renderContractTab(w: World): string {
         </div>`;
       }).join('')}</div>`;
   }
-  if (off.phase === 'fa' || off.phase === 'active') return renderMarketPhase(w);
+  if (off.phase === 'fa') return '<div class="card"><p>契約更改は終わりました。今は<b>FA交渉</b>の期間です。</p><button id="rs-market" style="width:100%">FA交渉へ</button></div>';
+  if (off.phase === 'active') return renderMarketPhase(w);
   if (off.phase === 'roster') {
     const mine = w.players.filter((p) => p.teamId === w.userTeamId && !p.retired);
     const cnt = userRosterCount(w);
+    const short = openingShortfall(w);
     const draftees = new Set((w.draft?.picks ?? []).filter((x) => x.teamId === w.userTeamId).map((x) => x.playerId));
     const signed = new Set(w.tryout?.signed ?? []);
-    const row = (p: Player) => `<div class="prow">${faceOf(p)}<div class="grow"><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''}${draftees.has(p.id) ? ' <span class="chip" style="background:var(--line)">新人</span>' : ''}${signed.has(p.id) ? ' <span class="chip" style="background:var(--line)">トライアウト</span>' : ''} <span class="muted small">${posOf(p)} ${p.age}歳 年俸${moneyLabel(p.salary)}${dealLabel(w, p) ? `・${dealLabel(w, p)}` : ''}</span><div class="abil">${abilityLine(p)} <span class="ab1">将来性${rankBadge(potentialOverall(p))}</span></div><div class="small muted">${seasonLine(w, p)}${farmLine(w, p)}</div></div>
+    const row = (p: Player) => `<div class="prow">${faceOf(p)}<div class="grow"><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''}${draftees.has(p.id) ? ' <span class="chip" style="background:var(--line)">新人</span>' : ''}${signed.has(p.id) ? ' <span class="chip" style="background:var(--line)">今オフ獲得</span>' : ''} <span class="muted small">${posOf(p)} ${p.age}歳 年俸${moneyLabel(p.salary)}${dealLabel(w, p) ? `・${dealLabel(w, p)}` : ''}</span><div class="abil">${abilityLine(p)} <span class="ab1">将来性${rankBadge(potentialOverall(p))}</span></div><div class="small muted">${seasonLine(w, p)}${farmLine(w, p)}</div></div>
       ${signed.has(p.id) ? `<button class="sub" data-release="${p.id}">自由契約</button>` : `${p.contract === 'ikusei' ? `<button class="sub" data-promote="${p.id}">支配下へ</button>` : `<button class="sub" data-ikusei="${p.id}">育成へ</button>`}
       <button class="sub" data-release="${p.id}">自由契約</button>`}</div>`;
     const sorted = (ps: Player[]) => ps.slice().sort((a, b) => overall(a) - overall(b));
@@ -218,7 +211,7 @@ export function renderContractTab(w: World): string {
         ${w.offseason?.fanLoss?.length ? `<p class="small lose">離れたコア層：${w.offseason.fanLoss.reduce((s2, x) => s2 + x.lost, 0).toLocaleString()}人</p>` : ''}
         <button id="rs-done" ${cnt.roster > ROSTER_LIMIT ? 'disabled' : ''}>戦力の整理を終える</button>
       </div>
-      ${jointTryout(w)}
+      ${short.length ? `<div class="card"><p class="small lose">開幕に必要な人数が足りません：${short.map((x) => `${x.label} ${x.have}/${x.need}人`).join('、')}</p><button class="sub" id="rs-market" style="width:100%">自由契約交渉へ</button></div>` : ''}
       <h2>支配下</h2><div class="card">${sorted(mine.filter((p) => p.contract === 'roster')).map(row).join('')}</div>
       <h2>育成</h2><div class="card">${sorted(mine.filter((p) => p.contract === 'ikusei')).map(row).join('') || '<p class="muted small">いません</p>'}</div>`;
   }
@@ -226,7 +219,7 @@ export function renderContractTab(w: World): string {
 }
 
 export function bindContractTab(el: HTMLElement, w: World): void {
-  if (w.offseason?.phase === 'fa' || w.offseason?.phase === 'active') return bindMarketPhase(el, w);
+  if (w.offseason?.phase === 'active') return bindMarketPhase(el, w);
   const on = (sel: string, ev: string, fn: (x: HTMLElement) => void) => el.querySelectorAll<HTMLElement>(sel).forEach((x) => x.addEventListener(ev, () => fn(x)));
   bindMoneyInputs(el);
   bindTerms(el, w);
@@ -254,17 +247,15 @@ export function bindContractTab(el: HTMLElement, w: World): void {
     else alert(w.offseason!.faInfo?.[id] ? `${fullName(p)}はFAを宣言しました` : `${fullName(p)}との交渉は決裂し、退団しました`);
     app.refresh();
   });
+  on('#ct-cut', 'change', (x) => { bulkCut = Number((x as HTMLSelectElement).value); app.refresh(); });
+  on('#ct-fa', 'change', (x) => { bulkFa = (x as HTMLInputElement).checked; app.refresh(); });
   on('#ct-all', 'click', () => {
-    if (!confirm('残っている全員に希望額で提示しますか？')) return;
-    for (const c of Object.values(w.offseason!.contracts)) {
-      if (c.status !== 'pending') continue;
-      const r = makeOffer(w, c.playerId, c.wish);
-      if ('error' in r) {
-        alert(r.error);
-        break;
-      }
-    }
+    const list = bulkTargets(w, bulkFa);
+    if (!confirm(`${list.length}人に、${bulkCut ? `希望額から−${Math.round(bulkCut * 100)}%` : '希望額どおり'}でまとめて提示しますか？${bulkCut ? '\n断られると愛着が下がります。' : ''}`)) return;
+    const res = bulkOffer(w, bulkCut, bulkFa);
+    const nm = (ids: number[]) => ids.slice(0, 10).map((id) => fullName(w.players.find((p) => p.id === id)!)).join('、') + (ids.length > 10 ? ' ほか' : '');
     app.refresh();
+    alert(`合意 ${res.agreed.length}人・保留 ${res.refused.length}人${res.refused.length ? `\n保留：${nm(res.refused)}` : ''}${res.error ? `\n\n提示できなかった選手がいます：${res.error}` : ''}`);
   });
   on('[data-fa-let]', 'click', (b) => {
     const id = Number(b.dataset.faLet);
@@ -297,16 +288,7 @@ export function bindContractTab(el: HTMLElement, w: World): void {
     alert('error' in r ? r.error : r.result === 'agreed' ? `${fullName(p)}は育成契約を受けました` : `${fullName(p)}は育成契約を断り、退団しました`);
     app.refresh();
   });
-  on('[data-to-sign]', 'click', (b) => {
-    const p = w.players.find((x) => x.id === Number(b.dataset.toSign))!;
-    if (!confirm(`${fullName(p)}を${b.dataset.c === 'ikusei' ? '育成' : '支配下'}で獲りますか？\n獲ったあとの取り消しはできません。`)) return;
-    const why = signTryout(w, Number(b.dataset.toSign), b.dataset.c as 'roster' | 'ikusei');
-    if (why) alert(why);
-    app.refresh();
-  });
-  on('[data-to-filter]', 'click', (b) => { toFilter = b.dataset.toFilter as typeof toFilter; toShown = 30; app.refresh(); });
-  on('#to-more', 'click', () => { toShown += 30; app.refresh(); });
-  on('#to-auto', 'click', () => { autoFillTryout(w); app.refresh(); });
+  on('#rs-market', 'click', () => { openReinforceTab('market'); app.refresh(); });
   on('#rs-done', 'click', () => {
     const n = waitingTalks(w).length;
     if (n && !confirm(`回答待ちの交渉が${n}件あります。ここで終えると、すべて打ち切りになります。終えますか？`)) return;
