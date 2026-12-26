@@ -1,5 +1,8 @@
-// 全画面の上に固定する、お金の帯：資金・使える資金・次の年俸の支払い
-import { availableFunds, nextSalary, payroll } from '../core/finance';
+// 全画面の上に固定する帯：使える資金・順位・オーナーの信頼・年俸の総額
+import { TRUST_HIGH, TRUST_LOW } from '../config/owner';
+import { availableFunds, payroll } from '../core/finance';
+import { trustWord } from '../core/owner';
+import { rankOfTeam } from '../core/season/standings';
 import { app } from './app';
 import { openClubTab } from './club';
 import { moneyShort } from './money';
@@ -23,10 +26,15 @@ export function renderTopbar(): void {
   document.body.classList.toggle('has-topbar', show);
   bar.hidden = !show;
   if (!show || !w?.finance) return;
-  const cell = (label: string, v: number) => `<span class="tb-c"><small>${label}</small><b class="${v < 0 ? 'tb-minus' : ''}">${moneyShort(v)}</b></span>`;
-  const next = nextSalary(w);
+  const cell = (label: string, text: string, cls = '') => `<span class="tb-c"><small>${label}</small><b class="${cls}">${text}</b></span>`;
+  const funds = availableFunds(w);
+  // 開幕前で、まだ試合をしていなければ「－」
+  const s = w.season.standings.first[w.userTeamId];
+  const rank = s && s.w + s.l + s.t > 0 ? `${rankOfTeam(w, 'first', w.userTeamId)}位` : '－';
+  const trust = w.owner?.trust;
   bar.classList.toggle('tb-warn', w.finance.balance < 0);
   bar.setAttribute('aria-label', 'お金の画面を開く');
-  bar.innerHTML = cell('資金', w.finance.balance) + cell('使える資金', availableFunds(w))
-    + (next ? cell(`${next.month}月分の年俸`, next.amount) : cell('年俸の総額', payroll(w)));
+  bar.innerHTML = cell('使える資金', moneyShort(funds), funds < 0 ? 'tb-minus' : '') + cell('順位', rank)
+    + cell('オーナーの信頼', trust == null ? '－' : trustWord(trust), trust == null ? '' : trust >= TRUST_HIGH ? 'tb-good' : trust <= TRUST_LOW ? 'tb-minus' : '')
+    + cell('年俸', moneyShort(payroll(w)));
 }

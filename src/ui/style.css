@@ -605,3 +605,4 @@ table.pr-table tr td.pr-hit { background: rgba(79,214,122,.28) !important; }
 .st-row { display: flex; gap: 10px; align-items: center; padding: 7px 0; font-size: 14px; }
 .st-row input { width: 20px; height: 20px; flex: none; }
 .mo-mvp .mo-title { font-size: 28px; }
+.tb-good { color: #4fe08a; }

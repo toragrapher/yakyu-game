@@ -98,4 +98,4 @@ export function judgeOwner(w: World): void {
 }
 
 /** 信頼を言葉にする */
-export const trustWord = (t: number): string => (t >= 85 ? '絶大' : t >= TRUST_HIGH ? '厚い' : t > TRUST_LOW ? 'ふつう' : t > 15 ? '薄い' : 'ほとんどない');
+export const trustWord = (t: number): string => (t >= 85 ? '絶大' : t >= TRUST_HIGH ? '厚い' : t > TRUST_LOW ? 'ふつう' : t > 15 ? '薄い' : 'ほぼなし');
