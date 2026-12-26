@@ -3,6 +3,7 @@ import { FOREIGN_FIRST_TEAM_LIMIT, ROSTER_LIMIT } from '../config/league';
 import { TRANSFER_ATTACHMENT } from '../config/trade';
 import { FAME } from '../config/revenue';
 import { refreshFame } from './fame';
+import { rivalFa } from './rivalry';
 import { noteTransfer } from './awakening';
 import { noteMove } from './career';
 import { registerJoin } from './finance';
@@ -37,6 +38,7 @@ export function transferPlayers(w: World, moves: { player: Player; to: number }[
   const left: { player: Player; from: number }[] = [];
   for (const { player: p, to } of moves) {
     const from = p.teamId;
+    if (how === 'FA' && from != null) rivalFa(w, p, from, to, p.fame ?? 0, date);
     if (from != null && w.season.firstTeam[from]?.includes(p.id)) left.push({ player: p, from });
     noteTransfer(p, date, p.level === 'farm');
     p.teamId = to;

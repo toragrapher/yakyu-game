@@ -7,6 +7,7 @@
 import {
   DEFAULT_GAMES, INTERLEAGUE_START_RATIO, MAX_GAMES_PER_CARD, OPENING_MONTH, SEASON_END,
 } from '../../config/league';
+import { ALLSTAR_FROM } from '../../config/festival';
 import type { Rng } from '../rng';
 import type { LeagueConfig, Schedule, ScheduleDay, ScheduledGame, Team } from '../types';
 
@@ -313,8 +314,12 @@ function buildSchedule(rng: Rng, teams: Team[], cfg: LeagueConfig, year: number,
   // 枠を日付に直す
   const open = openingDay(year);
   const dayMap = new Map<string, ScheduledGame[]>();
+  // オールスターの週：7月下旬の火〜木の枠を空け、後の枠を1つずつずらす（その前に終わる短い年にはない）
+  let rest = slots.findIndex((_, si) => si % 2 === 1 && fmtDate(slotStart(open, si)) >= `${year}-${ALLSTAR_FROM}`);
+  if (rest < 0) rest = Infinity;
+  const allstar = rest < Infinity ? [0, 1].map((i) => { const d = slotStart(open, rest); d.setUTCDate(d.getUTCDate() + i); return fmtDate(d); }) as [string, string] : undefined;
   slots.forEach((slot, si) => {
-    const start = slotStart(open, si);
+    const start = slotStart(open, si >= rest ? si + 1 : si);
     for (const c of slot) {
       const awayId = c.homeId === c.a ? c.b : c.a;
       for (let g = 0; g < c.games; g++) {
@@ -327,7 +332,7 @@ function buildSchedule(rng: Rng, teams: Team[], cfg: LeagueConfig, year: number,
     }
   });
   const days: ScheduleDay[] = [...dayMap.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, gs]) => ({ date, games: gs }));
-  return { games, days, notes };
+  return { games, days, notes, ...(allstar ? { allstar } : {}) };
 }
 
 /** 1球団の日程（日付、相手、ホームかどうか） */

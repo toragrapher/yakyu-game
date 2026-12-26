@@ -3,6 +3,7 @@ import { LEAGUE_NAMES } from '../../config/league';
 import { standingsTable } from '../../core/season/standings';
 import type { LevelKey } from '../../core/season/types';
 import { app } from '../app';
+import { rivalSection } from '../festival';
 import { esc, teamChip } from '../common';
 
 let level: LevelKey = 'first';
@@ -22,7 +23,7 @@ export function renderStandings(el: HTMLElement): void {
   el.innerHTML = `
     <h1>順位表</h1>
     <div class="seg"><button class="${level === 'first' ? 'on' : ''}" data-lv="first">一軍</button><button class="${level === 'farm' ? 'on' : ''}" data-lv="farm">二軍</button></div>
-    ${tables}`;
+    ${tables}${level === 'first' ? rivalSection(w) : ''}`;
   el.querySelectorAll<HTMLButtonElement>('[data-lv]').forEach((b) =>
     b.addEventListener('click', () => {
       level = b.dataset.lv as LevelKey;

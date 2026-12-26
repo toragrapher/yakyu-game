@@ -1,3 +1,4 @@
+import { SEASON_END } from '../src/config/league';
 import { describe, expect, it } from 'vitest';
 import { generateAiTeams } from '../src/core/generate/team';
 import { NameRegistry } from '../src/core/names';
@@ -63,8 +64,9 @@ describe('日程', () => {
         const last = interDays[interDays.length - 1];
         for (const d of s.days) if (d.date >= first && d.date <= last) for (const g of d.games) expect(g.interleague).toBe(true);
       }
-      // 自動のときは10月上旬までに終わる
-      expect(s.days[s.days.length - 1].date <= '2027-10-08').toBe(true);
+      // 自動のときは、決めた日までに終わる。オールスターの日に公式戦はない
+      expect(s.days[s.days.length - 1].date <= `2027-${SEASON_END}`).toBe(true);
+      for (const d of s.allstar ?? []) expect(s.days.some((x) => x.date === d)).toBe(false);
     });
   }
 

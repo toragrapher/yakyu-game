@@ -44,6 +44,7 @@ import { showMoments } from '../moment';
 import { parkShort } from '../ballpark';
 import { EVENTS } from '../../config/revenue';
 import { openClubTab } from '../club';
+import { allstarCard, bindAllstar, rivalLine } from '../festival';
 import { bindSalesNotice, salesNotice } from '../sales';
 import { bindHeadNotice, headNotice } from '../headCoach';
 import { bindRequests, requestCards } from '../requests';
@@ -187,6 +188,7 @@ function moneyBox(m: GameMoney): string {
 function stepOneDay(): boolean {
   const out = advanceDay(app.world!, true);
   if (out?.userGame) app.lastGame = { result: out.userGame.result, away: out.userGame.away, home: out.userGame.home };
+  if (out?.allstar) app.allstar = out.allstar;
   return !!out?.userGame;
 }
 
@@ -546,6 +548,7 @@ export function renderHome(el: HTMLElement): void {
     matchup = `
       <div class="bc-strip"><span>次の試合</span><b>${dateLabel(next.date)}</b>${next.interleague ? '<span class="bc-tag">交流戦</span>' : ''}</div>
       <div class="bc-vs">${side(me, next.home)}<div class="bc-mid">対</div>${side(opp, !next.home, true)}</div>
+      ${rivalLine(w, opp.id)}
       <div class="bc-stadium">${esc(homeTeam.stadium.name)}<div class="small">${parkShort(w, homeTeam)}</div></div>
       <div class="bc-starters">
         <div><span class="bc-k">予告先発</span></div>
@@ -602,7 +605,7 @@ export function renderHome(el: HTMLElement): void {
 
     ${news.length ? `<div class="bc-ticker"><span class="bc-ticker-label">速報</span><div class="bc-ticker-track"><span>${news.map((n) => `${dateLabel(n.date)}　${esc(n.text)}`).join('　　◆　　')}</span></div></div>` : ''}
 
-    ${supportCard(w)}${requestCards(w)}${headNotice(w)}${salesNotice(w)}${visitCard(w)}${deadlineNotice(w)}
+    ${supportCard(w)}${requestCards(w)}${headNotice(w)}${salesNotice(w)}${allstarCard(w)}${visitCard(w)}${deadlineNotice(w)}
     <div class="card bc-next">
       ${w.offseason?.firstYear ? firstYearPanel(w) : next && opp ? matchup : w.season.finished ? postseasonPanel(w, myRow + 1) : ''}
       ${app.busy && !w.season.finished ? `<div class="progress" style="margin-top:10px"><span style="width:${Math.round(app.progress * 100)}%"></span></div><p class="muted">進めています…</p>` : ''}
@@ -671,6 +674,7 @@ export function renderHome(el: HTMLElement): void {
   bindStops(el, w);
   bindSupport(el, w);
   bindRequests(el, w);
+  bindAllstar(el, w);
   bindHeadNotice(el, w);
   bindSalesNotice(el, w, () => { openClubTab('sales'); app.screen = 'club'; app.refresh(); });
   bindOffBar(el, w);

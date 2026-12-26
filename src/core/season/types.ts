@@ -10,6 +10,7 @@ import type { SeatKey } from '../../config/gate';
 import type { LineupPos } from '../sim/types';
 import type { SiteKey } from '../../config/ballpark';
 import type { EventKey, PriceKey, TvKind } from '../../config/revenue';
+import type { GameResult } from '../sim/types';
 import type { LeagueConfig, Player, Schedule, Stadium, Tactics, Team } from '../types';
 
 export type LevelKey = 'first' | 'farm';
@@ -210,6 +211,10 @@ export interface SeasonState {
   gate?: Record<number, GateTotals>;
   /** 連勝（プラス）・連敗（マイナス）。球団ごと */
   streak?: Record<number, number>;
+  /** オールスター */
+  allstar?: AllstarState;
+  /** 自球団の、相手ごとの勝敗（勝・敗・分） */
+  h2h?: Record<number, [number, number, number]>;
   /** 球場ごとの、今年の一軍の試合数・本塁打・得点（両チームの合計） */
   parkStats?: Record<number, { g: number; hr: number; r: number }>;
   /** 自球団の1試合ごとの精算（古い順） */
@@ -590,6 +595,23 @@ export interface RevenueState {
   club: PriceKey;
 }
 
+/** 2球団の因縁（heat は0〜100、causes は新しい順） */
+export interface Rival {
+  heat: number;
+  causes: { date: string; text: string }[];
+}
+/** オールスターの出場選手（リーグごと）と結果 */
+export interface AllstarLeague {
+  voted: { id: number; votes: number }[];
+  picked: number[];
+  /** 球団推薦（球団ID → 選手ID） */
+  club: Record<number, number>;
+}
+export interface AllstarState {
+  leagues: [AllstarLeague, AllstarLeague];
+  games?: { date: string; park: string; teams: [string, string]; score: [number, number]; line: GameResult['line']; hits: [number, number]; errors: [number, number]; mvp: { id: number; name: string; teamId: number; line: string } }[];
+}
+
 export interface Moment {
   kind: 'awake' | 'bloom' | 'misfit' | 'mvp' | 'farewell' | 'park';
   playerId: number;
@@ -711,6 +733,8 @@ export interface World {
   fans?: Record<number, Fans>;
   /** 球場の改修と新球場（球団ごと） */
   parks?: Record<number, ParkState>;
+  /** 球団どうしの因縁（"小さいID-大きいID"） */
+  rivals?: Record<string, Rival>;
   /** 自球団の収入の契約 */
   revenue?: RevenueState;
   /** ファンづくりの予定（球団ごと） */

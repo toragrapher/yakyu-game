@@ -686,3 +686,16 @@ button.pk-link { background: none; box-shadow: none; clip-path: none; border: 0;
 .sl-month select { width: 100%; }
 .sl-no { flex: 0 0 1.6em; text-align: center; color: var(--gold); }
 button.sl-go { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; border-left: 4px solid var(--gold); background: var(--card); color: var(--text); }
+
+/* オールスターと因縁 */
+.as-card h3 { margin: 10px 0 4px; font-size: 14px; color: var(--gold); }
+.as-row { padding: 3px 0; font-size: 13px; }
+.as-row.mine { background: rgba(255,197,46,.1); }
+.as-game { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.bc-rival { text-align: center; margin-top: 8px; }
+.rv-tag { display: inline-block; padding: 1px 8px; margin-right: 6px; font-size: 12px; font-weight: 800; color: #fff; background: #b3261e; }
+.rv-tag.lv2 { background: linear-gradient(90deg, #7a0c0c, #d5341d); box-shadow: 0 0 8px rgba(255,80,40,.6); }
+.rv-row { padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+.rv-bar { position: relative; height: 7px; margin: 6px 0 4px; background: rgba(255,255,255,.1); }
+.rv-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffb347, #e5391f); }
+.rv-bar em { position: absolute; top: -2px; width: 2px; height: 11px; background: #fff; opacity: .7; }

@@ -1,4 +1,5 @@
 // ポストシーズン：リーグ内の勝ち上がり（下位から順に上位と対戦）→ 両リーグの勝者による優勝決定シリーズ
+import { rivalSeries } from '../rivalry';
 import { payMonthlySalary } from '../finance';
 import { LEAGUE_NAMES } from '../../config/league';
 import {
@@ -177,6 +178,7 @@ function onSeriesEnd(w: World, sr: Series, date: string): void {
   const ps = w.season.postseason!;
   const name = (id: number) => w.teams.find((t) => t.id === id)!.name;
   const winner = sr.winnerId!;
+  rivalSeries(w, sr.teams[0], sr.teams[1], winner, sr.key === 'C', sr.name, date);
   if (sr.teams.includes(w.userTeamId)) {
     const mine = sr.teams.indexOf(w.userTeamId);
     const rec = `${sr.wins[mine]}勝${sr.wins[1 - mine]}敗${sr.advantage && mine === 0 ? '（アドバンテージ1勝を含む）' : ''}`;

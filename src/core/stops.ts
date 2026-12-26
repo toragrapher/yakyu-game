@@ -19,6 +19,7 @@ export interface StopMark {
   losing: number;
   requests: number;
   retiring: number;
+  star: number;
 }
 
 const mine = (w: World) => w.players.filter((p) => p.teamId === w.userTeamId && !p.retired);
@@ -32,10 +33,11 @@ export function markStops(w: World): StopMark {
     hurt: new Set(ps.filter((p) => p.injury).map((p) => p.id)),
     feat: w.records?.feats[0], moments: w.moments?.length ?? 0,
     omens: new Set(ps.filter((p) => p.omen).map((p) => p.id)), losing: losing(w),
-    requests: w.requests?.at(-1)?.id ?? 0, retiring: ps.filter((p) => p.retiring).length,
+    requests: w.requests?.at(-1)?.id ?? 0, retiring: ps.filter((p) => p.retiring).length, star: starStep(w),
   };
 }
 
+const starStep = (w: World) => (w.season.allstar?.games ? 2 : w.season.allstar ? 1 : 0);
 /** 控えの後に、止まる設定の出来事が起きていれば、その説明 */
 export function stopReasons(w: World, m: StopMark): string[] {
   const out: string[] = [];
@@ -46,6 +48,7 @@ export function stopReasons(w: World, m: StopMark): string[] {
   add('reply', () => Object.values(w.talks ?? {}).some((t) => m.waiting.has(t.playerId) && t.status !== 'waiting') && '交渉の回答が届きました');
   add('request', () => { const x = w.requests?.at(-1); return x && x.id > m.requests && x.status === 'open' && `${x.name}から相談が来ています`; });
   add('request', () => { const l = ps.filter((p) => p.retiring); return l.length > m.retiring && `${l.map(fullName).join('、')}が、今季限りでの引退を表明しました`; });
+  add('allstar', () => { const n = starStep(w); return n > m.star && (n === 2 ? 'オールスターが終わりました' : 'オールスターの出場選手が決まりました'); });
   add('injury', () => { const p = ps.find((x) => x.injury && x.injury.days >= STOP_INJURY_DAYS && !m.hurt.has(x.id)); return p && `${fullName(p)}が故障で離脱しました（約${p.injury!.days}日）`; });
   add('feat', () => { const f = w.records?.feats[0]; return f && f !== m.feat && f.text; });
   add('awake', () => { const x = fresh.find((y) => y.kind !== 'mvp' && y.kind !== 'farewell'); return x && `${x.title}：${x.lines[0]}`; });

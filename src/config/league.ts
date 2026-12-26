@@ -24,7 +24,7 @@ export const MAX_TEAMS_PER_LEAGUE = 12;
 /** 日程：開幕は3月の最終金曜日。火〜木と金〜日の2カードで1週間、月曜は休み */
 export const OPENING_MONTH = 3;
 /** 試合数が「自動」のとき、レギュラーシーズンをこの日までに終える（月-日）。奇数の球団数のリーグ（7球団など）でも140試合前後が入る日付（仮置き） */
-export const SEASON_END = '10-08';
+export const SEASON_END = '10-15';
 /** 期間集中型の交流戦を始める時期（リーグ戦全体のうち、この割合を終えた後） */
 export const INTERLEAGUE_START_RATIO = 0.3;
 

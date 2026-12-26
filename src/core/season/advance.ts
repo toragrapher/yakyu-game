@@ -13,6 +13,9 @@ import { summaryFor } from '../sim/summary';
 import type { GameResult, GameTeam } from '../sim/types';
 import { logMonth, logOpening } from '../abilityLog';
 import { notePark } from '../ballpark';
+import { ALLSTAR_VOTE_MONTH } from '../../config/festival';
+import { playAllstar, selectAllstars, type AllstarGame } from '../allstar';
+import { rivalFans, rivalGame, rivalMonth } from '../rivalry';
 import { monthlyFame, refreshFame } from '../fame';
 import { aiPromo, eventOn, monthlyPromo } from '../promo';
 import { announceRetirements, holdFarewell } from '../farewell';
@@ -244,13 +247,18 @@ export function gateRng(w: World, date: string, homeId: number): Rng {
 /** 一軍の試合の後：ファンの増減、ホームゲームの観客と収支（自球団なら資金に入れる） */
 export function afterFirstTeamGame(w: World, r: GameResult, date: string, label = ''): { gate: GateResult; fanDelta: [number, number] } {
   const res = (s: 0 | 1): 'W' | 'L' | 'T' => (r.tie ? 'T' : r.score[s] > r.score[1 - s] ? 'W' : 'L');
-  const fanDelta: [number, number] = [updateFans(w, r.awayId, res(0)), updateFans(w, r.homeId, res(1))];
+  const fanDelta: [number, number] = [updateFans(w, r.awayId, res(0), rivalFans(w, r.awayId, r.homeId)), updateFans(w, r.homeId, res(1), rivalFans(w, r.awayId, r.homeId))];
   const gate = computeGate(w, gateRng(w, date, r.homeId), r.homeId, r.awayId, date);
   addGate(w, r.homeId, gate);
   // イベント試合で、ファンが増える
   const event = eventOn(w, r.homeId, date);
   const fans = w.fans?.[r.homeId];
   if (event && fans) { fans.light += event.light; fans.core += event.core; if (r.homeId === w.userTeamId) fanDelta[1] += event.light + event.core; }
+  if (!label && (r.homeId === w.userTeamId || r.awayId === w.userTeamId)) {
+    const h = ((w.season.h2h ??= {})[r.homeId === w.userTeamId ? r.awayId : r.homeId] ??= [0, 0, 0]);
+    h[{ W: 0, L: 1, T: 2 }[res(r.homeId === w.userTeamId ? 1 : 0)]]++;
+  }
+  if (!label) rivalGame(w, r, date);
   if (!label) notePark(w, r.homeId, r.batting[0].concat(r.batting[1]).reduce((a, b) => a + b.hr, 0), r.score[0] + r.score[1]);
   if (r.homeId === w.userTeamId) {
     payAccum(w, `${label}入場料収入`, gate.ticket, 'game', monthOf(date));
@@ -286,6 +294,8 @@ export interface DayOutcome {
   date: string;
   /** 自球団の一軍の試合結果（なければ null） */
   userGame: { result: GameResult; level: LevelKey; away: GameTeam; home: GameTeam } | null;
+  /** この日の前に行ったオールスター（速報用。保存しない） */
+  allstar?: AllstarGame[];
 }
 
 /** 1日進める（その日の一軍・二軍の全試合を行う） */
@@ -298,6 +308,10 @@ export function advanceDay(w: World, keepResult = false): DayOutcome | null {
   rng.state = w.rngState;
 
   const prev = s.dayIndex > 0 ? s.schedule.days[s.dayIndex - 1].date : null;
+  // 公式戦の休みの間に、オールスターを行う
+  const star = s.schedule.allstar;
+  if (star && !s.allstar && prev && day.date > star[1] && prev < star[0]) selectAllstars(w, prev);
+  const allstar = star && day.date > star[1] ? playAllstar(w) : [];
   passDays(w, rng, prev ? daysBetween(prev, day.date) : 0, day.date);
   payMonthlySalary(w, day.date);
   processTalks(w, rng, day.date);
@@ -312,6 +326,8 @@ export function advanceDay(w: World, keepResult = false): DayOutcome | null {
     monthlyTradeOffers(w, rng);
     monthlyRequest(w, rng, day.date);
     announceRetirements(w, day.date);
+    rivalMonth(w, day.date);
+    if (monthOf(day.date) === ALLSTAR_VOTE_MONTH) selectAllstars(w, day.date);
   }
 
   // 助っ人の交渉とトレードの期限が近づいたら知らせる
@@ -362,7 +378,7 @@ export function advanceDay(w: World, keepResult = false): DayOutcome | null {
   if (nextDay) payMonthlySalary(w, nextDay);
   if (s.dayIndex >= s.schedule.days.length) s.finished = true;
   w.rngState = rng.state;
-  return { date: day.date, userGame };
+  return { date: day.date, userGame, ...(allstar.length ? { allstar } : {}) };
 }
 
 /** n日（試合のある日）進める */

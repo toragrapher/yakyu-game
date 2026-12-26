@@ -4,6 +4,7 @@ import { addAlumni, joinAlumni } from '../farewell';
 import { setIncentive, settleIncentives } from '../incentive';
 import { closeContractRequests, openingRequests } from '../requests';
 import { refreshFame } from '../fame';
+import { openRivals } from '../rivalry';
 import { aiPromo } from '../promo';
 import { openRevenue, yearEndRevenue } from '../revenue';
 import { openParks } from '../ballpark';
@@ -517,6 +518,7 @@ export function finishCamp(w: World, userSiteId: string | null): string | null {
 function opening(w: World): void {
   openParks(w);
   openRevenue(w);
+  openRivals(w);
   refreshFame(w);
   aiPromo(w);
   openingRequests(w, w.season.schedule.days[0].date);

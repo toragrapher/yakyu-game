@@ -1,4 +1,5 @@
 // 画面全体の状態（今遊んでいる世界と、表示中の画面）
+import type { AllstarGame } from '../core/allstar';
 import type { LockerState } from '../core/locker';
 import type { World } from '../core/season/types';
 import type { GameResult, GameTeam } from '../core/sim/types';
@@ -13,6 +14,8 @@ export const app = {
   saves: null as ({ slot: number; savedAt: string; label: string } | null)[] | null,
   screen: 'home' as ScreenName,
   /** 直近の自球団の試合（詳しい結果を表示する用。セーブしない） */
+  /** 直近のオールスター（速報用。保存しない） */
+  allstar: null as AllstarGame[] | null,
   lastGame: null as { result: GameResult; away: GameTeam; home: GameTeam; label?: string } | null,
   /** 進行中（シーズン終了まで など）なら true */
   busy: false,

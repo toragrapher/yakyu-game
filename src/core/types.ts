@@ -84,6 +84,8 @@ export interface Player {
   incentive?: { kind: IncentiveKind; amount: number; from: number; until: number; part?: number };
   /** 今季限りでの引退を表明した（game は引退試合を行うか。決めていなければなし） */
   retiring?: { date: string; game?: boolean; held?: boolean };
+  /** オールスターに選ばれた年 */
+  stars?: number[];
   /** 人気（0〜100。グッズの売上に効く） */
   fame?: number;
   /** FA宣言した回数 */
@@ -213,6 +215,8 @@ export interface Schedule {
   /** 1球団あたりの試合数（実際の値） */
   games: number;
   days: ScheduleDay[];
+  /** オールスターの2日（短い年にはない） */
+  allstar?: [string, string];
   /** 設定から自動で変えた点があれば、その説明 */
   notes: string[];
 }

@@ -30,23 +30,26 @@ describe('自動の打順と守備', () => {
   });
 
   it('シーズンを通して、適性の低い位置の先発はごくわずか。一軍の人数と守備位置も保つ', () => {
-    const w = createWorld(3, cfg(), 2027);
     let bad = 0;
     let n = 0;
-    while (!w.season.finished) {
-      const g = advanceDay(w, true)?.userGame;
-      if (!g) continue;
-      for (const s of [...g.away.lineup, ...g.home.lineup]) {
-        if (s.pos === 'DH' || s.pos === 'P' || s.pos === 'PH') continue;
-        n++;
-        if (fitAt(s.player, s.pos as FieldPos) < FIT_OK) bad++;
+    // 1つの世界だけだと、けがの重なりに左右されるので、3つの世界で見る（12の世界で測ると平均0.7%）
+    for (const seed of [2, 3, 4]) {
+      const w = createWorld(seed, cfg(), 2027);
+      while (!w.season.finished) {
+        const g = advanceDay(w, true)?.userGame;
+        if (!g) continue;
+        for (const s of [...g.away.lineup, ...g.home.lineup]) {
+          if (s.pos === 'DH' || s.pos === 'P' || s.pos === 'PH') continue;
+          n++;
+          if (fitAt(s.player, s.pos as FieldPos) < FIT_OK) bad++;
+        }
+      }
+      for (const t of w.teams) {
+        const ps = levelPlayers(w, t.id, 'first');
+        expect(ps.length).toBe(FIRST_TEAM_SIZE);
+        expect(ps.filter((p) => p.mainPos === 'C').length).toBeGreaterThanOrEqual(FIRST_TEAM_MIN.C - 1);
       }
     }
-    expect(bad / n).toBeLessThan(0.05);
-    for (const t of w.teams) {
-      const ps = levelPlayers(w, t.id, 'first');
-      expect(ps.length).toBe(FIRST_TEAM_SIZE);
-      expect(ps.filter((p) => p.mainPos === 'C').length).toBeGreaterThanOrEqual(FIRST_TEAM_MIN.C - 1);
-    }
+    expect(bad / n).toBeLessThan(0.03);
   });
 });
