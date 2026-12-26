@@ -86,7 +86,7 @@ function card(p: Player, slot: string, extra = '', draggable = true): string {
   return `<div class="lk-card ${colorClass(p)} ${selected === slot ? 'lk-sel' : ''} ${p.contract === 'ikusei' ? 'lk-ikusei' : ''} ${p.injury ? 'lk-hurt' : ''}" data-slot="${slot}" ${draggable ? 'data-drag' : ''}>
     ${extra}
     <div class="lk-main"><div class="lk-name"><span class="lk-nm"><span class="lk-fam">${esc(p.familyName)}</span>${narrow ? '' : `<span class="lk-given">${esc(p.givenName.slice(0, 2))}</span>`}</span>${narrow ? '' : age}${pot}</div>
-    <div class="lk-sub">${narrow ? age : role} <b>${Math.round(overall(p))}</b> ${p.injury ? `<span class="inj">故障 ${p.injury.days}日</span>` : `${conditionIcon(p)} ${fatigueBar(p)}`}</div></div>
+    <div class="lk-sub">${p.foreign ? '<span class="fgn">助</span>' : ''}${narrow ? age : role} <b>${Math.round(overall(p))}</b> ${p.injury ? `<span class="inj">故障 ${p.injury.days}日</span>` : `${conditionIcon(p)} ${fatigueBar(p)}`}</div></div>
     ${miniAbilities(p)}
   </div>`;
 }

@@ -2,10 +2,11 @@
 import {
   INJURY_AGE_FROM, INJURY_DROP_ABILITIES, INJURY_FATIGUE, INJURY_KINDS, INJURY_OFFSEASON_DAYS, INJURY_PER_AGE, INJURY_PER_GAME, INJURY_PER_PITCH, INJURY_TURF,
 } from '../config/injury';
+import { FOREIGN_FIRST_TEAM_LIMIT } from '../config/league';
 import { healFactor, injuryFactor } from './facilities';
 import { fullName } from './labels';
 import { Rng } from './rng';
-import { rosterValue } from './season/roster';
+import { foreignOnFirst, rosterValue } from './season/roster';
 import type { World } from './season/types';
 import type { GameResult } from './sim/types';
 import type { Player } from './types';
@@ -71,7 +72,8 @@ export function coverInjuries(w: World, teamId: number, date: string): void {
   const byId = new Map(w.players.filter((p) => p.teamId === teamId && !p.retired).map((p) => [p.id, p]));
   const hurt = ids.map((id) => byId.get(id)).filter((p): p is Player => !!p?.injury);
   for (const down of hurt) {
-    const free = [...byId.values()].filter((p) => !ids.includes(p.id) && p.contract === 'roster' && !p.injury && (p.mainPos === 'P') === (down.mainPos === 'P'));
+    const free = [...byId.values()].filter((p) => !ids.includes(p.id) && p.contract === 'roster' && !p.injury && (p.mainPos === 'P') === (down.mainPos === 'P')
+      && (!p.foreign || down.foreign || foreignOnFirst(w, teamId) < FOREIGN_FIRST_TEAM_LIMIT));
     const same = free.filter((p) => groupOf(p) === groupOf(down));
     // 捕手の代わりは捕手だけ。ほかは同じ役割を優先し、いなければ近い役割から選ぶ
     const cands = same.length ? same : down.mainPos === 'C' ? [] : free;

@@ -5,6 +5,7 @@ import {
   IKUSEI_CAP_PENALTY, PEAK_AGES,
 } from '../../config/generate';
 import { PREFECTURES } from '../../config/prefectures';
+import { COUNTRIES } from '../../config/foreign';
 import type { NameRegistry } from '../names';
 import type { Rng } from '../rng';
 import { salaryFor } from '../salary';
@@ -34,6 +35,8 @@ export interface PlayerSpec {
   teamId: number | null;
   /** 能力上限の平均を上下させる（エクスパンション用やドラフトの目玉など） */
   capShift?: number;
+  /** 助っ人外国人 */
+  foreign?: boolean;
 }
 
 const clamp = (v: number) => Math.max(ABILITY_MIN, Math.min(ABILITY_MAX, Math.round(v)));
@@ -77,7 +80,8 @@ function orderFitOf(b: BatAbilities): OrderFit {
 }
 
 export function generatePlayer(rng: Rng, names: NameRegistry, id: number, spec: PlayerSpec): Player {
-  const { familyName, givenName } = names.create(rng);
+  const country = spec.foreign ? rng.weighted(COUNTRIES.map((c) => [c, c.weight] as const)) : null;
+  const { familyName, givenName } = country ? names.createForeign(rng, country.lang) : names.create(rng);
   const growthType = rng.weighted(GROWTH_TYPE_WEIGHTS);
   const age = spec.age ?? rng.weighted(AGE_WEIGHTS);
   const { career, proYears } = careerForAge(rng, age);
@@ -132,7 +136,7 @@ export function generatePlayer(rng: Rng, names: NameRegistry, id: number, spec: 
     familyName,
     givenName,
     age,
-    birthPref: rng.weighted(PREFECTURES.map((p) => [p.name, p.weight] as const)),
+    birthPref: country ? country.name : rng.weighted(PREFECTURES.map((p) => [p.name, p.weight] as const)),
     throws,
     bats,
     mainPos: spec.pos,
@@ -158,6 +162,11 @@ export function generatePlayer(rng: Rng, names: NameRegistry, id: number, spec: 
     level: 'farm',
     retired: false,
   };
+  if (spec.foreign) {
+    player.foreign = true;
+    player.proYears = 0;
+    player.draftTeamId = null;
+  }
   player.salary = salaryFor(player);
   return player;
 }

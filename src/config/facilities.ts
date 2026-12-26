@@ -30,6 +30,8 @@ export const HEAL_BY_LEVEL: readonly number[] = [1, 0.93, 0.86, 0.79, 0.72];
 /** スカウトの能力の幅の倍率（スカウトルーム）と、1か月の視察回数の上乗せ */
 export const SCOUT_WIDTH_BY_LEVEL: readonly number[] = [1, 0.93, 0.86, 0.79, 0.72];
 export const SCOUT_VISITS_BY_LEVEL: readonly number[] = [0, 0, 1, 1, 2];
+/** 助っ人・トレード相手の能力の幅の倍率（データ分析室） */
+export const DATA_WIDTH_BY_LEVEL: readonly number[] = [1, 0.88, 0.76, 0.64, 0.52];
 /** グッズ・飲食の売上の倍率と、勝ったときにライト層が増える倍率（球場設備） */
 export const GOODS_BY_LEVEL: readonly number[] = [1, 1.06, 1.13, 1.2, 1.28];
 export const LIGHT_BY_LEVEL: readonly number[] = [1, 1.05, 1.1, 1.15, 1.2];
@@ -43,5 +45,6 @@ export const FACILITIES: readonly FacilityDef[] = [
   { key: 'stretch', name: 'ストレッチルーム', note: '疲労の回復、故障の予防', effect: pct(RECOVERY_BY_LEVEL).map((x, i) => `疲労の回復 ${x}・故障 −${Math.round((1 - INJURY_BY_LEVEL[i]) * 100)}%`) },
   { key: 'medical', name: '医療室', note: '故障からの復帰', effect: HEAL_BY_LEVEL.map((x) => `離脱の日数 −${Math.round((1 - x) * 100)}%`) },
   { key: 'scout', name: 'スカウトルーム', note: 'ドラフト候補の見極め', effect: SCOUT_WIDTH_BY_LEVEL.map((x, i) => `能力の幅 −${Math.round((1 - x) * 100)}%・視察 月+${SCOUT_VISITS_BY_LEVEL[i]}回`) },
+  { key: 'data', name: 'データ分析室', note: '助っ人・他球団の選手の見極め', effect: DATA_WIDTH_BY_LEVEL.map((x) => `能力の幅 −${Math.round((1 - x) * 100)}%`) },
   { key: 'stadium', name: '球場設備（売店・ビジョン）', note: 'グッズ・飲食の売上、ファンの増え方', effect: GOODS_BY_LEVEL.map((x, i) => `売上 +${Math.round((x - 1) * 100)}%・勝利時のファン増 +${Math.round((LIGHT_BY_LEVEL[i] - 1) * 100)}%`) },
 ];

@@ -357,6 +357,8 @@ export interface World {
   tryout?: { pool: number[]; signed: number[] };
   /** 自球団の運営（施設など） */
   club?: ClubState;
+  /** 助っ人外国人の候補（毎年、年度を締めたときに作る。シーズン中の期限まで残る） */
+  foreign?: { candidates: Player[]; scout: Record<number, ScoutInfo> };
   /** 球団ごとのファン */
   fans?: Record<number, Fans>;
   /** 自球団のチケットの値段（円） */

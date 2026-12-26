@@ -1,4 +1,4 @@
-// 補強の画面：ドラフト候補（シーズン中の視察とドラフト会議）、助っ人外国人とスカウト配置（第2段階）
+// 補強の画面：ドラフト候補（シーズン中の視察とドラフト会議）、助っ人外国人、スカウト配置
 import { MAX_IKUSEI_PICKS, MAX_REGULAR_PICKS, SCOUT_VISITS_PER_MONTH } from '../config/draft';
 import { regionOf } from '../core/scouts';
 import { extraVisits } from '../core/facilities';
@@ -8,11 +8,12 @@ import {
 } from '../core/draft';
 import type { World } from '../core/season/types';
 import { fullName, POS_LABEL, ROLE_LABEL } from '../core/labels';
-import { rankOf } from '../core/ratings';
 import type { DraftState } from '../core/season/types';
 import type { Player } from '../core/types';
 import { app } from './app';
 import { bindScoutTab, renderScoutTab } from './scouting';
+import { bindForeignTab, renderForeignTab } from './foreign';
+import { reportAbilities } from './report';
 import { rosterSummary } from './rosterSummary';
 import { runDraftShow } from './draftShow';
 import { syncFirstYear } from '../core/offseason/offseason';
@@ -22,7 +23,6 @@ import { moneyLabel } from './money';
 import { esc, teamChip } from './common';
 
 const CAREER_LABEL = { highSchool: '高校', college: '大学', industrial: '社会人' } as const;
-const ABIL_LABEL: Record<string, string> = { contact: '巧', power: '長', speed: '走', defense: '守', velocity: '速', control: '制', breaking: '変', stamina: '体' };
 
 let career: 'all' | 'highSchool' | 'college' | 'industrial' = 'all';
 let pos: 'all' | 'P' | 'C' | 'IF' | 'OF' = 'all';
@@ -36,18 +36,6 @@ export function openReinforceTab(t: typeof tab): void {
   tab = t;
 }
 
-/** ランクの幅（高い方から。例：「A〜C」。同じなら「B」） */
-function rankRange([lo, hi]: [number, number]): string {
-  const a = rankOf(hi);
-  const b = rankOf(lo);
-  return a === b ? a : `${a}〜${b}`;
-}
-
-/** 色は幅の一番上のランクに合わせる（本当の値を色で漏らさない） */
-function rankRangeBadge(r: [number, number]): string {
-  return `<span class="rank rank-${rankOf(r[1])}">${rankRange(r)}</span>`;
-}
-
 function candidateRow(w: World, d: DraftState, p: Player, canPick: boolean): string {
   const rep = scoutReport(d, p, widthFactor(w, p));
   const v = d.scout[p.id]?.visits ?? 0;
@@ -55,7 +43,7 @@ function candidateRow(w: World, d: DraftState, p: Player, canPick: boolean): str
   return `<div class="prow">
     <div class="grow">
       <div><b>${esc(fullName(p))}</b> <span class="muted small">${posL}｜${CAREER_LABEL[p.career]} ${p.age}歳｜${esc(p.birthPref)}${w.club?.scouts?.[regionOf(p.birthPref)] ? '（担当あり）' : ''}</span></div>
-      <div class="abil">即${rankRangeBadge(rep.now)} 将${rankRangeBadge(rep.pot)}　${rep.abilities.map((a) => `${ABIL_LABEL[a.key]}${rankRangeBadge(a.range)}`).join('')}</div>
+      <div class="abil">${reportAbilities(rep)}</div>
       <div class="muted small">視察 ${v}回</div>
     </div>
     <div style="display:flex;flex-direction:column;gap:4px">
@@ -84,9 +72,10 @@ export function renderReinforce(el: HTMLElement): void {
     bindScoutTab(el, w);
     return;
   }
-  if (tab !== 'draft') {
-    el.innerHTML = `${tabs}<div class="card"><p>助っ人外国人の獲得は準備中です。</p></div>`;
+  if (tab === 'foreign') {
+    el.innerHTML = tabs + renderForeignTab(w);
     bindTabs();
+    bindForeignTab(el, w);
     return;
   }
   renderDraft(el, w, tabs);

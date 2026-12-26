@@ -12,6 +12,7 @@ import { addGate, computeGate, initFans, updateFans } from '../gate';
 import { initClub, noteFacilityDay, recoveryFactor } from '../facilities';
 import { initCoaches, monthlyTraining } from '../training';
 import { coverInjuries, healInjuries, rollInjuries } from '../injury';
+import { aiForeignMonthly } from '../foreign';
 import { payAccum } from '../finance';
 import { weatherLabel } from '../sim/weather';
 import { generateAiTeams } from '../generate/team';
@@ -248,7 +249,10 @@ export function advanceDay(w: World, keepResult = false): DayOutcome | null {
 
   const prev = s.dayIndex > 0 ? s.schedule.days[s.dayIndex - 1].date : null;
   passDays(w, rng, prev ? daysBetween(prev, day.date) : 0, day.date);
-  if (prev && monthOf(prev) !== monthOf(day.date)) monthlyTraining(w, rng, day.date);
+  if (prev && monthOf(prev) !== monthOf(day.date)) {
+    monthlyTraining(w, rng, day.date);
+    aiForeignMonthly(w, rng, day.date);
+  }
 
   // 入れ替えの見直し（AI球団と、自動にしている自球団）
   for (const t of w.teams) {

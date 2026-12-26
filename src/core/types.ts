@@ -46,7 +46,9 @@ export interface Player {
   familyName: string;
   givenName: string;
   age: number;
-  birthPref: string; // 出身都道府県
+  birthPref: string; // 出身都道府県（助っ人は出身国）
+  /** 助っ人外国人（一軍の登録は4人まで） */
+  foreign?: boolean;
   throws: Throws;
   bats: Bats;
   mainPos: MainPos;

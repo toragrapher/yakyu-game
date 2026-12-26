@@ -1,6 +1,6 @@
 // 球団施設：レベル、工事、効果（自球団だけが持つ。AI球団は Lv1 と同じ扱い）
 import {
-  FACILITIES, FACILITY_MAX, GOODS_BY_LEVEL, GROWTH_BY_LEVEL, HEAL_BY_LEVEL, INJURY_BY_LEVEL, LIGHT_BY_LEVEL, RECOVERY_BY_LEVEL, RUNNING_COST, SCOUT_VISITS_BY_LEVEL,
+  DATA_WIDTH_BY_LEVEL, FACILITIES, FACILITY_MAX, GOODS_BY_LEVEL, GROWTH_BY_LEVEL, HEAL_BY_LEVEL, INJURY_BY_LEVEL, LIGHT_BY_LEVEL, RECOVERY_BY_LEVEL, RUNNING_COST, SCOUT_VISITS_BY_LEVEL,
   SCOUT_WIDTH_BY_LEVEL, UPGRADE_COST, YOUNG_AGE, YOUNG_GROWTH_BY_LEVEL, type FacilityKey,
 } from '../config/facilities';
 import { canAfford, pay } from './finance';
@@ -105,4 +105,5 @@ export const healFactor = (w: World, teamId: number | null) => (teamId === w.use
 export const goodsFactor = (w: World, teamId: number) => at(GOODS_BY_LEVEL, facilityLevel(w, 'stadium', teamId));
 export const lightWinFactor = (w: World, teamId: number) => at(LIGHT_BY_LEVEL, facilityLevel(w, 'stadium', teamId));
 export const scoutWidthFactor = (w: World) => at(SCOUT_WIDTH_BY_LEVEL, facilityLevel(w, 'scout'));
+export const dataWidthFactor = (w: World) => at(DATA_WIDTH_BY_LEVEL, facilityLevel(w, 'data'));
 export const extraVisits = (w: World) => SCOUT_VISITS_BY_LEVEL[facilityLevel(w, 'scout') - 1];

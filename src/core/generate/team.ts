@@ -1,5 +1,6 @@
 // 球団と、その所属選手の生成
 import { ABILITY_MAX, ABILITY_MIN, IKUSEI_TEMPLATE, ROSTER_TEMPLATE, TEAM_PARITY } from '../../config/generate';
+import { FOREIGN_AGE, FOREIGN_CAP_SD, FOREIGN_CAP_SHIFT } from '../../config/foreign';
 import { batterOverall, pitcherOverall } from '../ratings';
 import { salaryFor } from '../salary';
 import { selectFirstTeam } from '../season/firstTeam';
@@ -63,7 +64,11 @@ export function generateRoster(
   const players: Player[] = [];
   for (const t of ROSTER_TEMPLATE) {
     for (let i = 0; i < t.count; i++) {
-      players.push(generatePlayer(rng, names, nextId(), { pos: t.pos, role: t.role, teamId }));
+      // 各球団に助っ人が4人いる（先発・中継ぎ・一塁・外野の枠を1人ずつ）
+      const foreign = i === 0 && (t.role === 'SP' || t.role === 'RP' || t.pos === '1B' || t.pos === 'OF');
+      players.push(foreign
+        ? generatePlayer(rng, names, nextId(), { pos: t.pos, role: t.role, teamId, foreign: true, age: rng.int(FOREIGN_AGE[0], FOREIGN_AGE[1]), capShift: FOREIGN_CAP_SHIFT + rng.normal(0, FOREIGN_CAP_SD) })
+        : generatePlayer(rng, names, nextId(), { pos: t.pos, role: t.role, teamId }));
     }
   }
   for (const t of IKUSEI_TEMPLATE) {

@@ -47,7 +47,7 @@ export function rosterSummary(w: World): string {
       <span>支配下 <b class="${over(roster.length)}" style="font-size:16px">${roster.length}</b>/${ROSTER_LIMIT}人（空き${Math.max(0, ROSTER_LIMIT - roster.length)}）</span>
       <span>育成 <b>${ikusei.length}</b>人</span>
     </div>
-    <div class="muted">支配下：${breakdown(count(roster))}</div>
+    <div class="muted">支配下：${breakdown(count(roster))}${roster.some((p) => p.foreign) ? `（うち助っ人${roster.filter((p) => p.foreign).length}人）` : ''}</div>
     ${ikusei.length ? `<div class="muted">育成：${breakdown(count(ikusei))}</div>` : ''}
     ${pending.length ? `<div style="margin-top:4px">指名済み：支配下${pendRoster.length}人・育成${pendIkusei.length}人 → 入団後 支配下 <b class="${over(after)}">${after}</b>/${ROSTER_LIMIT}人${after > ROSTER_LIMIT ? '（オフの戦力の整理で70人以内にします）' : ''}
       <div class="muted">指名済みの内訳：${breakdown(count([...pendRoster, ...pendIkusei]))}</div></div>` : ''}

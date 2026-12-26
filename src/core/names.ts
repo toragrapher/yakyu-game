@@ -1,5 +1,6 @@
 // 選手名の管理。引退選手も含めた全選手で、姓と名の組み合わせが重ならないようにする。
 import { FAMILY_NAMES, GIVEN_NAMES } from '../config/names';
+import { FOREIGN_NAMES } from '../config/foreign';
 import type { Rng } from './rng';
 
 export class NameRegistry {
@@ -20,6 +21,21 @@ export class NameRegistry {
 
   has(family: string, given: string): boolean {
     return this.used.has(`${family} ${given}`);
+  }
+
+  /** 助っ人外国人の名前（familyName が姓、givenName が名） */
+  createForeign(rng: Rng, lang: 'en' | 'es'): { familyName: string; givenName: string } {
+    const { given, family } = FOREIGN_NAMES[lang];
+    let familyName = rng.pick(family);
+    let givenName = rng.pick(given);
+    for (let i = 0; i < 300 && this.has(familyName, givenName); i++) {
+      familyName = rng.pick(family);
+      givenName = rng.pick(given);
+    }
+    // 組み合わせを使い切ったら、名の頭文字を足して区別する
+    while (this.has(familyName, givenName)) givenName = `${givenName}・${rng.pick([...'ABCDEFGHJKLMNPRSTW'])}`;
+    this.used.add(`${familyName} ${givenName}`);
+    return { familyName, givenName };
   }
 
   /** 未使用の名前を1つ作って登録する */

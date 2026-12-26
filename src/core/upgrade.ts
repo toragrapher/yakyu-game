@@ -1,6 +1,7 @@
 // 古いセーブに、あとから増えた機能の記録を補う（何度呼んでもよい）
 import { initScouts } from './scouts';
 import { initClub } from './facilities';
+import { refreshForeignPool } from './foreign';
 import { Rng } from './rng';
 import { openYearlyTryout } from './tryout';
 import { initCoaches } from './training';
@@ -21,6 +22,13 @@ export function upgradeWorld(w: World): World {
     const rng = new Rng(0);
     rng.state = w.rngState;
     openYearlyTryout(w, rng);
+    w.rngState = rng.state;
+  }
+  // 助っ人ができる前のセーブ：候補を用意する（期限を過ぎていれば、翌月に片付く）
+  if (!w.foreign && (w.offseason || !w.players.some((p) => p.foreign))) {
+    const rng = new Rng(0);
+    rng.state = w.rngState;
+    refreshForeignPool(w, rng);
     w.rngState = rng.state;
   }
   return w;

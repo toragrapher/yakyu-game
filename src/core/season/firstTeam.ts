@@ -1,5 +1,5 @@
 // 一軍メンバーの選び方と、投手の登板間隔（AIと検証ツール用）
-import { FIRST_TEAM_PITCHERS, FIRST_TEAM_SIZE, ROTATION_SIZE } from '../../config/league';
+import { FIRST_TEAM_PITCHERS, FIRST_TEAM_SIZE, FOREIGN_FIRST_TEAM_LIMIT, ROTATION_SIZE } from '../../config/league';
 import { batterOverall, pitcherOverall } from '../ratings';
 import type { FieldPos, Player } from '../types';
 
@@ -18,7 +18,10 @@ export function selectFirstTeam(players: Player[]): FirstTeam {
   // 故障中の選手は後回し（元気な選手だけで一軍が組めないときは入れる）
   const fit = all.filter((p) => !p.injury);
   const ok = fit.length >= FIRST_TEAM_SIZE && fit.filter((p) => p.mainPos === 'P').length >= FIRST_TEAM_PITCHERS && fit.filter((p) => p.mainPos === 'C').length >= 2;
-  const roster = ok ? fit : all;
+  // 助っ人外国人は、総合の高い順に決まった人数まで
+  const value = (p: Player) => (p.pitch ? pOv(p) : fOv(p));
+  const over = new Set((ok ? fit : all).filter((p) => p.foreign).sort((a, b) => value(b) - value(a)).slice(FOREIGN_FIRST_TEAM_LIMIT));
+  const roster = (ok ? fit : all).filter((p) => !over.has(p));
   const pitchers = roster.filter((p) => p.mainPos === 'P');
   const sps = pitchers.filter((p) => p.role === 'SP').sort((a, b) => pOv(b) - pOv(a));
   const rotation = sps.slice(0, ROTATION_SIZE);

@@ -22,6 +22,7 @@ import { applyCamp, chooseAiCamp } from './camp';
 import { computeWish } from './contract';
 import { applyGrowth } from './growth';
 import { availableFunds, settleYear } from '../finance';
+import { aiDropsForeigner, aiForeignOffseason, refreshForeignPool } from '../foreign';
 import { healOffseason } from '../injury';
 import { resetFacilityYear } from '../facilities';
 import { refreshCoachPool, resetTrainingYear } from '../training';
@@ -114,7 +115,10 @@ export function closeYear(w: World): OffseasonState {
     }
   }
   w.offseason = { year: s.year, phase: 'contracts', awards, retired, contracts, released: [], growth };
-  withRng(w, (rng) => refreshCoachPool(w, rng));
+  withRng(w, (rng) => {
+    refreshCoachPool(w, rng);
+    refreshForeignPool(w, rng);
+  });
   return w.offseason;
 }
 
@@ -134,10 +138,12 @@ export function aiRosterManage(w: World, rng: Rng, teamId: number): void {
     p.retired = true;
     p.teamId = null;
     off?.released.push({ name: fullName(p), teamId });
-    if (off) (off.cutIds ??= []).push(p.id);
+    if (off && !p.foreign) (off.cutIds ??= []).push(p.id);
   };
   // 育成は一定年数で自由契約
   for (const p of active(w, teamId).filter((x) => x.contract === 'ikusei' && x.proYears >= IKUSEI_YEARS)) release(p);
+  // 力の落ちた助っ人は手放す
+  for (const p of active(w, teamId).filter(aiDropsForeigner)) release(p);
   // 支配下が多すぎれば、残す価値の低い順に自由契約
   let roster = active(w, teamId).filter((x) => x.contract === 'roster').sort((a, b) => keepValue(a) - keepValue(b));
   while (roster.length > ROSTER_LIMIT) release(roster.shift()!);
@@ -180,6 +186,7 @@ export function startFirstYear(w: World): void {
   w.offseason = { year: w.season.year - 1, firstYear: true, phase: 'draft', awards: [], retired: [], contracts: {}, released: [] };
   w.draft = null;
   ensureDraftCandidates(w);
+  withRng(w, (rng) => refreshForeignPool(w, rng));
 }
 
 /** 球団設立の年：ドラフトが終わっていれば、戦力の整理へ進める（AI球団の整理は自動）。何度呼んでもよい */
@@ -266,6 +273,7 @@ export function finishRoster(w: World): string | null {
     if (short.length) return `開幕に必要な人数が足りません：${short.map((s) => `${s.label} ${s.have}/${s.need}人`).join('、')}`;
   }
   closeTryout(w);
+  withRng(w, (rng) => aiForeignOffseason(w, rng));
   w.offseason!.phase = 'camp';
   return null;
 }

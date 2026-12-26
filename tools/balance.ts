@@ -2,12 +2,34 @@
 // 使い方： npm run balance              （毎年作り直した世界で100シーズン）
 //          npm run balance -- 20        （シーズン数を指定）
 //          npm run balance -- --long 100（1つの世界を100年続けて回す。成長・引退・ドラフトを含む）
+import { spawn } from 'node:child_process';
 import { DEFAULT_INTERLEAGUE_GAMES, DEFAULT_INTERLEAGUE_MODE, DEFAULT_TEAM_COUNTS } from '../src/config/league';
 import { LEADER_PASS_RATE, LEADER_TARGETS, LEAGUE_AVG_TARGET, TEAM_PASS_RATE, TEAM_TARGETS, type Target } from '../src/config/targets';
 import { runBalanceSeason, seasonMetrics, talentLevel, type BalanceSeason } from '../src/core/balance/season';
 import { runOffseasonAuto } from '../src/core/offseason/offseason';
 import { advanceDays, createWorld } from '../src/core/season/advance';
 import { runPostseason } from '../src/core/season/postseason';
+
+/** 同時に動かす数（シーズンごとに独立なので、分けても結果は同じ） */
+const WORKERS = 4;
+/** 分けた1つ分：--part 開始 個数。結果だけを出して終わる */
+const partAt = process.argv.indexOf('--part');
+if (partAt >= 0) {
+  const [from, n] = [Number(process.argv[partAt + 1]), Number(process.argv[partAt + 2])];
+  const out: BalanceSeason[] = [];
+  for (let i = from; i < from + n; i++) out.push(runBalanceSeason(10000 + i));
+  await new Promise<void>((ok) => { process.stdout.write(JSON.stringify(out, (_, v) => (typeof v === 'number' && !Number.isFinite(v) ? 'NaN' : v)), () => ok()); });
+  process.exit(0);
+}
+function runPart(from: number, n: number): Promise<BalanceSeason[]> {
+  return new Promise((ok, ng) => {
+    const c = spawn(process.execPath, [...process.execArgv, process.argv[1], '--part', String(from), String(n)], { stdio: ['ignore', 'pipe', 'inherit'] });
+    let s = '';
+    c.stdout.on('data', (d) => (s += d));
+    c.on('error', ng);
+    c.on('close', (code) => (code === 0 ? ok(JSON.parse(s, (_, v) => (v === 'NaN' ? NaN : v))) : ng(new Error(`検証の一部が失敗しました（${code}）`))));
+  });
+}
 
 const longMode = process.argv.includes('--long');
 const numArg = process.argv.slice(2).find((a) => /^\d+$/.test(a));
@@ -30,10 +52,10 @@ if (longMode) {
     if ((i + 1) % 10 === 0) process.stderr.write(`  ${i + 1}/${seasons} 年完了\n`);
   }
 } else {
-  for (let i = 0; i < seasons; i++) {
-    results.push(runBalanceSeason(10000 + i));
-    if ((i + 1) % 10 === 0) process.stderr.write(`  ${i + 1}/${seasons} シーズン完了\n`);
-  }
+  const size = Math.ceil(seasons / WORKERS);
+  const parts: Promise<BalanceSeason[]>[] = [];
+  for (let from = 0; from < seasons; from += size) parts.push(runPart(from, Math.min(size, seasons - from)));
+  results.push(...(await Promise.all(parts)).flat());
 }
 
 const fmt = (v: number, d: number) => (d === 0 ? Math.round(v).toString() : v.toFixed(d));

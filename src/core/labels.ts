@@ -18,7 +18,7 @@ export function handLabel(p: Player): string {
 }
 
 export function fullName(p: Player): string {
-  return `${p.familyName} ${p.givenName}`;
+  return p.foreign ? `${p.givenName}・${p.familyName}` : `${p.familyName} ${p.givenName}`;
 }
 
 /** 例：「青柳 祐太（遊｜即C｜将A｜晩成）」 */

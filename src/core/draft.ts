@@ -94,13 +94,13 @@ export function startDraft(w: World, year = w.season.year, firstYear = false): D
 // ---------- スカウト（能力の幅） ----------
 
 /** 能力の幅の大きさ（ポイント） */
-export function scoutWidth(d: DraftState, id: number, k = 1): number {
+export function scoutWidth(d: Pick<DraftState, 'scout'>, id: number, k = 1): number {
   const v = d.scout[id]?.visits ?? 0;
   return Math.max(SCOUT_MIN_WIDTH, SCOUT_BASE_WIDTH * k * Math.pow(SCOUT_NARROW_RATE, v));
 }
 
 /** 本当の値を含む幅 [下, 上] */
-function rangeOf(d: DraftState, p: Player, key: string, truth: number, k: number): [number, number] {
+function rangeOf(d: Pick<DraftState, 'scout'>, p: Player, key: string, truth: number, k: number): [number, number] {
   const wdt = scoutWidth(d, p.id, k) * (key.startsWith('cap:') ? 1.3 : 1);
   const u = d.scout[p.id]?.offsets[key] ?? 0.5;
   const lo = Math.max(1, Math.round(truth - u * wdt));
@@ -118,7 +118,7 @@ export interface ScoutReport {
 export const widthFactor = (w: World, p: Player) => scoutWidthFactor(w) * regionWidth(w, regionOf(p.birthPref));
 
 /** スカウト報告（画面に出すのはランクの幅だけ）。widthK は widthFactor の値 */
-export function scoutReport(d: DraftState, p: Player, widthK = 1): ScoutReport {
+export function scoutReport(d: Pick<DraftState, 'scout'>, p: Player, widthK = 1): ScoutReport {
   const isP = p.mainPos === 'P';
   const keys = isP ? PITCH_KEYS : BAT_KEYS;
   const cur = (isP ? p.pitch! : p.bat) as unknown as Record<string, number>;

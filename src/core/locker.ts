@@ -1,5 +1,5 @@
 // ロッカールーム：一軍・二軍の入れ替えと、打順・投手の役割を「仮」に動かし、確定でまとめて反映する
-import { FIRST_TEAM_SIZE, ROTATION_SIZE } from '../config/league';
+import { FIRST_TEAM_SIZE, FOREIGN_FIRST_TEAM_LIMIT, ROTATION_SIZE } from '../config/league';
 import { rotationOf } from './season/gameTeam';
 import { lineupProblem } from './season/lineupCheck';
 import { demote, promote } from './season/roster';
@@ -216,6 +216,8 @@ export function resetToAuto(w: World, L: LockerState, part: 'lineup' | 'pitching
 export function lockerProblem(w: World, L: LockerState): string | null {
   const ps = L.first.map((id) => pById(w, id));
   if (ps.length > FIRST_TEAM_SIZE) return `一軍は${FIRST_TEAM_SIZE}人までです（今${ps.length}人）`;
+  const foreign = ps.filter((p) => p.foreign).length;
+  if (foreign > FOREIGN_FIRST_TEAM_LIMIT) return `一軍の助っ人は${FOREIGN_FIRST_TEAM_LIMIT}人までです（今${foreign}人）`;
   if (ps.filter((p) => p.mainPos === 'C').length < 2) return '一軍の捕手は2人以上必要です';
   if (ps.filter(isP).length < 10) return '一軍の投手は10人以上必要です';
   if (ps.filter((p) => !isP(p)).length < 10) return '一軍の野手は10人以上必要です';

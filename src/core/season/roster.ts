@@ -1,5 +1,5 @@
 // 一軍・二軍の登録と入れ替え
-import { FIRST_TEAM_SIZE } from '../../config/league';
+import { FIRST_TEAM_SIZE, FOREIGN_FIRST_TEAM_LIMIT } from '../../config/league';
 import { ROSTER_MOVES } from '../../config/season';
 import { overall } from '../ratings';
 import type { Player } from '../types';
@@ -33,6 +33,12 @@ export function teamPlayers(w: World, teamId: number): Player[] {
   return w.players.filter((p) => p.teamId === teamId && !p.retired);
 }
 
+/** 一軍に登録している助っ人の人数 */
+export function foreignOnFirst(w: World, teamId: number): number {
+  const ids = new Set(w.season.firstTeam[teamId] ?? []);
+  return w.players.filter((p) => p.foreign && ids.has(p.id)).length;
+}
+
 /** 一軍に登録できるか（できないときは理由を返す） */
 export function canPromote(w: World, p: Player, date: string): string | null {
   const ids = w.season.firstTeam[p.teamId!] ?? [];
@@ -40,6 +46,7 @@ export function canPromote(w: World, p: Player, date: string): string | null {
   if (p.contract !== 'roster') return '育成選手は一軍に登録できません';
   if (p.injury) return '故障中の選手は一軍に登録できません';
   if (ids.length >= FIRST_TEAM_SIZE) return `一軍は${FIRST_TEAM_SIZE}人までです`;
+  if (p.foreign && foreignOnFirst(w, p.teamId!) >= FOREIGN_FIRST_TEAM_LIMIT) return `一軍の助っ人は${FOREIGN_FIRST_TEAM_LIMIT}人までです`;
   const after = w.season.recallAfter[p.id];
   if (after && date < after) return `${after.slice(5).replace('-', '/')}まで一軍に戻せません`;
   return null;
@@ -94,6 +101,8 @@ export function reviewRoster(w: World, teamId: number, date: string): { up: Play
         const catcherOk = down.mainPos !== 'C' || up.mainPos === 'C' || firsts.filter((x) => x.mainPos === 'C').length > 2;
         fi++;
         if (!catcherOk) continue;
+        // 助っ人の枠がいっぱいなら、助っ人どうしでしか入れ替えない
+        if (up.foreign && !down.foreign && foreignOnFirst(w, teamId) >= FOREIGN_FIRST_TEAM_LIMIT) continue;
         demote(w, down, date);
         promote(w, up);
         ids.delete(down.id);
