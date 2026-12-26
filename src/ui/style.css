@@ -578,3 +578,5 @@ svg.face[data-player] { cursor: pointer; }
 .fit { display: inline-block; margin: 2px 6px 0 0; padding: 0 7px; font-size: 11px; font-weight: 700; }
 .fit.good { background: rgba(79,214,122,.2); color: #6fe598; }
 .fit.bad { background: rgba(255,122,122,.18); color: #ff9a9a; }
+.prow .ct-sub { width: 100%; gap: 6px; margin-top: 4px; }
+.prow .ct-sub button { font-size: 12px; padding: 4px 8px; }

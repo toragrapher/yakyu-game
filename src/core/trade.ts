@@ -1,7 +1,7 @@
 // トレード：選手の価値、相手球団の判断と断る理由、成立、相手からの打診
 import { OPENING_MIN, ROSTER_LIMIT } from '../config/league';
 import {
-  RIVAL_WIDTH, TRADE_ACCEPT, TRADE_AGE, TRADE_CORE_ACCEPT, TRADE_CORE_PLAYERS, TRADE_FOREIGN_FACTOR, TRADE_INJURY_LIMIT, TRADE_MAX_CASH, TRADE_MAX_PLAYERS,
+  RIVAL_WIDTH, SALE_OFFERS, SALE_PRICE, TRADE_ACCEPT, TRADE_AGE, TRADE_CORE_ACCEPT, TRADE_CORE_PLAYERS, TRADE_FOREIGN_FACTOR, TRADE_INJURY_LIMIT, TRADE_MAX_CASH, TRADE_MAX_PLAYERS,
   TRADE_NEED_PER_POINT, TRADE_NEED_RANGE, TRADE_OFFER_MAX_CASH, TRADE_OFFER_MONTHLY, TRADE_OFFER_OFFSEASON, TRADE_PIVOT, TRADE_POINTS_PER_OKU, TRADE_REFUSALS_PER_MONTH,
   TRADE_SCALE, TRADE_SLOT_COST, TRADE_YOUTH,
 } from '../config/trade';
@@ -93,6 +93,8 @@ export interface TradePlan {
   get: number[];
   /** 自球団が払う金銭（万円。マイナスは受け取る） */
   cash: number;
+  /** 相手が年俸を減らすための金銭トレード（出す選手はいない） */
+  sale?: boolean;
 }
 
 const byIds = (w: World, ids: number[]) => ids.map((id) => w.players.find((p) => p.id === id)).filter((p): p is Player => !!p);
@@ -135,7 +137,7 @@ export function tradeProblem(w: World, plan: TradePlan): string | null {
   if (why) return why;
   const give = byIds(w, plan.give);
   const get = byIds(w, plan.get);
-  if (!give.length || !get.length) return '出す選手ともらう選手を、1人以上選んでください';
+  if ((!give.length && !plan.sale) || !get.length) return '出す選手ともらう選手を、1人以上選んでください';
   if (give.length > TRADE_MAX_PLAYERS || get.length > TRADE_MAX_PLAYERS) return `1回のトレードは${TRADE_MAX_PLAYERS}人までです`;
   if (give.some((p) => p.teamId !== w.userTeamId || p.retired) || get.some((p) => p.teamId !== plan.teamId || p.retired)) return '所属が変わった選手がいます。選び直してください';
   for (const p of [...give, ...get]) {
@@ -171,7 +173,7 @@ function execute(w: World, plan: TradePlan): void {
   const st = tradeState(w);
   st.moved.push(...plan.give, ...plan.get);
   st.offers = st.offers.filter((o) => ![...o.give, ...o.get].some((id) => st.moved.includes(id)));
-  w.season.news.unshift({ date, text: `【トレード】${team.name}から${get.map(fullName).join('、')}を獲得し、${give.map(fullName).join('、')}を放出しました` });
+  w.season.news.unshift({ date, text: `【トレード】${team.name}から${get.map(fullName).join('、')}を獲得し${give.length ? `、${give.map(fullName).join('、')}を放出し` : ''}ました` });
 }
 
 /** 自球団から打診する */
@@ -248,4 +250,9 @@ export function offseasonTradeOffers(w: World, rng: Rng): void {
   if (!hasUser(w)) return;
   tradeState(w).offers = [];
   for (let i = 0; i < TRADE_OFFER_OFFSEASON; i++) addOffer(w, rng);
+  // 年俸を減らしたい球団からの、金銭トレードの話（自球団に足りないポジションから）
+  const sale = byIds(w, w.offseason?.forSale ?? []).filter((p) => p.teamId != null && p.teamId !== w.userTeamId && !p.retired && !tradeBlocked(w, p) && !tooThin(w, p.teamId, [p], []))
+    .map((p) => ({ p, v: tradeValue(p) * teamNeed(w, w.userTeamId, tradeGroup(p)) })).sort((a, b) => b.v - a.v).slice(0, SALE_OFFERS);
+  for (const { p } of sale) tradeState(w).offers.push({ teamId: p.teamId!, give: [], get: [p.id], cash: Math.max(1000, Math.round((p.salary * SALE_PRICE) / 1000) * 1000), sale: true });
+  if (sale.length) w.season.news.unshift({ date: todayOf(w), text: `年俸を減らしたい球団から、金銭トレードの話が${sale.length}件来ています（「補強」の「トレード」）` });
 }

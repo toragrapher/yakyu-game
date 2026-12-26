@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { ROSTER_LIMIT } from '../src/config/league';
 import { autoPick, chooseMethod, finishFounding, startFounding, type NewTeamInput } from '../src/core/founding';
-import { autoActive, autoFa, closeYear, finishCamp, finishContracts, finishRoster, syncFirstYear } from '../src/core/offseason/offseason';
+import { autoActive, autoFa, closeYear, finishCamp, finishContracts, finishRoster, releasePlayer, syncFirstYear } from '../src/core/offseason/offseason';
 import { advanceDays, createWorld } from '../src/core/season/advance';
 import { runPostseason } from '../src/core/season/postseason';
 import { TRYOUT_MIN_CATCHERS } from '../src/config/founding';
 import { Rng } from '../src/core/rng';
-import { autoFillTryout, openingShortfall, signTryout, topUpCatchers, tryoutCandidates, tryoutSigned, unsignTryout } from '../src/core/tryout';
+import { autoFillTryout, openingShortfall, signTryout, topUpCatchers, tryoutCandidates, tryoutSigned } from '../src/core/tryout';
 import type { LeagueConfig } from '../src/core/types';
 import { playDraft } from './helpers';
 
@@ -30,7 +30,7 @@ function toRosterPhase(method: 'omakase' | 'expansion' | 'tryout', seed = 1) {
 }
 
 describe('合同トライアウト（初年度の戦力の整理）', () => {
-  it('ドラフトの前には獲れず、戦力の整理で獲れる・取り消せる', () => {
+  it('ドラフトの前には獲れず、戦力の整理で獲れる。すぐに自由契約にすると、1年分の年俸を払う', () => {
     const f = startFounding(1, 2027, cfg(), 0, team);
     chooseMethod(f, 'expansion');
     autoPick(f);
@@ -43,9 +43,11 @@ describe('合同トライアウト（初年度の戦力の整理）', () => {
     expect(c.teamId).toBe(w.userTeamId);
     expect(c.contract).toBe('ikusei');
     expect(tryoutSigned(w).map((p) => p.id)).toContain(c.id);
-    unsignTryout(w, c.id);
+    const before = w.finance!.balance;
+    releasePlayer(w, c.id);
     expect(c.teamId).toBeNull();
-    expect(tryoutCandidates(w).map((p) => p.id)).toContain(c.id);
+    expect(w.finance!.balance).toBe(before - c.salary);
+    expect(tryoutCandidates(w).map((p) => p.id)).not.toContain(c.id);
   });
 
   it('開幕に必要な人数が足りないと戦力の整理を終えられず、おまかせで埋めると終えられる', () => {

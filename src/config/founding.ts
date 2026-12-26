@@ -19,6 +19,10 @@ export const ROOKIE_RIVAL_NOISE = 4;
 /** 自由契約の選手：年齢と、能力上限の補正 */
 export const TRYOUT_AGE: [number, number] = [26, 37];
 export const TRYOUT_CAP_SHIFT = -14;
+/** 合同トライアウトの選手の希望年俸：相場からのずれの幅（年俸から本当の力がわからないようにする） */
+export const TRYOUT_SALARY_BLUR: [number, number] = [0.65, 1.35];
+/** 合同トライアウトに用意する選手の、今の総合の上限（ほかの球団を出た選手は、これを超えることもある） */
+export const TRYOUT_MAX_OVERALL = 60;
 /** 特別ドラフトの新人：年齢と、能力上限の補正（将来性は高め、今はまだ低い） */
 export const ROOKIE_AGE: [number, number] = [18, 24];
 export const ROOKIE_CAP_SHIFT = 4;

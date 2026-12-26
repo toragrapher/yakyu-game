@@ -74,7 +74,7 @@ export function renderTradeTab(w: World): string {
     ${offers.length ? `<h2>相手からの打診</h2>${offers.map((o, i) => `<div class="card">
       <div>${teamChip(w.teams.find((t) => t.id === o.teamId))}</div>
       <div class="tr-label">もらう選手</div>${o.get.map((id) => offerPlayer(w, id, false)).join('')}
-      <div class="tr-label">相手がほしい選手（出す選手）</div>${o.give.map((id) => offerPlayer(w, id, true)).join('')}
+      ${o.sale ? '<div class="small">年俸を減らすために、金銭で譲りたいそうです。出す選手はいりません。</div>' : `<div class="tr-label">相手がほしい選手（出す選手）</div>${o.give.map((id) => offerPlayer(w, id, true)).join('')}`}
       <div class="small">${cashText(o.cash)}　年俸の増減：${salaryDiff(pay(o.get) - pay(o.give))}</div>
       <div class="row" style="margin-top:6px"><button data-tr-yes="${i}">受ける</button><button class="sub" data-tr-no="${i}">断る</button></div></div>`).join('')}` : ''}
     ${closed ? '' : `

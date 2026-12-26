@@ -25,6 +25,13 @@ export const POLICIES: Record<PolicyKey, Policy> = {
 /** 年俸を減らすとき：1年に手放す人数の上限と、残す支配下の人数 */
 export const AI_CUT_MAX = 6;
 export const AI_CUT_FLOOR = 64;
+/** 総合がこの値以上（かつ、この年齢未満）の選手は、年俸が重くても自由契約にせず、ほかの球団に譲るか減俸で残す */
+export const AI_KEEP_OVERALL = 60;
+export const AI_KEEP_AGE = 36;
+/** この値以上なら、年齢にかかわらず残す */
+export const AI_KEEP_ALWAYS = 68;
+/** 1年に見直す人数の上限（譲る・減俸も含む） */
+export const AI_CUT_STEPS = 16;
 /** 手元に余分があるとき、1年に赤字にしてよい割合 */
 export const AI_SPEND_DOWN = 0.35;
 /** 自由契約の選手を獲る人数の上限（1球団・1年）と、今いる主力より上回っていてほしいポイント */

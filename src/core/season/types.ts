@@ -307,7 +307,8 @@ export interface ContractTalk {
   wish: number;
   /** 断られた回数 */
   refused: number;
-  status: 'pending' | 'agreed' | 'left';
+  /** released は、交渉せずに自由契約にした選手 */
+  status: 'pending' | 'agreed' | 'left' | 'released';
   /** 合意した年俸 */
   salary: number | null;
 }
@@ -391,6 +392,8 @@ export interface OffseasonState {
   growth?: { playerId: number; name: string; before: number; after: number }[];
   /** AI球団が自由契約にした選手（合同トライアウトの候補になる） */
   cutIds?: number[];
+  /** 他球団が、年俸を減らすために譲りたい選手（金銭トレードの打診になる） */
+  forSale?: number[];
   /** FA権を持つ選手（年度を締めたときの年俸と補償のランク） */
   faInfo?: Record<number, FaInfo>;
   fa?: FaState;
@@ -460,7 +463,7 @@ export interface TenureState {
 /** トレードの状態 */
 export interface TradeState {
   /** 相手からの打診（月が変わると取り下げられる） */
-  offers: { teamId: number; give: number[]; get: number[]; cash: number }[];
+  offers: { teamId: number; give: number[]; get: number[]; cash: number; sale?: boolean }[];
   /** 断られた回数（"2027-05:球団ID" または "off:球団ID"） */
   refused: Record<string, number>;
   /** 今年トレードで移籍した選手（年度を締めるときに空にする） */
@@ -533,7 +536,7 @@ export interface World {
   records?: RecordBook;
   /** 自球団のお金 */
   finance?: Finance;
-  /** ストーブリーグの合同トライアウト（候補の選手ID。獲った選手もここに残し、戦力の整理を終えるまで取り消せる） */
+  /** ストーブリーグの合同トライアウト（候補の選手ID。獲った選手は signed に残す） */
   tryout?: { pool: number[]; signed: number[] };
   /** 自球団の運営（施設など） */
   club?: ClubState;

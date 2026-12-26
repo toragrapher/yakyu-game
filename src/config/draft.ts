@@ -14,12 +14,12 @@ export const CAREER_MIX: readonly { career: Career; weight: number; age: [number
 /** 有望な候補の人数（1球団あたり）と素材の良さ（能力上限の補正）。毎年必ずこの人数を用意し、1人に人気が偏らないようにする */
 export const PROSPECT_QUOTA: readonly { capShift: number; perTeam: number }[] = [
   { capShift: 7, perTeam: 1 }, // 目玉
-  { capShift: 3, perTeam: 1.25 }, // 上位候補
+  { capShift: 4, perTeam: 1.25 }, // 上位候補
 ];
 /** 残りの候補の素材の良さと、その出やすさ */
 export const PROSPECT_TIERS: readonly { capShift: number; weight: number }[] = [
-  { capShift: -4, weight: 25 },
-  { capShift: -9, weight: 40 },
+  { capShift: -5, weight: 25 },
+  { capShift: -12, weight: 40 },
   { capShift: -14, weight: 35 }, // 育成候補
 ];
 /**

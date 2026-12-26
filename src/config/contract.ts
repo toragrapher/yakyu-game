@@ -43,3 +43,16 @@ export const CONTRACT = {
   /** この回数断られたら退団（自由契約） */
   maxRefusals: 3,
 };
+
+/** 育成契約の提示を受ける見込み（契約更改・戦力の整理） */
+export const IKUSEI_OFFER = {
+  base: 0.95,
+  /** 一軍の出番の割合1つ分・総合がこの値を超えた1ポイントごとに下がる */
+  byUsage: 1.5,
+  overallFrom: 42,
+  perOverall: 0.04,
+  perAttachment: 0.004,
+  oldAge: 30,
+  old: 0.1,
+  max: 0.97,
+};

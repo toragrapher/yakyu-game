@@ -8,6 +8,8 @@ import { FA_WEEKLY_SETTLE } from '../config/negotiation';
 import { setDeal } from './deal';
 import { todayOf } from './draft';
 import { POLICIES } from '../config/aiClub';
+import { minOffer } from './offseason/contract';
+import { worthKeeping } from './aiClub';
 import { clubPay } from './clubs';
 import { availableFunds, pay } from './finance';
 import { fullName } from './labels';
@@ -154,6 +156,14 @@ export function settleFa(w: World, rng: Rng, playerId: number, mine: number | nu
   p.faDays = (p.faDays ?? 0) >= need(p) ? need(p) - FA_YEARS_AGAIN * FA_DAYS_PER_YEAR : p.faDays;
   p.faCount = (p.faCount ?? 0) + 1;
   x.status = 'signed';
+  if (!best && info.from !== w.userTeamId && worthKeeping(p)) {
+    // 手を挙げる球団がなくても、力のある選手は、元の球団が年俸を抑えて引き留める
+    p.salary = minOffer(p.salary);
+    x.to = info.from;
+    x.salary = p.salary;
+    fa.log.push(`${fullName(p)}は${short(info.from)}に残留しました`);
+    return info.from;
+  }
   if (!best) {
     // どこからも条件が出なかった選手は自由契約（合同トライアウトの候補になる）
     p.teamId = null;

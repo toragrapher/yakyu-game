@@ -7,6 +7,7 @@ import { ROSTER_TEMPLATE } from '../../config/generate';
 import {
   AI_ROSTER_TARGET, IKUSEI_YEARS, RETIRE_DROP_AGE, RETIRE_DROP_RATE, RETIRE_LOW_OVERALL, RETIRE_MAX_AGE,
 } from '../../config/growth';
+import { IKUSEI_OFFER } from '../../config/contract';
 import { ROSTER_LIMIT } from '../../config/league';
 import { phaseFrom, phaseTo } from '../calendar';
 import { advanceDraft, beginRound1, ensureDraftCandidates, submitRound1, todayOf } from '../draft';
@@ -20,12 +21,12 @@ import { Rng } from '../rng';
 import { newSeason, setStartFirstYearHook } from '../season/advance';
 import { standingsTable } from '../season/standings';
 import { selectFirstTeam } from '../season/firstTeam';
-import { closeTryout, openingShortfall, openYearlyTryout, topUpCatchers } from '../tryout';
+import { closeTryout, justSigned, openingShortfall, openYearlyTryout, topUpCatchers } from '../tryout';
 import type { OffseasonState, Terms, World } from '../season/types';
 import type { MainPos, Player, PitcherRole } from '../types';
 import { computeAwards } from './awards';
 import { applyCamp, chooseAiCamp } from './camp';
-import { computeWish } from './contract';
+import { computeWish, usage } from './contract';
 import { applyGrowth } from './growth';
 import { clubPay } from '../clubs';
 import { buyout, setDeal } from '../deal';
@@ -35,7 +36,7 @@ import { offseasonTradeOffers, tradeValue } from '../trade';
 import { addFaDays, faPending, openFa, receiveCompensation, recordFaInfo, resolveFa, submitProtect, weeklyFa } from '../fa';
 import { activeChoices, advanceActive, openActiveDraft, pickActive, voteActive } from '../activeDraft';
 import { reportAbilityChanges, snapshotAbilities } from '../abilityNews';
-import { aiCutPayroll, aiInvest, aiPickup, startAiYear } from '../aiClub';
+import { aiCutPayroll, aiInvest, aiPickup, startAiYear, worthKeeping } from '../aiClub';
 import { judgeTenure } from '../gameover';
 import { healOffseason } from '../injury';
 import { resetFacilityYear } from '../facilities';
@@ -176,6 +177,8 @@ export function aiRosterManage(w: World, rng: Rng, teamId: number): void {
     off?.released.push({ name: fullName(p), teamId });
     if (off && !p.foreign) (off.cutIds ??= []).push(p.id);
   };
+  // 力の付いた育成選手は、まず支配下に上げる（枠を超えた分は、この後で残す価値の低い順に外れる）
+  for (const p of active(w, teamId)) if (p.contract === 'ikusei' && worthKeeping(p)) { p.contract = 'roster'; p.salary = Math.max(p.salary, MIN_SALARY_ROSTER); }
   // 育成は一定年数で自由契約
   for (const p of active(w, teamId).filter((x) => x.contract === 'ikusei' && x.proYears >= IKUSEI_YEARS)) release(p);
   // 力の落ちた助っ人は手放す
@@ -363,16 +366,49 @@ function noteFanLoss(w: World, text: string, lost: number): void {
   (w.offseason.fanLoss ??= []).push({ text, lost });
 }
 
+/** 自由契約にするときに払う額：契約の残りの年俸。獲ったばかりの選手は1年分 */
+export const releaseCost = (w: World, p: Player): number => (justSigned(w, p.id) ? p.salary : buyout(w, p));
+
+/** 育成契約の提示を受ける見込み（0〜1）。出番が少なく、力が足りない選手ほど受ける。FA権を持つ選手や主力は受けない */
+export function ikuseiChance(w: World, p: Player): number {
+  if (w.offseason?.faInfo?.[p.id]) return 0;
+  const I = IKUSEI_OFFER;
+  const c = I.base - usage(w, p) * I.byUsage - Math.max(0, overall(p) - I.overallFrom) * I.perOverall + (p.attachment - 50) * I.perAttachment - (p.age >= I.oldAge ? I.old : 0);
+  return Math.max(0, Math.min(I.max, c));
+}
+
+/** 育成契約を提示する。断られたら退団（自由契約） */
+export function offerIkusei(w: World, id: number): { result: 'agreed' | 'left' } | { error: string } {
+  const p = w.players.find((x) => x.id === id)!;
+  if (p.contract === 'ikusei' || p.deal || p.teamId !== w.userTeamId) return { error: demoteToIkusei(w, id) ?? '' };
+  if (!withRng(w, (rng) => rng.chance(ikuseiChance(w, p)))) {
+    releasePlayer(w, id);
+    return { result: 'left' };
+  }
+  const why = demoteToIkusei(w, id);
+  if (why) return { error: why };
+  const talk = w.offseason?.phase === 'contracts' ? w.offseason.contracts[id] : undefined;
+  if (talk) { talk.status = 'agreed'; talk.salary = p.salary; }
+  return { result: 'agreed' };
+}
+
 /** 自球団の選手を自由契約にする（オフシーズンの戦力の整理）。扱いによってはコア層のファンが離れる */
 export function releasePlayer(w: World, id: number): void {
   const p = w.players.find((x) => x.id === id)!;
   if (p.teamId !== w.userTeamId) return;
-  const cost = buyout(w, p);
-  if (cost > 0) pay(w, `契約の残りの支払い（${fullName(p)}）`, -cost);
+  const fresh = justSigned(w, id);
+  const cost = releaseCost(w, p);
+  if (cost > 0) pay(w, `${fresh ? '獲ったばかりの選手の年俸' : '契約の残りの支払い'}（${fullName(p)}）`, -cost);
   delete p.deal;
   p.retired = true;
   p.teamId = null;
   w.offseason?.released.push({ name: fullName(p), teamId: w.userTeamId });
+  const talk = w.offseason?.phase === 'contracts' ? w.offseason.contracts[id] : undefined;
+  if (talk) talk.status = 'released';
+  if (fresh) {
+    w.tryout!.signed = w.tryout!.signed.filter((x) => x !== id);
+    w.tryout!.pool = w.tryout!.pool.filter((x) => x !== id);
+  }
   const count = w.offseason?.released.filter((x) => x.teamId === w.userTeamId).length ?? 0;
   const lost = fanPenalty(w, 'release', { proYears: p.proYears, attachment: p.attachment, releasesThisYear: count });
   noteFanLoss(w, `${fullName(p)}の自由契約`, lost);

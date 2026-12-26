@@ -3,20 +3,22 @@ import { faceOf } from './face';
 import { CONTRACT } from '../config/contract';
 import { OPENING_MIN, ROSTER_LIMIT } from '../config/league';
 import { annualCosts, availableFunds, expectedIncome, OFF_SEASON, BEFORE_OPENING, payroll, remainingPayroll } from '../core/finance';
-import { buyout, dealLabel } from '../core/deal';
+import { dealLabel } from '../core/deal';
 import { fullName, POS_LABEL, ROLE_LABEL } from '../core/labels';
 import { minOffer, usage } from '../core/offseason/contract';
 import { bindMarketPhase, renderMarketPhase } from './fa';
-import { letDeclareFa, demoteToIkusei, finishContracts, finishRoster, makeOffer, promoteIkusei, releasePlayer, userRosterCount } from '../core/offseason/offseason';
+import { letDeclareFa, finishContracts, finishRoster, ikuseiChance, makeOffer, offerIkusei, promoteIkusei, releaseCost, releasePlayer, userRosterCount } from '../core/offseason/offseason';
 import { FAN_PENALTY, SEATS, type SeatKey } from '../config/gate';
 import { canChangePrices, defaultPrices, fansOf } from '../core/gate';
-import { overall } from '../core/ratings';
+import { overall, potentialOverall } from '../core/ratings';
 import { avg, era, holdPoints, ops, rate3 } from '../core/season/stats';
-import type { World } from '../core/season/types';
+import type { PlayerSeason, World } from '../core/season/types';
 import type { Player } from '../core/types';
 import { app } from './app';
-import { abilityLine, esc } from './common';
-import { autoFillTryout, openingCounts, signTryout, tryoutCandidates, tryoutOpen, unsignTryout } from '../core/tryout';
+import { abilityLine, esc, rankBadge } from './common';
+import { autoFillTryout, openingCounts, signTryout, tryoutCandidates, tryoutOpen, tryoutValue } from '../core/tryout';
+import { rivalReport } from '../core/trade';
+import { reportAbilities } from './report';
 import { bindMoneyInputs, moneyInput, readMoney } from './moneyInput';
 import { waitingTalks } from '../core/negotiation';
 import { bindOffBar, bindTerms, deadlineNotice, draftOf, offBar, outlookHtml, termsInputs, updateOutlook, wishHtml } from './negotiation';
@@ -32,20 +34,21 @@ let toShown = 30;
 function jointTryout(w: World): string {
   if (!tryoutOpen(w)) return '';
   const groupOf = (p: Player) => (p.mainPos === 'P' ? 'P' : p.mainPos === 'C' ? 'C' : p.mainPos === 'OF' ? 'OF' : 'IF');
-  const list = tryoutCandidates(w).filter((p) => toFilter === 'all' || groupOf(p) === toFilter).sort((a, b) => overall(b) - overall(a));
+  const list = tryoutCandidates(w).filter((p) => toFilter === 'all' || groupOf(p) === toFilter).map((p) => ({ p, now: tryoutValue(w, p).now })).sort((a, b) => b.now - a.now).map((x) => x.p);
   const counts = openingCounts(w);
   const filters: [typeof toFilter, string][] = [['all', '全員'], ['P', '投手'], ['C', '捕手'], ['IF', '内野'], ['OF', '外野']];
   return `
     <h2>合同トライアウト</h2>
     <div class="card">
       <p class="small">自由契約の選手から、足りない選手を獲れます（契約金なし。年俸は期末に払います）。戦力の整理を終えると、獲らなかった選手はいなくなります。</p>
+      <p class="muted small">能力は視察でわかった幅で、くわしい力は入団後にわかります（データ分析室で狭まります）。獲ったあとの取り消しはできず、すぐに自由契約にすると1年分の年俸を払います。</p>
       <p class="small"><b>開幕に必要な人数</b>（今／必要）</p>
       <div class="tiles" style="margin-bottom:8px">${counts.map((c) => `<div class="tile"><div class="tile-k">${c.label}</div><div class="tile-v ${c.have < c.need ? 'short' : 'ok'}">${c.have}<small>/${c.need}</small></div></div>`).join('')}</div>
       <p class="muted small">投手・捕手・野手は支配下と育成の合計です。支配下だけでも投手${OPENING_MIN.roster.P}人・捕手${OPENING_MIN.roster.C}人・捕手以外の野手${OPENING_MIN.roster.F}人以上が必要です（一軍の登録のため）。</p>
       <button class="sub" id="to-auto" style="width:100%">足りない分をおまかせで獲る</button>
     </div>
     <div class="teamtabs" style="margin-bottom:8px">${filters.map(([k, l]) => `<button class="${toFilter === k ? '' : 'sub'}" data-to-filter="${k}">${l}</button>`).join('')}</div>
-    <div class="card">${list.slice(0, toShown).map((p) => `<div class="prow">${faceOf(p)}<div class="grow"><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''} <span class="muted small">${posOf(p)} ${p.age}歳 年俸${moneyLabel(p.salary)}</span><div class="abil">${abilityLine(p)}</div></div>
+    <div class="card">${list.slice(0, toShown).map((p) => `<div class="prow">${faceOf(p)}<div class="grow"><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''} <span class="muted small">${posOf(p)} ${p.age}歳 年俸${moneyLabel(p.salary)}</span><div class="abil">${reportAbilities(rivalReport(w, p))}</div></div>
       <div class="to-btns"><button data-to-sign="${p.id}" data-c="roster">支配下で獲る</button><button class="sub" data-to-sign="${p.id}" data-c="ikusei">育成で獲る</button></div></div>`).join('') || '<p class="muted">該当する選手はいません</p>'}
       ${list.length > toShown ? `<button class="sub" id="to-more" style="width:100%;margin-top:8px">もっと見る（残り${list.length - toShown}人）</button>` : ''}</div>`;
 }
@@ -53,14 +56,27 @@ function jointTryout(w: World): string {
 function seasonLine(w: World, p: Player): string {
   const s = w.season.stats.first[p.id];
   if (!s) return '一軍出場なし';
+  return lineOf(p, s) || (p.mainPos === 'P' ? '一軍登板なし' : '一軍出場なし');
+}
+
+/** 二軍の成績（一軍の出番が少ない選手だけ） */
+function farmLine(w: World, p: Player): string {
+  const s = w.season.stats.farm[p.id];
+  const t = s && usage(w, p) < 0.5 ? lineOf(p, s) : '';
+  return t ? `<br>二軍 ${t}` : '';
+}
+
+function lineOf(p: Player, s: PlayerSeason): string {
   if (p.mainPos === 'P') {
     const t = s.pitch;
-    if (!t.g) return '一軍登板なし';
+    if (!t.g) return '';
     return `${t.g}登板 ${t.w}勝${t.l}敗 ${t.sv}S ${holdPoints(t)}HP 防${era(t).toFixed(2)}`;
   }
   const b = s.bat;
-  return b.pa ? `${b.g}試合 ${rate3(avg(b))} ${b.hr}本 ${b.rbi}点 OPS${rate3(ops(b))}` : '一軍出場なし';
+  return b.pa ? `${b.g}試合 ${rate3(avg(b))} ${b.hr}本 ${b.rbi}点 OPS${rate3(ops(b))}` : '';
 }
+
+const chanceWord = (c: number) => (c >= 0.7 ? '高い' : c >= 0.4 ? '五分' : c > 0 ? '低い' : 'ない');
 
 const posOf = (p: Player) => (p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos]);
 
@@ -169,17 +185,18 @@ export function renderContractTab(w: World): string {
       </div>
       <div class="card">${rows.map(({ c, p }) => {
         const val = offers.get(p.id) ?? c.wish;
-        const status = c.status === 'agreed' ? `<span class="win">合意 ${moneyLabel(c.salary!)}</span>` : c.status === 'left' ? `<span class="lose">${off.faInfo?.[p.id] ? 'FA宣言' : '決裂・退団'}</span>` : c.refused ? `<span class="lose">保留（${c.refused}回）</span>` : '';
+        const status = c.status === 'agreed' ? `<span class="win">合意 ${moneyLabel(c.salary!)}</span>` : c.status === 'released' ? '<span class="lose">自由契約</span>' : c.status === 'left' ? `<span class="lose">${off.faInfo?.[p.id] ? 'FA宣言' : '決裂・退団'}</span>` : c.refused ? `<span class="lose">保留（${c.refused}回）</span>` : '';
         return `<div class="prow" style="flex-wrap:wrap">
-          ${faceOf(p)}<div class="grow"><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''} <span class="muted small">${posOf(p)} ${p.age}歳 総合${Math.round(overall(p))}</span>${off.faInfo?.[p.id] ? ` <span class="fa-mark">FA権・${off.faInfo[p.id].rank}</span>` : ''} ${status}
-            <div class="small muted">${seasonLine(w, p)}</div>
+          ${faceOf(p)}<div class="grow"><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''} <span class="muted small">${posOf(p)} ${p.age}歳</span>${off.faInfo?.[p.id] ? ` <span class="fa-mark">FA権・${off.faInfo[p.id].rank}</span>` : ''} ${status}
+            <div class="abil">${abilityLine(p)} <span class="ab1">将来性${rankBadge(potentialOverall(p))}</span></div>
+            <div class="small muted">${w.season.year}年 ${seasonLine(w, p)}${farmLine(w, p)}</div>
             <div class="small">今 ${moneyLabel(c.current)} → 希望 <b>${moneyLabel(c.wish)}</b>${usage(w, p) < 0.1 ? ' <span class="muted">一軍の出番が少ない</span>' : ''}</div></div>
           ${c.status === 'pending' ? `<div class="row" style="width:100%;gap:4px;margin-top:4px">
             ${moneyInput(`data-offer="${p.id}"`, val)}万円
             <button class="sub" data-adj="${p.id}" data-rate="-0.1">-10%</button>
             <button class="sub" data-adj="${p.id}" data-rate="0">希望額</button>
             <button data-send="${p.id}">提示</button>${off.faInfo?.[p.id] ? `<button class="sub" data-fa-let="${p.id}">宣言を認める</button>` : ''}
-          </div>${off.faInfo?.[p.id] ? `<div style="width:100%">${wishHtml(w, p.id)}<div class="ng-box">${termsInputs(w, p.id, false)}${outlookHtml(w, p.id, val)}<div class="muted small">FA権を持つ選手は、複数年や一軍確約を付けると残りやすくなります。</div></div></div>` : ''}` : ''}
+          </div>${p.deal ? '' : `<div class="row ct-sub">${p.contract === 'roster' && !p.foreign && !off.faInfo?.[p.id] ? `<button class="sub" data-ikusei="${p.id}">育成契約を提示（受ける見込み：${chanceWord(ikuseiChance(w, p))}）</button>` : ''}<button class="sub" data-release="${p.id}">自由契約</button></div>`}${off.faInfo?.[p.id] ? `<div style="width:100%">${wishHtml(w, p.id)}<div class="ng-box">${termsInputs(w, p.id, false)}${outlookHtml(w, p.id, val)}<div class="muted small">FA権を持つ選手は、複数年や一軍確約を付けると残りやすくなります。</div></div></div>` : ''}` : ''}
         </div>`;
       }).join('')}</div>`;
   }
@@ -189,8 +206,8 @@ export function renderContractTab(w: World): string {
     const cnt = userRosterCount(w);
     const draftees = new Set((w.draft?.picks ?? []).filter((x) => x.teamId === w.userTeamId).map((x) => x.playerId));
     const signed = new Set(w.tryout?.signed ?? []);
-    const row = (p: Player) => `<div class="prow">${faceOf(p)}<div class="grow"><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''}${draftees.has(p.id) ? ' <span class="chip" style="background:var(--line)">新人</span>' : ''}${signed.has(p.id) ? ' <span class="chip" style="background:var(--line)">トライアウト</span>' : ''} <span class="muted small">${posOf(p)} ${p.age}歳 総合${Math.round(overall(p))} 年俸${moneyLabel(p.salary)}${dealLabel(w, p) ? `・${dealLabel(w, p)}` : ''}</span><div class="small muted">${seasonLine(w, p)}</div></div>
-      ${signed.has(p.id) ? `<button class="sub" data-to-unsign="${p.id}">取消</button>` : `${p.contract === 'ikusei' ? `<button class="sub" data-promote="${p.id}">支配下へ</button>` : `<button class="sub" data-ikusei="${p.id}">育成へ</button>`}
+    const row = (p: Player) => `<div class="prow">${faceOf(p)}<div class="grow"><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''}${draftees.has(p.id) ? ' <span class="chip" style="background:var(--line)">新人</span>' : ''}${signed.has(p.id) ? ' <span class="chip" style="background:var(--line)">トライアウト</span>' : ''} <span class="muted small">${posOf(p)} ${p.age}歳 年俸${moneyLabel(p.salary)}${dealLabel(w, p) ? `・${dealLabel(w, p)}` : ''}</span><div class="abil">${abilityLine(p)} <span class="ab1">将来性${rankBadge(potentialOverall(p))}</span></div><div class="small muted">${seasonLine(w, p)}${farmLine(w, p)}</div></div>
+      ${signed.has(p.id) ? `<button class="sub" data-release="${p.id}">自由契約</button>` : `${p.contract === 'ikusei' ? `<button class="sub" data-promote="${p.id}">支配下へ</button>` : `<button class="sub" data-ikusei="${p.id}">育成へ</button>`}
       <button class="sub" data-release="${p.id}">自由契約</button>`}</div>`;
     const sorted = (ps: Player[]) => ps.slice().sort((a, b) => overall(a) - overall(b));
     return `${offBar(w)}${deadlineNotice(w)}
@@ -263,8 +280,8 @@ export function bindContractTab(el: HTMLElement, w: World): void {
   });
   on('[data-release]', 'click', (b) => {
     const p = w.players.find((x) => x.id === Number(b.dataset.release))!;
-    const cost = buyout(w, p);
-    if (!confirm(`${fullName(p)}を自由契約にしますか？（退団します）${cost ? `\n契約が残っているので、残りの年俸 ${moneyLabel(cost)}を今払います。` : ''}`)) return;
+    const cost = releaseCost(w, p);
+    if (!confirm(`${fullName(p)}を自由契約にしますか？（退団します）${cost ? `\n${p.deal ? '契約が残っているので、残りの年俸' : '獲ったばかりなので、1年分の年俸'} ${moneyLabel(cost)}を今払います。` : ''}`)) return;
     releasePlayer(w, p.id);
     app.refresh();
   });
@@ -275,17 +292,18 @@ export function bindContractTab(el: HTMLElement, w: World): void {
   });
   on('[data-ikusei]', 'click', (b) => {
     const p = w.players.find((x) => x.id === Number(b.dataset.ikusei))!;
-    if (!confirm(`${fullName(p)}を育成契約に切り替えますか？（プロ年数の浅い選手ほど、ファンが離れます）`)) return;
-    const why = demoteToIkusei(w, p.id);
-    if (why) alert(why);
+    if (!confirm(`${fullName(p)}に育成契約を提示しますか？（受ける見込み：${chanceWord(ikuseiChance(w, p))}）\n断られると、退団（自由契約）します。プロ年数の浅い選手ほど、育成落ちでファンが離れます。`)) return;
+    const r = offerIkusei(w, p.id);
+    alert('error' in r ? r.error : r.result === 'agreed' ? `${fullName(p)}は育成契約を受けました` : `${fullName(p)}は育成契約を断り、退団しました`);
     app.refresh();
   });
   on('[data-to-sign]', 'click', (b) => {
+    const p = w.players.find((x) => x.id === Number(b.dataset.toSign))!;
+    if (!confirm(`${fullName(p)}を${b.dataset.c === 'ikusei' ? '育成' : '支配下'}で獲りますか？\n獲ったあとの取り消しはできません。`)) return;
     const why = signTryout(w, Number(b.dataset.toSign), b.dataset.c as 'roster' | 'ikusei');
     if (why) alert(why);
     app.refresh();
   });
-  on('[data-to-unsign]', 'click', (b) => { unsignTryout(w, Number(b.dataset.toUnsign)); app.refresh(); });
   on('[data-to-filter]', 'click', (b) => { toFilter = b.dataset.toFilter as typeof toFilter; toShown = 30; app.refresh(); });
   on('#to-more', 'click', () => { toShown += 30; app.refresh(); });
   on('#to-auto', 'click', () => { autoFillTryout(w); app.refresh(); });

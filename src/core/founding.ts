@@ -1,4 +1,5 @@
 // 球団設立：リーグ設定・新球団・AI球団・初期メンバー（3方式）を決めて、最初のシーズンを始める
+import { blurSalary } from './tryout';
 import { initCareer } from './career';
 import { initAiClubs } from './aiClub';
 import { initScouts } from './scouts';
@@ -331,6 +332,7 @@ export function finishFounding(f: Founding): World {
       ? f.pool.filter((id) => !f.picks.includes(id) && f.players.find((p) => p.id === id)!.proYears > 0)
       : [];
     if (jointPool.length < JOINT_TRYOUT_POOL) jointPool.push(...makeFreeAgents(f, rng, names, JOINT_TRYOUT_POOL - jointPool.length, TRYOUT_AGE, TRYOUT_CAP_SHIFT, false));
+    for (const id of jointPool) blurSalary(rng, f.players.find((p) => p.id === id)!);
     // 獲れなかった候補は、どこにも所属しない（引退扱い）。合同トライアウトの候補は残す
     const joint = new Set(jointPool);
     for (const p of f.players) if (p.teamId == null && !joint.has(p.id)) p.retired = true;
