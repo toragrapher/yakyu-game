@@ -7,6 +7,7 @@ import { clubPay } from './clubs';
 import { facilityCost, yearCost } from './facilities';
 import { scoutCost } from './scouts';
 import { estimateAwayGoods, estimateGateNet } from './gate';
+import { pendingIncentives } from './incentive';
 import { moneyLabel } from './money';
 import { addDays, monthOf } from './season/dates';
 import { FIRST_PAY_MONTH, PAY_MONTHS } from '../config/salary';
@@ -155,7 +156,7 @@ export function expectedIncome(w: World, me = w.userTeamId): number {
 
 /** これから払う支出の見込み：年俸（シーズン中は、まだ払っていない月の分）と、年間の費用 */
 export function pendingCosts(w: World, teamId = w.userTeamId): number {
-  return (w.offseason ? payroll(w, teamId) : remainingPayroll(w, teamId)) + annualCosts(w, teamId).reduce((a, x) => a + x.amount, 0);
+  return (w.offseason ? payroll(w, teamId) : remainingPayroll(w, teamId)) + annualCosts(w, teamId).reduce((a, x) => a + x.amount, 0) + pendingIncentives(w, teamId);
 }
 
 /** 使える資金 ＝ 残高 ＋ これから入る見込みの収入 − これから払う年俸と費用（手元の残高は超えない） */

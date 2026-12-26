@@ -1,4 +1,5 @@
 // ファンと観客動員、ホームゲームの収支（design.md 7.2・7.3）
+import { farewellCrowd } from './farewell';
 import {
   AWAY_GOODS_PER_FAN, CORE_ATTEND_RATE, CORE_LOSS, CORE_PRICE_ELASTICITY, CORE_WIN, FAN_PENALTY, FORM_BASE, FORM_PER_STREAK, FORM_PER_WINPCT,
   GAME_COST, GOODS_FOOD_PER_FAN, INITIAL_CORE_FANS, INITIAL_FAN_SD, INITIAL_LIGHT_FANS, LIGHT_ATTEND_RATE, LIGHT_LOSS,
@@ -55,6 +56,7 @@ export function computeGate(w: World, rng: Rng, homeId: number, awayId: number, 
   const day = new Date(`${date}T00:00:00Z`).getUTCDay();
   const weekend = day === 0 || day === 5 || day === 6 ? WEEKEND_FACTOR : WEEKDAY_FACTOR;
   const f = form(w, homeId);
+  const crowd = farewellCrowd(w, homeId, date);
   const seats = emptySeats();
   const soldOut: SeatKey[] = [];
   let ticket = 0;
@@ -68,7 +70,7 @@ export function computeGate(w: World, rng: Rng, homeId: number, awayId: number, 
       const light = fans.light * LIGHT_ATTEND_RATE * f * weekend * Math.pow(s.price / prices[s.key], LIGHT_PRICE_ELASTICITY);
       n = (core + light) * s.share;
     }
-    n = Math.round(n * (0.92 + rng.next() * 0.16));
+    n = Math.round(n * crowd * (0.92 + rng.next() * 0.16));
     if (n >= s.capacity) {
       n = s.capacity;
       soldOut.push(s.key);

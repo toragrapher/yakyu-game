@@ -30,8 +30,8 @@ describe('ポストシーズン', () => {
       for (const s of ps.series) {
         expect(s.winnerId).not.toBeNull();
         const wi = s.teams.indexOf(s.winnerId!);
-        // 勝者は必要な勝ち数に達しているか、試合数の上限で上位として勝ち抜けた
-        expect(s.wins[wi] >= s.winsNeeded || (wi === 0 && s.games.length >= s.maxGames)).toBe(true);
+        // 勝者は必要な勝ち数に達しているか、試合数の上限で勝ち越している（引き分けがあるとき）。並んでいれば上位が勝ち抜ける
+        expect(s.wins[wi] >= s.winsNeeded || (s.games.length >= s.maxGames && (s.wins[wi] > s.wins[1 - wi] || (wi === 0 && s.wins[0] === s.wins[1])))).toBe(true);
         expect(s.games.length).toBeLessThanOrEqual(Math.max(s.maxGames, s.key === 'C' ? 12 : s.maxGames));
         // 1位と戦う段階でアドバンテージがあれば、上位に1勝
         const isFinal = s.key !== 'C' && ps.seeds[s.key === 'L0' ? 0 : 1][0] === s.teams[0];

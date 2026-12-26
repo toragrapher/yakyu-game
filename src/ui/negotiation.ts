@@ -16,6 +16,8 @@ import { moneyLabel, moneyShort } from './money';
 import { moneyInput, readMoney } from './moneyInput';
 import { runMarketShow, takeMarketEvents } from './marketShow';
 import { MIN_SALARY_IKUSEI } from '../config/budget';
+import { INCENTIVES, type IncentiveKind } from '../config/relations';
+import { incentiveKinds, needOf, seasonPart } from '../core/incentive';
 import { showSkipSummary } from './skipSummary';
 
 /** 入力中の条件（画面を描き直しても残す）と、開いている選手 */
@@ -33,14 +35,14 @@ export function draftOf(w: World, id: number): Terms {
   if (!d) {
     const v = wishView(w, id);
     const old = talkOf(w, id)?.terms;
-    d = old ? { ...old } : { salary: mid(v.salary), years: v.years ?? 1, bonus: v.bonus ? mid(v.bonus) : 0, firstTeam: v.firstTeam ?? false };
+    d = old ? { ...old, ...(old.incentive ? { incentive: { ...old.incentive } } : {}) } : { salary: mid(v.salary), years: v.years ?? 1, bonus: v.bonus ? mid(v.bonus) : 0, firstTeam: v.firstTeam ?? false };
     drafts.set(id, d);
   }
   return d;
 }
 export const clearDraft = (id: number) => drafts.delete(id);
 
-const termsText = (t: Terms) => t.ikusei ? `育成契約（年俸${moneyLabel(MIN_SALARY_IKUSEI)}）` : `年俸${moneyLabel(t.salary)}・${t.years}年${t.bonus ? `・契約金${moneyLabel(t.bonus)}` : ''}${t.firstTeam ? '・一軍確約' : ''}`;
+const termsText = (t: Terms) => t.ikusei ? `育成契約（年俸${moneyLabel(MIN_SALARY_IKUSEI)}）` : `年俸${moneyLabel(t.salary)}・${t.years}年${t.bonus ? `・契約金${moneyLabel(t.bonus)}` : ''}${t.firstTeam ? '・一軍確約' : ''}${t.incentive ? `・出来高${moneyLabel(t.incentive.amount)}（${INCENTIVES[t.incentive.kind].label}）` : ''}`;
 
 /** 相手の希望（スカウトとデータ分析室の力で、わかることが増える） */
 export function wishHtml(w: World, id: number): string {
@@ -60,7 +62,10 @@ export function termsInputs(w: World, id: number, withSalary = true): string {
     ${withSalary ? `<label>年俸 ${moneyInput(`data-ng-s="${id}"`, d.salary, '6.5em')}万円</label>` : ''}
     <label>年数 <select data-ng-y="${id}">${Array.from({ length: DEAL_MAX_YEARS }, (_, i) => `<option value="${i + 1}" ${d.years === i + 1 ? 'selected' : ''}>${i + 1}年</option>`).join('')}</select></label>
     <label>契約金 ${moneyInput(`data-ng-b="${id}"`, d.bonus, '6em')}万円</label>
-    <label><input type="checkbox" data-ng-f="${id}" ${d.firstTeam ? 'checked' : ''}> 一軍確約</label></div>`;
+    <label><input type="checkbox" data-ng-f="${id}" ${d.firstTeam ? 'checked' : ''}> 一軍確約</label>
+    <label>出来高 <select data-ng-k="${id}"><option value="">なし</option>${incentiveKinds(target(w, id)!.p).map((k) => `<option value="${k}" ${d.incentive?.kind === k ? 'selected' : ''}>${INCENTIVES[k].label}</option>`).join('')}</select></label>
+    ${d.incentive && seasonPart(w) < 1 && d.incentive.kind !== 'title' ? `<span class="small muted">途中の入団なので、今年は${needOf(d.incentive.kind, seasonPart(w))}${INCENTIVES[d.incentive.kind].unit}で達成です。</span>` : ''}
+    ${d.incentive ? `<label>達成したら ${moneyInput(`data-ng-m="${id}"`, d.incentive.amount, '6em')}万円</label>` : ''}</div>`;
 }
 
 /** 見込み（知識が高いときだけ） */
@@ -105,6 +110,8 @@ export function bindTerms(el: HTMLElement, w: World): void {
   typed('[data-ng-s]', (x) => { const id = Number(x.dataset.ngS); draftOf(w, id).salary = readMoney(x.value); return id; });
   typed('[data-ng-b]', (x) => { const id = Number(x.dataset.ngB); draftOf(w, id).bonus = readMoney(x.value); return id; });
   on('[data-ng-i]', (x) => { const d = draftOf(w, Number(x.dataset.ngI)); if (x.value) d.ikusei = true; else delete d.ikusei; });
+  typed('[data-ng-m]', (x) => { const id = Number(x.dataset.ngM); const c = draftOf(w, id).incentive; if (c) c.amount = readMoney(x.value); return id; });
+  on('[data-ng-k]', (x) => { const d = draftOf(w, Number(x.dataset.ngK)); if (x.value) d.incentive = { kind: x.value as IncentiveKind, amount: d.incentive?.amount || Math.max(100, Math.round(d.salary * 0.2 / 100) * 100) }; else delete d.incentive; });
   on('[data-ng-y]', (x) => { draftOf(w, Number(x.dataset.ngY)).years = Number(x.value); });
   on('[data-ng-f]', (x) => { draftOf(w, Number(x.dataset.ngF)).firstTeam = x.checked; });
 }
@@ -119,10 +126,10 @@ export function bindTalks(el: HTMLElement, w: World): void {
     const id = Number(b.dataset.ngSend);
     const d = draftOf(w, id);
     const x = target(w, id);
-    if (!x || !confirm(`この条件を出しますか？\n${termsText(d)}${d.years > 1 ? `\n${d.years}年の間、年俸は変わりません。途中で自由契約にすると、残りの年俸を払います。` : ''}${d.firstTeam ? '\n一軍確約：二軍に落とすと、違約金などの代償があります。' : ''}`)) return;
+    if (!x || !confirm(`この条件を出しますか？\n${termsText(d)}${d.years > 1 ? `\n${d.years}年の間、年俸は変わりません。途中で自由契約にすると、残りの年俸を払います。` : ''}${d.incentive ? `\n出来高：達成した年度の終わりに払います。達成しなければ払いません。` : ''}${d.firstTeam ? '\n一軍確約：二軍に落とすと、違約金などの代償があります。' : ''}`)) return;
     const rng = new Rng(0);
     rng.state = w.rngState;
-    const why = sendOffer(w, rng, id, { ...d });
+    const why = sendOffer(w, rng, id, { ...d, ...(d.incentive ? { incentive: { ...d.incentive } } : {}) });
     w.rngState = rng.state;
     if (why) alert(why);
     else {

@@ -1,10 +1,11 @@
+import { shouldRetire } from '../src/core/offseason/retire';
 import { describe, expect, it } from 'vitest';
 import { CAMP_RANKS, CAMP_SITES } from '../src/config/camp';
 import { ROSTER_LIMIT } from '../src/config/league';
 import { availableFunds } from '../src/core/finance';
 import { acceptChance, computeWish, minOffer, offer } from '../src/core/offseason/contract';
 import {
-  autoActive, autoFa, closeYear, finishCamp, finishContracts, finishRoster, makeOffer, releasePlayer, runOffseasonAuto, shouldRetire, userRosterCount,
+  autoActive, autoFa, closeYear, finishCamp, finishContracts, finishRoster, makeOffer, releasePlayer, runOffseasonAuto, userRosterCount,
 } from '../src/core/offseason/offseason';
 import { overall } from '../src/core/ratings';
 import { Rng } from '../src/core/rng';

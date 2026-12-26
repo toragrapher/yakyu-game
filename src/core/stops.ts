@@ -17,6 +17,8 @@ export interface StopMark {
   moments: number;
   omens: Set<number>;
   losing: number;
+  requests: number;
+  retiring: number;
 }
 
 const mine = (w: World) => w.players.filter((p) => p.teamId === w.userTeamId && !p.retired);
@@ -30,6 +32,7 @@ export function markStops(w: World): StopMark {
     hurt: new Set(ps.filter((p) => p.injury).map((p) => p.id)),
     feat: w.records?.feats[0], moments: w.moments?.length ?? 0,
     omens: new Set(ps.filter((p) => p.omen).map((p) => p.id)), losing: losing(w),
+    requests: w.requests?.at(-1)?.id ?? 0, retiring: ps.filter((p) => p.retiring).length,
   };
 }
 
@@ -41,9 +44,11 @@ export function stopReasons(w: World, m: StopMark): string[] {
   const fresh = (w.moments ?? []).slice(m.moments);
   add('offer', () => (w.trade?.offers ?? []).some((o) => !m.offers.has(o)) && 'トレードの打診が届きました');
   add('reply', () => Object.values(w.talks ?? {}).some((t) => m.waiting.has(t.playerId) && t.status !== 'waiting') && '交渉の回答が届きました');
+  add('request', () => { const x = w.requests?.at(-1); return x && x.id > m.requests && x.status === 'open' && `${x.name}から相談が来ています`; });
+  add('request', () => { const l = ps.filter((p) => p.retiring); return l.length > m.retiring && `${l.map(fullName).join('、')}が、今季限りでの引退を表明しました`; });
   add('injury', () => { const p = ps.find((x) => x.injury && x.injury.days >= STOP_INJURY_DAYS && !m.hurt.has(x.id)); return p && `${fullName(p)}が故障で離脱しました（約${p.injury!.days}日）`; });
   add('feat', () => { const f = w.records?.feats[0]; return f && f !== m.feat && f.text; });
-  add('awake', () => { const x = fresh.find((y) => y.kind !== 'mvp'); return x && `${x.title}：${x.lines[0]}`; });
+  add('awake', () => { const x = fresh.find((y) => y.kind !== 'mvp' && y.kind !== 'farewell'); return x && `${x.title}：${x.lines[0]}`; });
   add('omen', () => { const p = ps.find((x) => x.omen && !m.omens.has(x.id)); return p && `${fullName(p)}に、覚醒の前ぶれが出ています`; });
   add('mvp', () => { const x = fresh.find((y) => y.kind === 'mvp'); return x && `${x.lines[0]}が${x.title}に選ばれました`; });
   add('slump', () => m.losing < STOP_LOSING && losing(w) >= STOP_LOSING && `${losing(w)}連敗しています`);

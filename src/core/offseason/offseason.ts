@@ -1,5 +1,9 @@
 // オフシーズンの流れ：年度を締める（表彰・引退・成長）→ 契約更改 → 戦力の整理 → キャンプ → 翌年のシーズン
 import { logOpening } from '../abilityLog';
+import { addAlumni, joinAlumni } from '../farewell';
+import { setIncentive, settleIncentives } from '../incentive';
+import { closeContractRequests, openingRequests } from '../requests';
+import { shouldRetire } from './retire';
 import { closeAdapt } from '../awakening';
 import { ensureNumbers } from '../numbers';
 import { aiSupport, judgeOwner, setOwnerGoals } from '../owner';
@@ -8,7 +12,7 @@ import { careerOpening, closeCareerYear, nominateHall, noteMove, updateCareerRec
 import { MIN_SALARY_IKUSEI, MIN_SALARY_ROSTER } from '../../config/budget';
 import { ROSTER_TEMPLATE } from '../../config/generate';
 import {
-  AI_ROSTER_TARGET, IKUSEI_YEARS, RETIRE_DROP_AGE, RETIRE_DROP_RATE, RETIRE_LOW_OVERALL, RETIRE_MAX_AGE,
+  AI_ROSTER_TARGET, IKUSEI_YEARS,
 } from '../../config/growth';
 import { CONTRACT, IKUSEI_OFFER } from '../../config/contract';
 import { ROSTER_LIMIT } from '../../config/league';
@@ -34,7 +38,7 @@ import { computeWish, minOffer, usage } from './contract';
 import { applyGrowth } from './growth';
 import { clubPay } from '../clubs';
 import { buyout, setDeal } from '../deal';
-import { availableFunds, pay, settleYear } from '../finance';
+import { availableFunds, pay, settleYear, OFF_SEASON } from '../finance';
 import { aiDropsForeigner, aiForeignOffseason, aiForeignWeekly, refreshForeignPool } from '../foreign';
 import { offseasonTradeOffers, tradeValue } from '../trade';
 import { addFaDays, faPending, openFa, receiveCompensation, recordFaInfo, resolveFa, submitProtect, weeklyFa } from '../fa';
@@ -57,19 +61,6 @@ function withRng<T>(w: World, fn: (rng: Rng) => T): T {
 }
 
 const active = (w: World, teamId: number) => w.players.filter((p) => p.teamId === teamId && !p.retired);
-
-/** 引退するか（総合の値が低い、または総合の下がり方が大きい） */
-export function shouldRetire(p: Player, before: number, after: number): boolean {
-  if (p.age >= RETIRE_MAX_AGE) return true;
-  for (const [age, min] of RETIRE_LOW_OVERALL) {
-    if (p.age >= age) {
-      if (after < min) return true;
-      break;
-    }
-  }
-  if (p.age >= RETIRE_DROP_AGE && before > 0 && (before - after) / before >= RETIRE_DROP_RATE) return true;
-  return false;
-}
 
 /** 年度を締める：表彰、成長と衰え、引退、決算、契約更改の準備 */
 export function closeYear(w: World): OffseasonState {
@@ -97,6 +88,8 @@ export function closeYear(w: World): OffseasonState {
 
   // 決算（自球団のお金）と、ファンの入れ替わり（ライト層の一部がコア層に）
   settleYear(w, awards);
+  // 出来高は決算の後に、達成した分だけ払う
+  settleIncentives(w, awards, (label, amount) => pay(w, label, amount, OFF_SEASON));
   judgeOwner(w);
   judgeTenure(w);
   const lightLeft = yearEndFans(w);
@@ -111,6 +104,7 @@ export function closeYear(w: World): OffseasonState {
   const faInfo = recordFaInfo(w, draftees);
   const retired: OffseasonState['retired'] = [];
   const hall: Player[] = [];
+  const left: { player: Player; team: number }[] = [];
   const growth: NonNullable<OffseasonState['growth']> = [];
   closeAdapt(w, s.postseason.date);
   const abilityBefore = snapshotAbilities(w);
@@ -126,11 +120,12 @@ export function closeYear(w: World): OffseasonState {
       // 成長レポート：前の年の終わりから、今年の終わりまでの変化
       if (p.teamId === w.userTeamId) growth.push({ playerId: p.id, name: fullName(p), before: p.prevOverall ?? b, after: a });
       p.prevOverall = a;
-      if (shouldRetire(p, from, a)) {
+      if (p.retiring || shouldRetire(p, from, a)) {
         const st2 = s.stats.first[p.id];
         const note = st2 ? (p.mainPos === 'P' ? `一軍${st2.pitch.g}登板` : `一軍${st2.bat.g}試合`) : '一軍出場なし';
         retired.push({ name: fullName(p), teamId: p.teamId!, age: p.age, note });
         if (p.teamId === w.userTeamId) hall.push(p);
+        left.push({ player: p, team: p.teamId! });
         p.retired = true;
         p.teamId = null;
       }
@@ -157,6 +152,8 @@ export function closeYear(w: World): OffseasonState {
   w.offseason = { year: s.year, phase: 'contracts', date: later(addDays(s.postseason.date, 1), phaseFrom({ year: s.year }, 'contracts')), awards, retired, contracts, released: [], growth, faInfo };
   withRng(w, (rng) => {
     refreshCoachPool(w, rng);
+    joinAlumni(w);
+    addAlumni(w, rng, left);
     refreshForeignPool(w, rng);
   });
   return w.offseason;
@@ -292,6 +289,7 @@ export function finishContracts(w: World): string | null {
   const off = w.offseason!;
   const pending = Object.values(off.contracts).filter((c) => c.status === 'pending');
   if (pending.length) return `まだ${pending.length}人と交渉が終わっていません`;
+  closeContractRequests(w, todayOf(w));
   const declared: number[] = [];
   for (const c of Object.values(off.contracts)) {
     if (c.status === 'left' && off.faInfo?.[c.playerId]) declared.push(c.playerId);
@@ -408,6 +406,7 @@ export function releasePlayer(w: World, id: number): void {
   const cost = releaseCost(w, p);
   if (cost > 0) pay(w, `${fresh ? '獲ったばかりの選手の年俸' : '契約の残りの支払い'}（${fullName(p)}）`, -cost);
   delete p.deal;
+  delete p.incentive;
   p.retired = true;
   p.teamId = null;
   w.offseason?.released.push({ name: fullName(p), teamId: w.userTeamId });
@@ -509,6 +508,7 @@ export function finishCamp(w: World, userSiteId: string | null): string | null {
 
 /** 開幕：解説者の順位予想と、オーナーの目標 */
 function opening(w: World): void {
+  openingRequests(w, w.season.schedule.days[0].date);
   logOpening(w);
   makePredictions(w);
   setOwnerGoals(w);
@@ -590,6 +590,7 @@ export function makeOffer(w: World, playerId: number, amount: number, extra?: Om
   const result = withRng(w, (rng) => offer(w, rng, talk, amount, right, extra));
   if (result === 'agreed' && extra && right) {
     setDeal(w, p, extra.years, extra.firstTeam);
+    setIncentive(w, p, extra.incentive, extra.years);
     if (extra.bonus) pay(w, `契約金（${fullName(p)}）`, -extra.bonus);
   }
   if (result === 'left' && off.faInfo?.[playerId]) {

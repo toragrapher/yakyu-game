@@ -81,3 +81,8 @@ export function faceOf(p: Player, size = 40, team: Team | null | undefined = app
   // 所属のある選手の顔は、押すと選手のページが開く（playerPage.ts）
   return p.teamId != null && app.world ? svg.replace('<svg ', `<svg data-player="${p.id}" `) : svg;
 }
+
+/** 元選手のコーチの顔（選手のときと同じ顔で、今の年齢） */
+export function coachFace(playerId: number, age: number, team: Team | undefined, size = 44): string {
+  return drawFace({ id: playerId, age, foreign: false, ...(team ? { main: team.colorMain, sub: team.colorSub, letter: team.shortName.slice(0, 1) } : PLAIN) }, size);
+}

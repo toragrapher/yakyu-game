@@ -20,6 +20,7 @@ import { openingShortfall } from '../core/tryout';
 import { BULK_CUTS } from '../config/freeAgents';
 import { openReinforceTab } from './reinforce';
 import { bindSupport, supportCard } from './support';
+import { pendingIncentives } from '../core/incentive';
 import { bindMoneyInputs, moneyInput, readMoney } from './moneyInput';
 import { waitingTalks } from '../core/negotiation';
 import { bindOffBar, bindTerms, deadlineNotice, draftOf, offBar, outlookHtml, termsInputs, updateOutlook, wishHtml } from './negotiation';
@@ -135,6 +136,7 @@ export function renderMoneyTab(w: World): string {
       <table class="box" style="margin-top:6px">
         <tr><td class="tl">これから入る見込みの収入</td><td class="win">+${moneyLabel(expectedIncome(w))}</td></tr>
         <tr><td class="tl">選手の年俸${w.offseason ? '' : '（まだ払っていない月の分）'}</td><td class="lose">−${moneyLabel(w.offseason ? payroll(w) : remainingPayroll(w))}</td></tr>
+        ${pendingIncentives(w, w.userTeamId) ? `<tr><td class="tl">出来高払い（達成した場合）</td><td class="lose">−${moneyLabel(pendingIncentives(w, w.userTeamId))}</td></tr>` : ''}
         ${annualCosts(w).map((x) => `<tr><td class="tl">${x.label}</td><td class="lose">−${moneyLabel(x.amount)}</td></tr>`).join('')}
       </table>
       <div class="row" style="justify-content:space-between;margin-top:6px"><span>使える資金</span><b class="${availableFunds(w) < 0 ? 'lose' : ''}">${moneyLabel(availableFunds(w))}</b></div>
@@ -241,8 +243,8 @@ export function bindContractTab(el: HTMLElement, w: World): void {
     const amount = readMoney(input?.value);
     const p = w.players.find((x) => x.id === id)!;
     const right = !!w.offseason!.faInfo?.[id];
-    const { years, bonus, firstTeam } = right ? draftOf(w, id) : { years: 1, bonus: 0, firstTeam: false };
-    const r = makeOffer(w, id, amount, right ? { years, bonus, firstTeam } : undefined);
+    const { years, bonus, firstTeam, incentive } = right ? draftOf(w, id) : { years: 1, bonus: 0, firstTeam: false, incentive: undefined };
+    const r = makeOffer(w, id, amount, right ? { years, bonus, firstTeam, ...(incentive ? { incentive: { ...incentive } } : {}) } : undefined);
     if ('error' in r) alert(r.error);
     else if (r.result === 'agreed') alert(`${fullName(p)}と${moneyLabel(w.offseason!.contracts[id].salary!)}で合意しました`);
     else if (r.result === 'refused') alert(`${fullName(p)}は納得しませんでした（保留）`);

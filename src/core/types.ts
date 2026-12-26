@@ -13,6 +13,7 @@ export type MainPos = 'P' | FieldPos;
 export type PitcherRole = 'SP' | 'RP' | 'CL';
 
 export type GrowthType = 'superEarly' | 'early' | 'normal' | 'late' | 'veryLate' | 'steady';
+import type { IncentiveKind } from '../config/relations';
 export type Personality = 'loyal' | 'ambitious' | 'money' | 'local' | 'mypace';
 /** 入団前の経歴 */
 export type Career = 'highSchool' | 'college' | 'industrial';
@@ -79,6 +80,10 @@ export interface Player {
   faMark?: number;
   /** 契約：この年まで年俸が変わらない（until）。firstTeam は一軍確約。1年契約で確約もなければ持たない */
   deal?: { until: number; firstTeam?: boolean };
+  /** 出来高払い（この条件を達成した年に払う。from から until の年まで。part は、途中で入団した年の残り試合の割合） */
+  incentive?: { kind: IncentiveKind; amount: number; from: number; until: number; part?: number };
+  /** 今季限りでの引退を表明した（game は引退試合を行うか。決めていなければなし） */
+  retiring?: { date: string; game?: boolean; held?: boolean };
   /** FA宣言した回数 */
   faCount?: number;
   draftTeamId: number | null; // ドラフトで入団した球団

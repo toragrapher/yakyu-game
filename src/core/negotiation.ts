@@ -10,6 +10,8 @@ import {
 import { OFF_CALENDAR, OFF_MARKET_END } from '../config/calendar';
 import { phaseDate } from './calendar';
 import { setDeal, trustLoss } from './deal';
+import { INCENTIVE_MAX } from '../config/relations';
+import { incentiveWorth, setIncentive } from './incentive';
 import { todayOf } from './draft';
 import { compensation, settleFa } from './fa';
 import { freeIkuseiChance, freeWish, interest, isOwnCut, noteMarket, settleFree } from './freeAgents';
@@ -115,7 +117,7 @@ function parts(w: World, id: number, t: Terms): Record<'salary' | 'years' | 'bon
   const st = w.season.standings.first[w.userTeamId];
   const pct = st && st.w + st.l > 0 ? winPct(st) : 0.5;
   return {
-    salary: (t.salary / wish.salary - 1) * (is('money') ? TW.salaryMoney : TW.salary),
+    salary: ((t.salary + incentiveWorth(t.incentive)) / wish.salary - 1) * (is('money') ? TW.salaryMoney : TW.salary),
     years: (gap < 0 ? gap * TW.yearShort : Math.min(1, gap) * TW.yearLong) * (is('stability') ? TW.stability : 1),
     bonus: Math.max(-0.2, Math.min(0.2, ((t.bonus - wish.bonus) / wish.salary) * TW.bonus)),
     promise: (wish.firstTeam && !t.firstTeam ? -TW.promise : !wish.firstTeam && t.firstTeam ? TW.promiseExtra : 0) * (is('play') ? TW.play : 1),
@@ -156,10 +158,11 @@ export const waitingTalks = (w: World): Talk[] => Object.values(w.talks ?? {}).f
 /** 合意したときに必要なお金（使える資金から先に引いておく） */
 export function holdFor(w: World, id: number, t: Terms): number {
   const { p, kind } = target(w, id)!;
-  if (kind === 'foreign') return t.salary + t.bonus;
-  if (kind === 'free') return (t.ikusei ? MIN_SALARY_IKUSEI : t.salary) + (t.ikusei ? 0 : t.bonus);
+  const extra = t.incentive?.amount ?? 0;
+  if (kind === 'foreign') return t.salary + t.bonus + extra;
+  if (kind === 'free') return (t.ikusei ? MIN_SALARY_IKUSEI : t.salary) + (t.ikusei ? 0 : t.bonus + extra);
   const info = w.offseason!.faInfo![id];
-  return t.salary + t.bonus + (info.from === w.userTeamId ? -p.salary : compensation(info)[0]);
+  return t.salary + t.bonus + extra + (info.from === w.userTeamId ? -p.salary : compensation(info)[0]);
 }
 
 /** 条件として成り立つか */
@@ -169,6 +172,8 @@ export function termsProblem(w: World, id: number, t: Terms): string | null {
   if (!Number.isFinite(t.salary) || t.salary <= 0) return '年俸を入れてください';
   if (t.years < 1 || t.years > DEAL_MAX_YEARS) return `契約は1〜${DEAL_MAX_YEARS}年です`;
   if (t.bonus < 0) return '契約金が正しくありません';
+  if (t.incentive && !(t.incentive.amount > 0)) return '出来高の金額を入れてください';
+  if (t.incentive && t.incentive.amount > t.salary * INCENTIVE_MAX) return '出来高は、年俸の額までです';
   if (x.kind === 'foreign') {
     const why = marketClosed(w);
     if (why) return why;
@@ -184,7 +189,7 @@ export function termsProblem(w: World, id: number, t: Terms): string | null {
       if (got + open >= FA_MAX_SIGN) return `他球団の選手と交渉できるのは、1年に${FA_MAX_SIGN}人までです`;
     }
     const wish = fa.list.find((y) => y.playerId === id)!.wish;
-    if (t.salary < wish * FA_MIN_RATIO) return '条件が低すぎて、話を聞いてもらえません';
+    if (t.salary + incentiveWorth(t.incentive) < wish * FA_MIN_RATIO) return '条件が低すぎて、話を聞いてもらえません';
   }
   return null;
 }
@@ -245,6 +250,7 @@ function sign(w: World, t: Talk, p: Player, date: string): void {
   if (t.terms.ikusei) return close(w, t, 'signed', '育成契約で合意しました', date);
   p.salary = t.terms.salary;
   setDeal(w, p, t.terms.years, t.terms.firstTeam);
+  setIncentive(w, p, t.terms.incentive, t.terms.years);
   if (t.terms.bonus) pay(w, `契約金（${t.name}）`, -t.terms.bonus);
   const promise = t.terms.firstTeam ? '・一軍確約' : '';
   close(w, t, 'signed', `合意しました（年俸${moneyLabel(t.terms.salary)}・${t.terms.years}年${promise}）`, date);

@@ -1,4 +1,6 @@
 // テキスト試合速報：1つずつのプレーを、文字とスコア・塁の図で流す。結果はもう決まっているので、いつ閉じてもよい
+import { app } from './app';
+import { showMoments } from './moment';
 import { playText, type PlayText } from '../core/sim/commentary';
 import type { GameResult, GameTeam, PlayEvent } from '../core/sim/types';
 import { summaryFor } from '../core/sim/summary';
@@ -96,6 +98,8 @@ export function showLiveGame(g: LiveGame): void {
     clearTimeout(timer);
     root.remove();
     document.body.classList.remove('lv-open');
+    // 速報の間に隠れていた演出（覚醒・引退試合など）を、閉じた後に見せる
+    if (app.world) showMoments(app.world);
   };
 
   const finish = () => {

@@ -40,7 +40,7 @@ export function showSkipSummary(s: SkipSummary, reason = ''): void {
       ${quiet ? '<div class="card"><p>この間に、大きな動きはありませんでした。</p></div>' : ''}
       ${s.offers ? `<h2>トレードの打診</h2><div class="card"><p class="small">${s.offers}件の打診が届いています。月が替わると取り下げられます。</p><button data-sk-go="trade" style="width:100%">打診を見る（補強）</button></div>` : ''}
       ${s.replies.length ? `<h2>交渉の回答（${s.replies.length}）</h2><div class="card small">${s.replies.map((r) => `<div>${esc(r.text)}</div>`).join('')}<button data-sk-go="${s.replies[0].kind === 'foreign' ? 'foreign' : 'market'}" style="width:100%;margin-top:6px">交渉の画面へ（補強）</button></div>` : ''}
-      ${list('覚醒・コーチの声', s.turns, 'sk-feat')}${list('達成した記録', s.feats, 'sk-feat')}${list('伸びた選手', s.ups, 'sk-up')}${list('衰えた選手', s.downs, 'sk-down')}
+      ${list('選手の話題', s.turns, 'sk-feat')}${list('達成した記録', s.feats, 'sk-feat')}${list('伸びた選手', s.ups, 'sk-up')}${list('衰えた選手', s.downs, 'sk-down')}
       ${list('ほかの選手の行き先', s.fa)}${list('故障と復帰', s.injuries)}${list('一軍と二軍の入れ替え', s.moves)}${list('そのほかの出来事', s.others)}
     </div>
     <div class="lv-ctl"><button id="sk-close" style="width:100%">閉じる</button></div></div>`;

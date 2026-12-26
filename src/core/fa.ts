@@ -10,6 +10,8 @@ import { todayOf } from './draft';
 import { POLICIES } from '../config/aiClub';
 import { minOffer } from './offseason/contract';
 import { worthKeeping } from './aiClub';
+import { AI_INCENTIVE } from '../config/relations';
+import { incentiveKinds, setIncentive } from './incentive';
 import { clubPay } from './clubs';
 import { availableFunds, pay } from './finance';
 import { noteMarket } from './freeAgents';
@@ -188,7 +190,15 @@ function decideFa(w: World, rng: Rng, playerId: number, mine: number | null = nu
   x.salary = Math.round(best.amount / 10) * 10;
   p.salary = x.salary;
   // 他球団も複数年契約を結ぶ（自球団の契約は、交渉の側で決めた年数にする）
-  if (best.teamId !== w.userTeamId) setDeal(w, p, rng.int(...AI_FA_YEARS.find(([age]) => p.age <= age)![1]));
+  if (best.teamId !== w.userTeamId) {
+    const years = rng.int(...AI_FA_YEARS.find(([age]) => p.age <= age)![1]);
+    setDeal(w, p, years);
+    // 他球団も、年俸を少し抑えて出来高を付けることがある
+    if (rng.chance(AI_INCENTIVE.chance)) {
+      p.salary = x.salary = Math.round((p.salary * (1 - AI_INCENTIVE.discount)) / 10) * 10;
+      setIncentive(w, p, { kind: rng.pick(incentiveKinds(p).filter((k) => k !== 'title')), amount: Math.round((p.salary * AI_INCENTIVE.rate) / 100) * 100 }, years);
+    }
+  }
   if (best.teamId === info.from) {
     fa.log.push(`${fullName(p)}は${short(info.from)}に残留しました`);
     return best.teamId;

@@ -1,5 +1,5 @@
 // 球団の画面の「コーチ・育成」のタブ
-import { faceOf } from './face';
+import { coachFace, faceOf } from './face';
 import { COACH_DEFS, FOCUS_PLAYERS, type CoachKind } from '../config/coach';
 import { availableFunds } from '../core/finance';
 import { fullName } from '../core/labels';
@@ -15,7 +15,12 @@ let openKind: CoachKind | null = null;
 let focusFilter: 'P' | 'F' = 'P';
 let focusShown = 15;
 
-const coachLine = (c: Coach) => `<b>${esc(c.name)}</b> <span class="muted small">${c.age}歳</span><div class="small">育成力${rankBadge(c.skill)}　得意：${ABILITY_NAME[c.focus]}　年俸${moneyLabel(c.salary)}</div>`;
+/** 元選手のコーチは、選手のときの顔と実績も出す */
+const coachLine = (c: Coach, w: World) => {
+  const t = c.ex && w.teams.find((x) => x.id === c.ex!.team);
+  const face = c.ex ? `<div class="co-face">${coachFace(c.ex.playerId, c.age, t)}</div>` : '';
+  return `<div class="co-line">${face}<div><b>${esc(c.name)}</b> <span class="muted small">${c.age}歳</span>${t ? ` <span class="fit good">元${esc(t.shortName)}</span>` : ''}<div class="small">育成力${rankBadge(c.skill)}　得意：${ABILITY_NAME[c.focus]}　年俸${moneyLabel(c.salary)}</div>${c.ex ? `<div class="small muted">${esc(c.ex.line)}</div>` : ''}</div></div>`;
+};
 
 export function renderTrainingTab(w: World): string {
   const club = w.club!;
@@ -27,9 +32,9 @@ export function renderTrainingTab(w: World): string {
     const open = openKind === d.kind;
     return `<div class="card">
       <div class="row" style="justify-content:space-between"><b class="co-kind">${d.name}</b><span class="muted small">${d.note}</span></div>
-      <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap"><div>${c ? coachLine(c) : '<span class="lose">空いています</span>'}</div>
+      <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap"><div>${c ? coachLine(c, w) : '<span class="lose">空いています</span>'}</div>
         ${change ? `<button class="sub" data-co-open="${d.kind}">${open ? '閉じる' : '替える'}</button>` : ''}</div>
-      ${open && change ? `<div class="co-pool">${pool.map((x) => `<div class="prow"><div class="grow">${coachLine(x)}</div><button data-co-hire="${x.id}">雇う</button></div>`).join('') || '<p class="muted small">候補がいません</p>'}
+      ${open && change ? `<div class="co-pool">${pool.map((x) => `<div class="prow"><div class="grow">${coachLine(x, w)}</div><button data-co-hire="${x.id}">雇う</button></div>`).join('') || '<p class="muted small">候補がいません</p>'}
         ${c ? `<button class="sub" data-co-fire="${d.kind}" style="width:100%;margin-top:6px">雇わずに退任してもらう</button>` : ''}</div>` : ''}
     </div>`;
   }).join('');

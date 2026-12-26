@@ -42,10 +42,11 @@ export const MONTHLY_ATTACHMENT = 3;
 export const MONTHLY_DAYS = 7;
 
 /** 飛ばす途中で止まる出来事 */
-export type StopKey = 'offer' | 'reply' | 'injury' | 'feat' | 'awake' | 'omen' | 'mvp' | 'slump';
+export type StopKey = 'offer' | 'reply' | 'request' | 'injury' | 'feat' | 'awake' | 'omen' | 'mvp' | 'slump';
 export const STOPS: readonly { key: StopKey; label: string; note: string; on: boolean }[] = [
   { key: 'offer', label: 'トレードの打診', note: '月が替わると取り下げられます', on: true },
   { key: 'reply', label: '交渉の回答', note: '助っ人・FA・自由契約', on: true },
+  { key: 'request', label: '選手からの相談と引退の表明', note: '2週間返事をしないと愛着が下がります', on: true },
   { key: 'injury', label: '自球団の故障', note: '長く休むけがだけ', on: false },
   { key: 'feat', label: '記録の達成', note: '自球団の選手とチーム', on: false },
   { key: 'awake', label: '覚醒と移籍の結果', note: '能力が大きく変わったとき', on: false },

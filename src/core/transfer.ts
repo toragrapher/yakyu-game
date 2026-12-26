@@ -41,6 +41,7 @@ export function transferPlayers(w: World, moves: { player: Player; to: number }[
     p.level = 'farm';
     p.attachment = TRANSFER_ATTACHMENT;
     delete w.season.recallAfter[p.id];
+    delete p.retiring;
     noteMove(w, p, to, how);
     if (!w.offseason || w.offseason.firstYear) registerJoin(w, p.id, to);
   }

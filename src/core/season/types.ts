@@ -339,6 +339,8 @@ export interface Terms {
   firstTeam: boolean;
   /** 育成契約（自由契約の選手だけ） */
   ikusei?: boolean;
+  /** 出来高払い */
+  incentive?: Pick<Incentive, 'kind' | 'amount'>;
 }
 
 /** 助っ人・FAとの交渉 */
@@ -433,6 +435,8 @@ export interface Coach {
   focus: AbilityKey;
   age: number;
   salary: number;
+  /** 元選手なら、選手のときのID・最後の球団・通算の実績 */
+  ex?: { playerId: number; team: number; line: string };
 }
 
 /** 自球団の運営（施設など） */
@@ -495,6 +499,24 @@ export interface MonthlyAward {
   line: string;
 }
 
+export type Incentive = NonNullable<Player['incentive']>;
+
+/** 選手からの相談 */
+export type RequestKind = 'play' | 'start' | 'contract' | 'trade';
+export interface PlayerRequest {
+  id: number;
+  playerId: number;
+  name: string;
+  kind: RequestKind;
+  date: string;
+  words: string;
+  /** 返事待ち・約束した・果たした（終わった）・守れなかった・断った */
+  status: 'open' | 'promised' | 'done' | 'broken' | 'refused';
+  /** 約束の期限と、約束したときの成績の控え */
+  due?: string;
+  mark?: { days: number; pa: number; outs: number; starts: number };
+}
+
 /** GMの立場 */
 export interface TenureState {
   /** 今年のオーナーからの警告 */
@@ -517,7 +539,7 @@ export interface TradeState {
 
 /** 画面いっぱいに見せる出来事（見せたら消す） */
 export interface Moment {
-  kind: 'awake' | 'bloom' | 'misfit' | 'mvp';
+  kind: 'awake' | 'bloom' | 'misfit' | 'mvp' | 'farewell';
   playerId: number;
   date: string;
   title: string;
@@ -611,6 +633,10 @@ export interface World {
   clubs?: Record<number, AiClub>;
   /** GMの立場（オーナーからの警告と解任） */
   tenure?: TenureState;
+  /** 選手からの相談と約束 */
+  requests?: PlayerRequest[];
+  /** コーチになる元選手（from は候補に出る年） */
+  alumni?: { from: number; coach: Coach }[];
   /** オーナーの目標と信頼 */
   owner?: OwnerState;
   /** 順位を予想する解説者の名前 */

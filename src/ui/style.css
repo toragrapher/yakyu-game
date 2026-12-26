@@ -652,3 +652,15 @@ table.pr-table tr td.pr-hit { background: rgba(79,214,122,.28) !important; }
 .mis-so, .lk-pos.mis-so { background: var(--gold); color: #1a1300; padding: 0 4px; font-weight: 800; }
 .mis-ng, .lk-pos.mis-ng { background: #ff5a5a; color: #2b0505; padding: 0 4px; font-weight: 800; }
 .lk-pos.mis-so, .lk-pos.mis-ng { padding: 0; }
+
+/* 選手からの相談・約束・引退 */
+.rq-card { border-left: 4px solid var(--accent); }
+.rq-title { font-weight: 800; color: var(--gold); margin: 2px 0; }
+.rq-say { border-left: 4px solid var(--gold); font-weight: 700; }
+.rq-row { padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+.rq-row:last-child { border-bottom: 0; }
+.rq-now { color: var(--gold); font-weight: 700; }
+.mo-farewell { background: radial-gradient(circle at 50% 38%, #2a3f7a, #0a1124 60%, #05080f); }
+.mo-farewell .mo-title { font-size: 34px; color: #fff; }
+.co-line { display: flex; gap: 10px; align-items: center; }
+.co-face { flex: none; }

@@ -12,6 +12,8 @@ import { simulateGame } from '../sim/game';
 import { summaryFor } from '../sim/summary';
 import type { GameResult, GameTeam } from '../sim/types';
 import { logMonth, logOpening } from '../abilityLog';
+import { announceRetirements, holdFarewell } from '../farewell';
+import { closeSeasonRequests, monthlyRequest, processRequests } from '../requests';
 import { monthlyAwakening } from '../awakening';
 import { monthlyMvp } from '../monthly';
 import { setOwnerGoals } from '../owner';
@@ -294,6 +296,8 @@ export function advanceDay(w: World, keepResult = false): DayOutcome | null {
     logMonth(w, day.date);
     aiForeignMonthly(w, rng, day.date);
     monthlyTradeOffers(w, rng);
+    monthlyRequest(w, rng, day.date);
+    announceRetirements(w, day.date);
   }
 
   // 助っ人の交渉とトレードの期限が近づいたら知らせる
@@ -335,7 +339,10 @@ export function advanceDay(w: World, keepResult = false): DayOutcome | null {
   }
 
   noteFacilityDay(w);
+  holdFarewell(w, day.date);
+  processRequests(w, day.date);
   s.dayIndex++;
+  if (s.dayIndex >= s.schedule.days.length) closeSeasonRequests(w, day.date);
   // その月の最後の試合が終わったら、末日に年俸を払う（シーズンの最後の月は、ポストシーズンか年度の締めで払う）
   const nextDay = s.schedule.days[s.dayIndex]?.date;
   if (nextDay) payMonthlySalary(w, nextDay);
