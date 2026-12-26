@@ -26,6 +26,7 @@ import { aiDropsForeigner, aiForeignOffseason, refreshForeignPool } from '../for
 import { offseasonTradeOffers, tradeValue } from '../trade';
 import { addFaDays, faPending, openFa, receiveCompensation, recordFaInfo, resolveFa, submitProtect } from '../fa';
 import { activeChoices, advanceActive, openActiveDraft, pickActive, voteActive } from '../activeDraft';
+import { judgeTenure } from '../gameover';
 import { healOffseason } from '../injury';
 import { resetFacilityYear } from '../facilities';
 import { refreshCoachPool, resetTrainingYear } from '../training';
@@ -78,6 +79,7 @@ export function closeYear(w: World): OffseasonState {
 
   // 決算（自球団のお金）と、ファンの入れ替わり（ライト層の一部がコア層に）
   settleYear(w, awards);
+  judgeTenure(w);
   yearEndFans(w);
 
   // ドラフトで入ったばかりの選手は、成長も引退もしない
@@ -423,7 +425,7 @@ export function makeOffer(w: World, playerId: number, amount: number): { result:
   const talk = off.contracts[playerId];
   if (!talk || talk.status !== 'pending') return { error: 'この選手との交渉は終わっています' };
   const raise = amount - talk.current;
-  if (raise > 0 && raise > availableFunds(w)) return { error: 'お金が足りないため、この金額は提示できません' };
+  if (raise > 0 && raise > availableFunds(w)) return { error: '使える資金が足りないため、増額の提示はできません（今の年俸までなら提示できます）' };
   const result = withRng(w, (rng) => offer(w, rng, talk, amount, !!off.faInfo?.[playerId]));
   const p = w.players.find((x) => x.id === playerId)!;
   if (result === 'left' && off.faInfo?.[playerId]) {

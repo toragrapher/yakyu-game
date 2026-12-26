@@ -49,10 +49,13 @@ let lastScreen: ScreenName | null = null;
 
 function refresh(): void {
   if (app.screen === 'dev' && !DEV_MODE) app.screen = 'home';
+  // 解任されたら、在任中の成績だけを見せる
+  const fired = !!app.world?.tenure?.fired;
+  if (fired) app.screen = 'home';
   const needWorld = app.screen !== 'home' && app.screen !== 'dev' && app.screen !== 'found';
   if (needWorld && !app.world) app.screen = 'home';
   // 球団設立の途中は、下のメニューを隠す
-  nav.style.display = app.screen === 'found' ? 'none' : '';
+  nav.style.display = app.screen === 'found' || fired ? 'none' : '';
   nav.innerHTML = MENU.map(([k, icon, label]) => `<button class="${app.screen === k ? 'on' : ''}" data-nav="${k}" ${app.busy && k !== app.screen ? 'disabled' : ''}><svg viewBox="0 0 24 24">${icon}</svg>${label}${k === 'locker' && app.locker?.dirty ? '<span class="nav-dot"></span>' : ''}</button>`).join('');
   nav.querySelectorAll<HTMLButtonElement>('[data-nav]').forEach((b) =>
     b.addEventListener('click', () => {

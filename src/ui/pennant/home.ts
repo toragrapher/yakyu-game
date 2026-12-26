@@ -21,6 +21,7 @@ import { renderPostseason } from './postseasonView';
 import { CAMP_RANKS, CAMP_SITES } from '../../config/camp';
 import { SEATS } from '../../config/gate';
 import { availableFunds } from '../../core/finance';
+import { tenureRecord } from '../../core/gameover';
 import { closeYear, finishCamp, syncFirstYear } from '../../core/offseason/offseason';
 import { moneyLabel } from '../money';
 import { openReinforceTab } from '../reinforce';
@@ -340,9 +341,41 @@ function postseasonPanel(w: World, myRank: number): string {
     </div>`;
 }
 
+/** 解任の画面：在任中の成績を見せて、タイトルへ戻る */
+function renderFired(el: HTMLElement, w: World): void {
+  const me = w.teams.find((t) => t.id === w.userTeamId)!;
+  const r = tenureRecord(w);
+  const pct = r.w + r.l > 0 ? (r.w / (r.w + r.l)).toFixed(3).replace(/^0/, '') : '-';
+  el.innerHTML = `
+    <div class="card" style="text-align:center;margin-top:12px">
+      ${logoSvg(me.logo, 72)}
+      <h1>GM解任</h1>
+      <p>${esc(w.tenure!.fired!)}、${esc(me.name)}のGMを解任されました。</p>
+      <p class="muted small">${r.years}年間、おつかれさまでした。</p>
+    </div>
+    <h2>在任中の成績</h2>
+    <div class="tiles">${([
+      ['在任', `${r.years}年`], ['通算成績', `${r.w}勝${r.l}敗${r.t ? `(${r.t})` : ''}`], ['勝率', pct], ['最高順位', `${r.best}位`],
+      ['Aクラス', `${r.aClass}回`], ['リーグ優勝', `${r.league}回`], ['日本一', `${r.champion}回`], ['タイトル', `${r.titles}個`],
+    ] as const).map(([k, v]) => `<div class="tile"><div class="tile-k">${k}</div><div class="tile-v" style="font-size:18px">${v}</div></div>`).join('')}</div>
+    <h2>年ごとの順位</h2>
+    <div class="card"><table class="box"><tr><th class="tl">年</th><th>順位</th><th>勝敗</th></tr>${(w.history ?? []).filter((h) => h.user).map((h) => `<tr><td class="tl">${h.year}年</td><td>${h.user!.rank}位${h.championId === me.id ? '・日本一' : h.leagueWinners.includes(me.id) ? '・リーグ優勝' : ''}</td><td>${h.user!.w}勝${h.user!.l}敗${h.user!.t ? `(${h.user!.t})` : ''}</td></tr>`).join('')}</table>
+      <p class="small">最後の残高：${moneyLabel(w.finance?.balance ?? 0)}</p></div>
+    <button id="fired-title" style="width:100%">タイトルへ戻る</button>`;
+  el.querySelector('#fired-title')!.addEventListener('click', async () => {
+    await saveNow();
+    app.world = null;
+    app.lastGame = null;
+    app.locker = null;
+    app.saves = null;
+    app.refresh();
+  });
+}
+
 export function renderHome(el: HTMLElement): void {
   const w = app.world;
   if (!w) return renderStart(el);
+  if (w.tenure?.fired) return renderFired(el, w);
   syncFirstYear(w);
   const me = w.teams.find((t) => t.id === w.userTeamId)!;
   const st = w.season.standings.first[me.id];
@@ -466,6 +499,7 @@ export function renderHome(el: HTMLElement): void {
     ${leaders.length ? `<h2>チームの成績上位</h2>
     <div class="tiles">${leaders.map((l) => `<div class="tile"><div class="tile-k">${l.label}</div><div class="tile-v">${l.value}</div><div class="small">${esc(fullName(l.player))}</div></div>`).join('')}</div>` : ''}
 
+    ${w.tenure?.warnings.length ? `<div class="card small" style="border-left:4px solid #ff5a5a"><b class="lose">オーナーからの警告</b>${w.tenure.warnings.map((x) => `<p>${esc(x)}</p>`).join('')}</div>` : ''}
     ${hot.length || cold.length || tired.length || hurt.length ? `<h2>選手の様子</h2><div class="card small">
       ${hot.length ? `<p><span class="cond cond-5">⬆ 絶好調</span>　${hot.map((p) => esc(fullName(p))).join('、')}</p>` : ''}
       ${cold.length ? `<p><span class="cond cond-1">⬇ 絶不調</span>　${cold.map((p) => esc(fullName(p))).join('、')}</p>` : ''}

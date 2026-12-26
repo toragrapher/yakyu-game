@@ -372,6 +372,16 @@ export interface ClubState {
   lastMonth?: { month: number; gains: { playerId: number; key: AbilityKey }[] };
 }
 
+/** GMの立場 */
+export interface TenureState {
+  /** 今年のオーナーからの警告 */
+  warnings: string[];
+  /** 赤字の警告を受けている */
+  debtWarned: boolean;
+  /** 解任されたら、その理由 */
+  fired: string | null;
+}
+
 /** トレードの状態 */
 export interface TradeState {
   /** 相手からの打診（月が変わると取り下げられる） */
@@ -407,6 +417,8 @@ export interface World {
   tryout?: { pool: number[]; signed: number[] };
   /** 自球団の運営（施設など） */
   club?: ClubState;
+  /** GMの立場（オーナーからの警告と解任） */
+  tenure?: TenureState;
   /** トレード */
   trade?: TradeState;
   /** 助っ人外国人の候補（毎年、年度を締めたときに作る。シーズン中の期限まで残る） */

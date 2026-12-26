@@ -67,6 +67,7 @@ export function saveLabel(w: World): string {
   const me = w.teams.find((t) => t.id === w.userTeamId);
   const s = w.season;
   const day = s.schedule.days[Math.min(s.dayIndex, s.schedule.days.length - 1)]?.date ?? '';
+  if (w.tenure?.fired) return `${me?.name ?? '球団'}｜${s.year}年 GM解任`;
   const when = w.offseason ? (w.offseason.firstYear ? `${s.year}年 開幕前` : `${w.offseason.year}年 オフ`) : s.finished ? `${s.year}年 シーズン後` : `${s.year}年 ${day.slice(5).replace('-', '/')}`;
   return `${me?.name ?? '球団'}｜${when}`;
 }

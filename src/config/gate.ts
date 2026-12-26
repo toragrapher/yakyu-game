@@ -57,6 +57,9 @@ export const CORE_LOSS = 0.0001;
 export const LIGHT_TO_CORE = 0.05;
 export const CORE_DECAY = 0.03;
 
+/** 年度を締めるとき：ライト層が初期値より少なければ、差のこの割合だけ戻る（新しいシーズンへの期待。負け続けても立て直せるように） */
+export const LIGHT_RECOVERY = 0.5;
+
 /** 選手の扱いでコア層が離れる（割合） */
 export const FAN_PENALTY = {
   /** 戦力外通告（自由契約）は1年にこの人数まで影響なし */

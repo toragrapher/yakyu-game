@@ -24,7 +24,7 @@ export function activeCandidates(w: World, teamId: number): Player[] {
 /** 自動で出す選手：二軍にいる若手・中堅のうち、真ん中くらいの評価の選手（力はあるが出番が少ない） */
 export function autoList(w: World, teamId: number): number[] {
   const all = activeCandidates(w, teamId);
-  const mid = all.filter((p) => p.level !== 'first' && p.age <= ACTIVE_AUTO_AGE);
+  const mid = all.filter((p) => p.level !== 'first' && p.age >= ACTIVE_AUTO_AGE[0] && p.age <= ACTIVE_AUTO_AGE[1]);
   const pool = (mid.length >= ACTIVE_LIST_MIN ? mid : all).sort((a, b) => tradeValue(a) - tradeValue(b));
   const from = Math.max(0, Math.floor((pool.length - ACTIVE_LIST_MIN) / 2));
   return pool.slice(from, from + ACTIVE_LIST_MIN).map((p) => p.id);

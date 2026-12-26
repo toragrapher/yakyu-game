@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { yearEndFans } from '../src/core/gate';
+import { autoActive, autoFa, closeYear, finishCamp, finishContracts, finishRoster, makeOffer } from '../src/core/offseason/offseason';
+import { advanceDays, createWorld } from '../src/core/season/advance';
+import { runPostseason } from '../src/core/season/postseason';
+import { autoFillTryout } from '../src/core/tryout';
+import { upgradeWorld } from '../src/core/upgrade';
+import type { World } from '../src/core/season/types';
+import { playDraft } from './helpers';
+
+const cfg = () => ({ teamCounts: [6, 6] as [number, number], games: 60, interleague: { mode: 'none' as const, games: 0 }, dh: [true, true] as [boolean, boolean], postseason: { teams: [3, 3] as [number, number], advantage: true } });
+
+/** 前の版のセーブの形にする（あとから増えた記録を取り除く） */
+function toOld(w: World): World {
+  const o = JSON.parse(JSON.stringify(w)) as World;
+  for (const k of ['club', 'foreign', 'trade', 'tenure', 'tryout'] as const) delete o[k];
+  for (const p of o.players) { delete p.foreign; delete p.injury; delete p.faDays; delete p.faMark; delete p.faCount; }
+  if (o.offseason) for (const k of ['faInfo', 'fa', 'active', 'growth', 'cutIds'] as const) delete o.offseason[k];
+  return o;
+}
+const finishOff = (w: World) => {
+  for (const c of Object.values(w.offseason!.contracts)) while (c.status === 'pending') if ('error' in makeOffer(w, c.playerId, c.wish)) makeOffer(w, c.playerId, c.current);
+  expect(finishContracts(w)).toBeNull();
+  autoFa(w);
+  autoActive(w);
+  autoFillTryout(w);
+  expect(finishRoster(w) ?? finishCamp(w, 'home-farm')).toBeNull();
+};
+
+describe('前の版のセーブ', () => {
+  it('シーズンの途中・契約更改の途中から、翌年の開幕まで進められる', () => {
+    const w = createWorld(7, cfg(), 2027);
+    advanceDays(w, 30);
+    const mid = upgradeWorld(toOld(w));
+    expect(mid.club!.scouts).toBeTruthy();
+    advanceDays(mid, 99999);
+    runPostseason(mid);
+    playDraft(mid, 3, 0);
+    closeYear(mid);
+    const off = upgradeWorld(toOld(mid));
+    expect(off.foreign!.candidates.length).toBeGreaterThan(0);
+    finishOff(off);
+    expect(off.season.year).toBe(2028);
+    expect(off.offseason).toBeNull();
+  });
+});
+
+describe('ファンの回復', () => {
+  it('減ったライト層は、年度を締めると基準の人数に近づくが、超えない', () => {
+    const w = createWorld(8, cfg(), 2027);
+    const f = w.fans![w.userTeamId];
+    f.light = 30000;
+    yearEndFans(w);
+    expect(f.light).toBeGreaterThan(150000);
+    expect(f.light).toBeLessThan(400000);
+    f.light = 700000;
+    yearEndFans(w);
+    expect(f.light).toBeLessThan(700000);
+  });
+});

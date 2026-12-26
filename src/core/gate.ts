@@ -2,7 +2,7 @@
 import {
   CORE_ATTEND_RATE, CORE_LOSS, CORE_PRICE_ELASTICITY, CORE_WIN, FAN_PENALTY, FORM_BASE, FORM_PER_STREAK, FORM_PER_WINPCT,
   GAME_COST, GOODS_FOOD_PER_FAN, INITIAL_CORE_FANS, INITIAL_FAN_SD, INITIAL_LIGHT_FANS, LIGHT_ATTEND_RATE, LIGHT_LOSS,
-  LIGHT_PRICE_ELASTICITY, LIGHT_STREAK, LIGHT_TO_CORE, LIGHT_WIN, CORE_DECAY, SEATS, VISITOR_RATE, WEEKDAY_FACTOR,
+  LIGHT_PRICE_ELASTICITY, LIGHT_STREAK, LIGHT_RECOVERY, LIGHT_TO_CORE, LIGHT_WIN, CORE_DECAY, SEATS, VISITOR_RATE, WEEKDAY_FACTOR,
   WEEKEND_FACTOR, type SeatKey,
 } from '../config/gate';
 import { goodsFactor, lightWinFactor } from './facilities';
@@ -140,6 +140,7 @@ export function yearEndFans(w: World): void {
   for (const f of Object.values(w.fans ?? {})) {
     const move = Math.round(f.light * LIGHT_TO_CORE);
     f.light -= move;
+    f.light += Math.round(Math.max(0, INITIAL_LIGHT_FANS - f.light) * LIGHT_RECOVERY);
     f.core = Math.round((f.core + move) * (1 - CORE_DECAY));
   }
 }
