@@ -30,13 +30,13 @@ describe('1試合', () => {
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
   });
 
-  it('得点・失点・アウト数・勝敗の記録がつじつまが合う（DHあり・なし各300試合）', () => {
+  it('得点・失点・アウト数・勝敗の記録がつじつまが合う（DHあり・なし各1500試合）', () => {
     const rng = new Rng(2);
     let totalRuns = 0;
     let huge = 0;
     let games = 0;
     for (const dh of [true, false]) {
-      for (let i = 0; i < 300; i++) {
+      for (let i = 0; i < 1500; i++) {
         const away = 1 + (i % 12);
         const home = 1 + ((i + 5) % 12);
         const r = simulateGame(rng, gameTeam(away, dh), gameTeam(home, dh), { dh, month: 4 + (i % 6), night: i % 2 === 0 });
@@ -70,7 +70,7 @@ describe('1試合', () => {
     const perTeam = totalRuns / games / 2;
     expect(perTeam).toBeGreaterThan(2.5);
     expect(perTeam).toBeLessThan(7);
-    // 20点以上はごくまれ
+    // 20点以上はごくまれ（実測は約0.15%。試合数が少ないと偶然で超えるので、多めに回す）
     expect(huge / (games * 2)).toBeLessThan(0.003);
   });
 });
