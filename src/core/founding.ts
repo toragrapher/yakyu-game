@@ -10,6 +10,7 @@ import {
 import { ROSTER_LIMIT } from '../config/league';
 import { IKUSEI_TEMPLATE, ROSTER_TEMPLATE } from '../config/generate';
 import { generatePlayer } from './generate/player';
+import { NEW_CLUB_FUNDS } from '../config/newClub';
 import { equalizeTeams, generateAiTeams } from './generate/team';
 import { NameRegistry } from './names';
 import { overall, potentialOverall } from './ratings';
@@ -358,7 +359,7 @@ export function finishFounding(f: Founding): World {
   ensureDraftCandidates(w);
   initFans(w, new Rng(f.seed ^ 0x5eed), true);
   w.revenue = { seat: 'mid', club: 'mid', founded: f.year };
-  initFinance(w);
+  initFinance(w, NEW_CLUB_FUNDS);
   initClub(w);
   initCoaches(w);
   initScouts(w);

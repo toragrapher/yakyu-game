@@ -9,6 +9,8 @@ import { NameRegistry } from './names';
 import type { Rng } from './rng';
 import { salaryFor } from './salary';
 import { SUGGEST_EXTRA } from '../config/freeAgents';
+import { WARY_SALARY } from '../config/newClub';
+import { wariness } from './newClub';
 import { OFF_MARKET_END } from '../config/calendar';
 import { REPLY_DAYS } from '../config/negotiation';
 import { phaseDate } from './calendar';
@@ -154,7 +156,7 @@ function freeAgent(w: World, rng: Rng, names: NameRegistry, spec: { pos: Player[
 /** 開幕に必要な人数をそろえる候補を選ぶ（回答待ちの人数も数え、断られる分を見込んで少し多めに）。まとめて条件を出すときの「おまかせ」 */
 export function suggestFree(w: World, waiting: number[]): number[] {
   const wait = new Set(waiting);
-  const list = tryoutCandidates(w).filter((p) => !wait.has(p.id) && w.talks?.[p.id]?.status !== 'over').map((p) => ({ p, v: tryoutValue(w, p).value, price: freeWish(w, p) })).sort((a, b) => b.v - a.v);
+  const list = tryoutCandidates(w).filter((p) => !wait.has(p.id) && w.talks?.[p.id]?.status !== 'over').map((p) => ({ p, v: tryoutValue(w, p).value, price: freeWish(w, p) * (1 + WARY_SALARY * wariness(w)) })).sort((a, b) => b.v - a.v);
   const out: number[] = [];
   const pend = w.players.filter((p) => wait.has(p.id));
   let money = availableFunds(w);

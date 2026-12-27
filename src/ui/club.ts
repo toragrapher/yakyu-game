@@ -1,5 +1,7 @@
 // 球団の画面：施設・球場・営業・コーチと育成・お金
 import { FACILITIES, FACILITY_MAX, RUNNING_COST, UPGRADE_COST, type FacilityKey } from '../config/facilities';
+import { GROWTH_LAG_CLEAR } from '../config/newClub';
+import { growthLag } from '../core/newClub';
 import { downgradeFacility, facilityCost, facilityLevel, upgradeFacility } from '../core/facilities';
 import { availableFunds } from '../core/finance';
 import type { World } from '../core/season/types';
@@ -24,11 +26,13 @@ function facilityTab(w: World): string {
     const f = FACILITIES.find((x) => x.key === key)!;
     const lv = facilityLevel(w, key);
     const top = lv >= FACILITY_MAX;
+    const lag = key === 'batting' || key === 'pitching' ? growthLag(w, lv) : 0;
     return `<div class="card fac">
       <div class="fac-head"><div><b>${f.name}</b><div class="muted small">${f.note}</div></div>
         <div class="fac-lv" aria-label="レベル${lv}">Lv<b>${lv}</b></div></div>
       <div class="fac-bar">${Array.from({ length: FACILITY_MAX }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div>
       <div class="small">今：${f.effect[lv - 1]}</div>
+      ${lag > 0 ? `<div class="small lose">設立したばかりなので、${key === 'pitching' ? '投手' : '野手'}の伸び −${Math.round(lag * 100)}%（Lv${GROWTH_LAG_CLEAR}でなくなる。年数でも和らぐ）</div>` : ''}
       ${top ? '' : `<div class="small muted">次：${f.effect[lv]}</div>`}
       <div class="small muted">運用費 年${moneyLabel(RUNNING_COST[lv - 1])}${top ? '' : ` → ${moneyLabel(RUNNING_COST[lv])}`}</div>
       <div class="row fac-btns">

@@ -5,6 +5,7 @@ import {
 } from '../config/facilities';
 import { clubOf } from './clubs';
 import { canAfford, pay } from './finance';
+import { growthLag } from './newClub';
 import { scoutCost } from './scouts';
 import type { World } from './season/types';
 import type { Player } from './types';
@@ -114,7 +115,9 @@ export function resetFacilityYear(w: World): void {
 export function facilityGrowth(w: World, p: Player): number {
   if (!clubOf(w, p.teamId)) return 1;
   const id = p.teamId!;
-  const main = at(GROWTH_BY_LEVEL, yearLevel(w, p.mainPos === 'P' ? 'pitching' : 'batting', id));
+  const level = yearLevel(w, p.mainPos === 'P' ? 'pitching' : 'batting', id);
+  // 設立したばかりの自球団は、練習場が整うまで伸びが小さい
+  const main = at(GROWTH_BY_LEVEL, level) * (id === w.userTeamId ? 1 - growthLag(w, level) : 1);
   return main * (p.age <= YOUNG_AGE ? at(YOUNG_GROWTH_BY_LEVEL, yearLevel(w, 'farm', id)) : 1);
 }
 

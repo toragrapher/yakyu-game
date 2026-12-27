@@ -14,6 +14,8 @@ import { INCENTIVE_MAX } from '../config/relations';
 import { incentiveWorth, setIncentive } from './incentive';
 import { todayOf } from './draft';
 import { compensation, settleFa } from './fa';
+import { WARY_SALARY, WARY_SCORE } from '../config/newClub';
+import { wariness } from './newClub';
 import { freeIkuseiChance, freeWish, interest, isOwnCut, noteMarket, settleFree } from './freeAgents';
 import { signTryout } from './tryout';
 import { MIN_SALARY_IKUSEI, MIN_SALARY_ROSTER } from '../config/budget';
@@ -57,21 +59,29 @@ export const autoBonus = (kind: TalkKind, salary: number): number => Math.round(
 /** 前は契約金の希望に使っていた乱数を1つ進める（進行中のセーブで、相手の希望が変わらないように） */
 const skipOne = (rng: Rng, v: number) => { rng.next(); return v; };
 
+/** その選手が感じる、新しい球団への不安（0〜1）。自球団にいた選手は感じない */
+export function waryOf(w: World, id: number): number {
+  const kind = target(w, id)?.kind;
+  return !kind || kind === 'stay' || (kind === 'fa' && w.offseason?.faInfo?.[id]?.from === w.userTeamId) ? 0 : wariness(w);
+}
+
 /** 相手の本当の希望 */
 export function wishOf(w: World, id: number): Wish {
   const { p, kind } = target(w, id)!;
   const rng = ownRng(w, id, 0x51e5);
+  // 新しい球団には、高めの額を求める
+  const more = 1 + WARY_SALARY * waryOf(w, id);
   const between = ([a, b]: [number, number]) => a + rng.next() * (b - a);
   if (kind === 'foreign') {
-    const salary = round10(p.salary * between(FOREIGN_WISH.salary));
+    const salary = round10(p.salary * between(FOREIGN_WISH.salary) * more);
     return { salary, years: rng.weighted(FOREIGN_WISH.years), bonus: skipOne(rng, autoBonus('foreign', salary)), firstTeam: rng.chance(FOREIGN_WISH.promise), priority: rng.weighted(FOREIGN_WISH.priority) };
   }
   if (kind === 'free') {
     const priority = ({ money: 'money', ambitious: 'win', local: 'home' } as Partial<Record<string, Priority>>)[p.personality] ?? 'play';
-    return { salary: freeWish(w, p), years: rng.weighted(FREE_YEARS.map((x) => [x[0], x[1]] as const)), bonus: 0, firstTeam: rng.chance(FREE_PROMISE), priority };
+    return { salary: round10(freeWish(w, p) * more), years: rng.weighted(FREE_YEARS.map((x) => [x[0], x[1]] as const)), bonus: 0, firstTeam: rng.chance(FREE_PROMISE), priority };
   }
   const base = kind === 'fa' ? w.offseason!.fa!.list.find((x) => x.playerId === id)!.wish : w.offseason!.contracts[id].wish;
-  const salary = round10(base * between(FA_WISH.salary));
+  const salary = round10(base * between(FA_WISH.salary) * more);
   const years = rng.int(...AI_FA_YEARS.find(([age]) => p.age <= age)![1]);
   const byPersonality: Partial<Record<string, Priority>> = { money: 'money', ambitious: 'win', local: 'home' };
   return { salary, years, bonus: skipOne(rng, autoBonus(kind, salary)), firstTeam: rng.chance(FA_WISH.promise), priority: byPersonality[p.personality] ?? rng.weighted(FA_WISH.priority) };
@@ -113,7 +123,7 @@ export function wishView(w: World, id: number): WishView {
 }
 
 /** 条件への満足度を、項目ごとに出す（合計が0以上なら合意できる） */
-function parts(w: World, id: number, t: Terms): Record<'salary' | 'years' | 'promise' | 'win' | 'home' | 'trust', number> {
+function parts(w: World, id: number, t: Terms): Record<'salary' | 'years' | 'promise' | 'win' | 'home' | 'trust' | 'wary', number> {
   const { p } = target(w, id)!;
   const wish = wishOf(w, id);
   const is = (x: Priority) => wish.priority === x;
@@ -127,6 +137,7 @@ function parts(w: World, id: number, t: Terms): Record<'salary' | 'years' | 'pro
     win: (pct - 0.5) * (is('win') ? TW.winBig : TW.win),
     home: team(w).homePref === p.birthPref ? (is('home') ? TW.homeBig : TW.home) : is('home') ? -TW.homeBig / 2 : 0,
     trust: -trustLoss(w, todayOf(w)),
+    wary: -WARY_SCORE * waryOf(w, id),
   };
 }
 const sum = (x: Record<string, number>) => Object.values(x).reduce((a, b) => a + b, 0);
@@ -231,15 +242,15 @@ export function withdrawOffer(w: World, id: number): void {
 /** 「条件しだい」のとき、いちばん足りないものを伝える */
 function complaint(w: World, id: number, t: Terms): string {
   const x = parts(w, id, t);
-  const worst = (Object.entries(x) as [keyof typeof x, number][]).filter(([k]) => k !== 'win' && k !== 'home' || x[k] < -0.04).sort((a, b) => a[1] - b[1])[0];
+  const worst = (Object.entries(x) as [keyof typeof x, number][]).filter(([k]) => k !== 'win' && k !== 'home' && k !== 'wary' || x[k] < -0.04).sort((a, b) => a[1] - b[1])[0];
   const text: Record<keyof typeof x, string> = {
     salary: 'もう少し高い年俸を望んでいます', years: 'もっと長い契約を望んでいます', promise: '一軍での出番の約束を望んでいます',
-    win: '勝てるチームでプレーしたいと考えています（ほかの条件を良くすれば、考え直すかもしれません）', home: '地元に近い球団を望んでいます（ほかの条件を良くすれば、考え直すかもしれません）', trust: '前に約束を破ったことを気にしています（ほかの条件を良くすれば、考え直すかもしれません）',
+    win: '勝てるチームでプレーしたいと考えています（ほかの条件を良くすれば、考え直すかもしれません）', home: '地元に近い球団を望んでいます（ほかの条件を良くすれば、考え直すかもしれません）', wary: '新しい球団なので、不安があるようです（年俸など、ほかの条件を良くすれば、考え直すかもしれません）', trust: '前に約束を破ったことを気にしています（ほかの条件を良くすれば、考え直すかもしれません）',
   };
   return text[worst[0]];
 }
 
-const MARK_LABEL = { salary: '年俸', years: '年数', promise: '一軍での出番', win: 'チームの強さ', home: '本拠地', trust: '球団への信用' } as const;
+const MARK_LABEL = { salary: '年俸', years: '年数', promise: '一軍での出番', win: 'チームの強さ', home: '本拠地', trust: '球団への信用', wary: '新球団への不安' } as const;
 /** 出した条件ごとの反応。条件以外（強さ・本拠地・信用）は、結果に響いたときだけ出す */
 export function replyMarks(w: World, id: number, t: Terms): ReplyMark[] {
   if (t.ikusei) return [];

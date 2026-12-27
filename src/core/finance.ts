@@ -25,9 +25,9 @@ export function payroll(w: World, teamId = w.userTeamId): number {
 }
 
 /** お金の記録を始める（自球団があるときだけ） */
-export function initFinance(w: World): void {
+export function initFinance(w: World, funds = INITIAL_FUNDS): void {
   if (!w.teams.some((t) => t.id === w.userTeamId) || w.finance) return;
-  w.finance = { balance: INITIAL_FUNDS, ledger: [{ year: w.season.year, label: 'オーナーからの初年度資金', amount: INITIAL_FUNDS }] };
+  w.finance = { balance: funds, ledger: [{ year: w.season.year, label: 'オーナーからの初年度資金', amount: funds }] };
 }
 
 /** 月ごとの収支の、開幕前とオフの置き場所 */

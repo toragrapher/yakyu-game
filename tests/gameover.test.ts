@@ -11,22 +11,22 @@ const world = (ranks: number[], balance = 0) => {
 };
 
 describe('ゲームオーバー（GM解任）', () => {
-  it('最初の3年は数えず、Bクラス4年目で警告、5年目で解任', () => {
-    let w = world([6, 6, 6, 6, 6, 6]);
+  it('最初の5年は数えず、Bクラス4年目で警告、5年目で解任', () => {
+    let w = world([6, 6, 6, 6, 6, 6, 6, 6]);
     expect(bClassStreak(w)).toBe(3);
     judgeTenure(w);
     expect(w.tenure).toEqual({ warnings: [], debtWarned: false, fired: null });
-    w = world([6, 6, 6, 4, 5, 6, 4]);
+    w = world([6, 6, 6, 6, 6, 4, 5, 6, 4]);
     judgeTenure(w);
     expect(w.tenure!.fired).toBeNull();
     expect(w.tenure!.warnings.length).toBe(1);
-    w = world([6, 6, 6, 4, 5, 6, 4, 4]);
+    w = world([6, 6, 6, 6, 6, 4, 5, 6, 4, 4]);
     judgeTenure(w);
     expect(w.tenure!.fired).toContain('5年');
   });
 
   it('途中でAクラスに入れば、数え直す', () => {
-    expect(bClassStreak(world([6, 6, 6, 6, 6, 3, 6, 6]))).toBe(2);
+    expect(bClassStreak(world([6, 6, 6, 6, 6, 6, 6, 3, 6, 6]))).toBe(2);
     expect(bClassStreak(world([6, 6, 6, 6, 6, 6, 3]))).toBe(0);
   });
 

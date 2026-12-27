@@ -7,6 +7,7 @@ import {
 import {
   DEFAULT_INTERLEAGUE_GAMES, DEFAULT_INTERLEAGUE_MODE, DEFAULT_TEAM_COUNTS, LEAGUE_NAMES, MAX_TEAMS_PER_LEAGUE, MIN_TEAMS_PER_LEAGUE,
 } from '../../config/league';
+import { EXPANSION_PROTECT } from '../../config/founding';
 import { PREFECTURES } from '../../config/prefectures';
 import { COLOR_CANDIDATES, NICKNAME_CANDIDATES } from '../../config/teams';
 import {
@@ -208,8 +209,8 @@ function stepMethod(): string {
     </div>`;
   return `${header('③ 初期メンバーの集め方')}
     <p class="muted small">どの方法でも、最初に在籍するのは${INITIAL_MEMBERS}人（育成0人）です。残りは、このあとのドラフト会議と、ストーブリーグの自由契約交渉で自分で補強します。集め方による戦力の差は、選んだ難しさとして扱います（あとでそろえません）。</p>
-    ${card('omakase', 'おまかせ', 'ふつう', `ポジションの釣り合いを取った${INITIAL_MEMBERS}人を自動でもらいます。力はほかの球団の主力の平均より少し下です。`)}
-    ${card('expansion', 'エクスパンションドラフト', 'やや難しい', `既存の球団がプロテクトした28人以外から、${INITIAL_MEMBERS}人を指名します。目利きしだいで強くも弱くもなります。`)}
+    ${card('omakase', 'おまかせ', 'ふつう', `ポジションの釣り合いを取った${INITIAL_MEMBERS}人を自動でもらいます。力はほかの球団の主力の平均より下です。`)}
+    ${card('expansion', 'エクスパンションドラフト', 'やや難しい', `既存の球団がプロテクトした${EXPANSION_PROTECT}人以外から、${INITIAL_MEMBERS}人を指名します。目利きしだいで強くも弱くもなります。`)}
     ${card('tryout', 'トライアウト＋新人', '難しい', `自由契約の選手と、特別ドラフトの新人から、合わせて${INITIAL_MEMBERS}人を獲ります。有望な新人は他球団と取り合いです。最初は弱いですが、新人が育てば強くなります。`)}
     <div class="row"><button class="sub" id="wz-back">戻る</button></div>`;
 }

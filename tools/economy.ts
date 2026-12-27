@@ -6,6 +6,7 @@ import type { SeatKey } from '../src/config/gate';
 import { orderPark, orderWork, planCost, workOptions } from '../src/core/ballpark';
 import { estimateParkGain } from '../src/core/gate';
 import { FACILITIES, FACILITY_MAX, UPGRADE_COST } from '../src/config/facilities';
+import { GROWTH_LAG_CLEAR } from '../src/config/newClub';
 import { facilityLevel, upgradeFacility } from '../src/core/facilities';
 import { availableFunds, payroll } from '../src/core/finance';
 import { autoPick, chooseMethod, finishFounding, startFounding, type MemberMethod } from '../src/core/founding';
@@ -144,6 +145,11 @@ for (let y = 0; y < years; y++) {
   autoFa(w);
   autoActive(w);
   if (activeMode) {
+    // 設立したばかりの間は、伸びの遅れをなくすために、練習場を先に整える
+    for (const key of ['batting', 'pitching', 'batting', 'pitching'] as const) {
+      const lv = facilityLevel(w, key);
+      if (lv < GROWTH_LAG_CLEAR && availableFunds(w) >= 40000 + UPGRADE_COST[lv - 1]) upgradeFacility(w, key);
+    }
     // 余裕があれば、レベルの低い施設から上げる
     for (;;) {
       const key = FACILITIES.map((f) => f.key).sort((a, b) => facilityLevel(w, a) - facilityLevel(w, b))[0];

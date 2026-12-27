@@ -1,7 +1,7 @@
 // 球団設立と初期メンバーの集め方（仮置き）
 
 /** エクスパンションドラフト：既存球団がプロテクトする人数（支配下） */
-export const EXPANSION_PROTECT = 28;
+export const EXPANSION_PROTECT = 33;
 /** 初期メンバーの人数（どの方式でも、最初のドラフト前はちょうどこの人数・育成0人で始める） */
 export const INITIAL_MEMBERS = 30;
 /** 1球団から指名できる人数の上限（球団数が少ないときは自動で増やす） */
@@ -25,7 +25,7 @@ export const TRYOUT_SALARY_BLUR: [number, number] = [0.65, 1.35];
 export const TRYOUT_MAX_OVERALL = 60;
 /** 特別ドラフトの新人：年齢と、能力上限の補正（将来性は高め、今はまだ低い） */
 export const ROOKIE_AGE: [number, number] = [18, 24];
-export const ROOKIE_CAP_SHIFT = 4;
+export const ROOKIE_CAP_SHIFT = 3;
 
 /** エクスパンションで選手を取られたAI球団が、人数を埋める若手の能力上限の補正 */
 export const FILLER_CAP_SHIFT = -1;
@@ -43,7 +43,7 @@ export const TRYOUT_MIN_CATCHERS = 6;
 export const SLOT_SLACK = 3;
 
 /** おまかせ：主力の力を、ほかの球団の平均よりどれだけ下にするか（総合のポイント。すぐに優勝できないように） */
-export const OMAKASE_GAP = 3;
+export const OMAKASE_GAP = 5;
 
 /** 新球団の略称の最大文字数 */
 export const SHORT_NAME_MAX = 4;

@@ -2,7 +2,7 @@
 import { compareSeen } from '../core/candidateSort';
 import { fitHtml } from './playerPage';
 import { bindMoneyInputs } from './moneyInput';
-import { bindOffBar, bindTalks, offBar, talkHtml } from './negotiation';
+import { bindOffBar, bindTalks, offBar, talkHtml, waryNote } from './negotiation';
 import { runMarketShow, takeMarketEvents } from './marketShow';
 import { showSkipSummary } from './skipSummary';
 import { waitingTalks } from '../core/negotiation';
@@ -40,7 +40,7 @@ function faView(w: World): string {
   const off = w.offseason!;
   const fa = off.fa!;
   if (fa.phase === 'bid') {
-    return `<div class="mk-title"><span>ストーブリーグ</span><b>FA交渉</b></div>${offBar(w)}<div class="card">
+    return `<div class="mk-title"><span>ストーブリーグ</span><b>FA交渉</b></div>${offBar(w)}${waryNote(w)}<div class="card">
         <p>宣言した選手 ${fa.list.length}人（まだ決まっていない選手 ${fa.list.filter((x) => x.status === 'open').length}人）</p>
         <p class="small">獲りたい選手に条件を出すと、5〜9日後に回答が届きます。<b>1週間進む</b>ごとに、ほかの選手の行き先も決まっていきます。他球団の選手と交渉できるのは<b>${FA_MAX_SIGN}人まで</b>です。自球団から宣言した選手にも、残留の条件を出せます。</p>
         <p class="muted small">合意できる条件でも、元の球団への思い・地元・チームの強さで、ほかの球団を選ぶことがあります。Aランク・Bランクの選手を獲ると、元の球団に補償（金銭、またはプロテクト${FA_PROTECT}人の外から1人＋金銭）が必要です。相手の希望は、スカウトルームとデータ分析室のレベルが高いほど、くわしくわかります。</p>

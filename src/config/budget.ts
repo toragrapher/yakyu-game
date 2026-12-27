@@ -14,10 +14,10 @@ export const SALARY_SCALE = 8.5;
 /** プロ1〜3年目は相場より低い（年数ごとの倍率） */
 export const ROOKIE_SALARY_FACTOR: readonly number[] = [0.35, 0.5, 0.7];
 
-/** 初期資金：オーナーが初年度に出す額（万円。2026-12-26 決定） */
+/** 初期資金：オーナーが初年度に出す額（万円。2026-12-26 決定）。新しくできた自球団は newClub.ts の NEW_CLUB_FUNDS */
 export const INITIAL_FUNDS = 150000;
 /** 設立支援金：球団ができてから、年度を締めるたびにオーナーが出す額（万円。1年目から順に。ファンが少ないうちの赤字を補う） */
-export const FOUNDING_SUPPORT: readonly number[] = [110000, 100000, 90000, 80000, 60000];
+export const FOUNDING_SUPPORT: readonly number[] = [60000, 60000, 60000, 55000, 50000, 45000, 40000, 30000, 20000, 10000];
 /** 遠征費・事務費（1年分。万円） */
 export const TRAVEL_OFFICE_COST = 50000;
 /** 球場運営費（1年分。万円）：球場の使用料・芝の手入れ・光熱費など。平均的な球団の額で、ファンがそれより少ない球団は、その分だけ安い（多くても増えない。全球団同じ） */

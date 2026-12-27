@@ -4,6 +4,8 @@ import { DEADLINE_NOTICE, OFF_CALENDAR } from '../config/calendar';
 import { MAX_TRIES } from '../config/negotiation';
 import { daysToDeadline } from '../core/foreign';
 import { autoBonus, outlook, priorityText, sendOffer, talkOf, target, waitingTalks, wishView, withdrawOffer } from '../core/negotiation';
+import { TRUST_RANK, WARY_SALARY } from '../config/newClub';
+import { wariness } from '../core/newClub';
 import { passWeek } from '../core/offseason/offseason';
 import { phaseTo } from '../core/calendar';
 import { Rng } from '../core/rng';
@@ -46,6 +48,13 @@ export function draftOf(w: World, id: number): Terms {
 }
 export const clearDraft = (id: number) => drafts.delete(id);
 
+
+/** 設立して間もない間のお知らせ：希望額が高めになっていること */
+export function waryNote(w: World): string {
+  const k = wariness(w);
+  if (k <= 0) return '';
+  return `<div class="card small"><b>新しい球団への不安</b><p>できたばかりの球団なので、選手の希望額が約${Math.round(WARY_SALARY * k * 100)}%高く、同じ条件でも断られやすくなっています。年数がたつほど和らぎ、${TRUST_RANK}位以内に入ると早くなくなります。</p></div>`;
+}
 
 /** 相手の希望（スカウトとデータ分析室の力で、わかることが増える） */
 export function wishHtml(w: World, id: number): string {

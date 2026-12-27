@@ -61,14 +61,14 @@ export const CORE_WIN = 0.0002;
 export const CORE_LOSS = 0.0001;
 /** 年度を締めるとき：ライト層からコア層に移る割合と、コア層が自然に離れる割合 */
 export const LIGHT_TO_CORE = 0.03;
-export const CORE_DECAY = 0.05;
+export const CORE_DECAY = 0.07;
 
 /**
  * 人気の土台：ライト層がふだん落ち着く人数（球団ごと）。年度を締めるとき、まず土台がその年の人気へこの割合だけ近づき（下限と上限あり）、
  * 次にライト層が土台へ近づく。少なければ差のこの割合だけ戻り、多ければ超えた分のこの割合が離れる（全球団同じ）
  */
 export const BASE_MOVE = 0.2;
-export const BASE_RANGE: [number, number] = [320000, 460000];
+export const BASE_RANGE: [number, number] = [360000, 460000];
 export const LIGHT_RECOVERY = 0.5;
 export const LIGHT_EXCESS_LOSS = 0.5;
 

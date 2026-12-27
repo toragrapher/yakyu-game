@@ -17,7 +17,7 @@ import { esc } from './common';
 import { faceOf } from './face';
 import { moneyLabel } from './money';
 import { bindMoneyInputs } from './moneyInput';
-import { bindOffBar, bindTalks, offBar, talkHtml, talkResults } from './negotiation';
+import { bindOffBar, bindTalks, offBar, talkHtml, talkResults, waryNote } from './negotiation';
 import { fitHtml } from './playerPage';
 import { reportAbilities } from './report';
 
@@ -51,7 +51,7 @@ export function renderFreeTab(w: World): string {
   const seg = <T extends string>(name: string, cur: T, items: [T, string][]) => `<div class="seg">${items.map(([k, l]) => `<button class="${cur === k ? 'on' : ''}" data-fr-${name}="${k}">${l}</button>`).join('')}</div>`;
   const total = [...chosen].reduce((s, id) => s + bulkTerms(w, id, cut, ikusei).salary, 0);
   const last = lastCall(w);
-  return `<div class="mk-title"><span>ストーブリーグ</span><b>自由契約交渉</b></div>${offBar(w)}
+  return `<div class="mk-title"><span>ストーブリーグ</span><b>自由契約交渉</b></div>${offBar(w)}${waryNote(w)}
     <div class="card">
       <p class="small">自由契約になった選手と交渉します。条件を出すと<b>5〜9日後</b>に回答が届きます。ほかの球団も関心を持っていると、条件しだいで取られることがあります。人気のない選手は、日がたつほど安く契約できます。</p>
       <p class="muted small">希望額は、今年の年俸より低めです。能力は視察でわかった幅で、くわしい力は入団後にわかります。自球団が自由契約にした選手とは、この冬は契約できません。</p>
