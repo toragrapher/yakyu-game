@@ -16,6 +16,7 @@ import { app } from './app';
 import { esc, posShort } from './common';
 import { faceOf } from './face';
 import { moneyLabel } from './money';
+import { offTodoBar } from './offTodo';
 import { playerLink } from './playerPage';
 
 /** 人気の★（1〜5） */
@@ -76,7 +77,7 @@ function promo(w: World): string {
       ${can ? '<button class="sub" id="sl-auto" style="width:100%;margin-top:6px">おまかせで組む</button>' : ''}</div>
     <h2>広告と地域とのつながり</h2><div class="card">
       ${level('ad', '広告', '来年からの客足に効きます', AD.light, 'ライト層', AD.cost)}${level('local', '地域とのつながり', '学校訪問や野球教室。少しずつ、長く残ります', LOCAL.core, 'コア層', LOCAL.cost)}
-      <p class="muted small">費用は年度を締めるときに払います。${canSetLevel(w) ? '' : '段階を変えられるのは、シーズンが始まる前だけです。'}</p></div>`;
+      <p class="muted small">費用は年度を締めるときに払います。${canSetLevel(w) ? '' : '段階を変えられるのは、シーズンが始まる前だけです。'}</p></div>${offTodoBar(w, 'fans')}`;
 }
 
 export function renderSalesTab(w: World): string {
@@ -94,8 +95,8 @@ export function renderSalesTab(w: World): string {
       <p class="small">ファン：コア層 <b>${f.core.toLocaleString()}人</b>・ライト層 <b>${f.light.toLocaleString()}人</b></p></div>
     ${w.season.fanLog && !w.offseason?.firstYear ? `<h2>ファンの動き（${w.season.year}年）</h2><div class="card">${fanTable(w.season.fanLog.from, [f.core, f.light], fanRows(w.season.fanLog))}${w.season.fanLog.partial ? '<p class="muted small">この年は、途中から記録しています。</p>' : ''}${w.offseason ? '' : `<p class="muted small">年度を締めるとき、ライト層からコア層へ約${moveForecast(w).toLocaleString()}人が移る見込みです。</p>`}</div>` : ''}
     ${wait.length ? `<div class="card rq-card"><b>${wait.join('と')}の契約を選べます</b><p class="small">選ばないまま開幕すると、1年だけの「おまかせ」の契約になります（額は少し下がります）。</p></div>` : ''}
-    <h2>契約</h2>${contracts(w)}
-    <h2>年間シートとファンクラブ</h2>${prices(w)}
+    <h2 id="ot-contract">契約</h2>${contracts(w)}
+    <h2 id="ot-fans">年間シートとファンクラブ</h2>${prices(w)}
     <h2>イベント試合の予定</h2>${promo(w)}
     <h2>人気選手とグッズ</h2><div class="card"><p class="small">人気選手が多いほど、グッズ・飲食が売れます。今の売上は、リーグの平均より<b class="${g < 0 ? 'lose' : 'win'}">${g >= 0 ? '+' : '−'}${Math.abs(g)}%</b>です。活躍や月間MVPで人気が上がり、選手を出すと、その分の売上がなくなります。</p>
       ${top.map((p, i) => `<div class="prow"><b class="sl-no">${i + 1}</b>${faceOf(p)}<div class="grow"><b>${playerLink(p)}</b> <span class="muted small">${posShort(p)} ${p.age}歳</span><div>${starsOf(p)}</div></div></div>`).join('')}</div>`;
@@ -113,18 +114,17 @@ export function bindSalesTab(el: HTMLElement, w: World): void {
   el.querySelectorAll<HTMLSelectElement>('[data-sl-ev]').forEach((s) => s.addEventListener('change', () => done(setEvent(w, Number(s.dataset.slEv), (s.value || null) as EventKey | null))));
 }
 
-/** メインの案内：選べる契約があるとき（オフ）と、年間の予定がまだのとき（開幕前後） */
+/** メインの案内：イベントの年間の予定がまだのとき（開幕前後） */
 export function salesNotice(w: World): string {
   if (!w.finance) return '';
-  const wait = pendingContracts(w);
-  if (w.offseason) return wait.length ? `<button class="card sl-go" id="go-sales"><b>${wait.join('と')}の契約を選べます</b><span class="small">「球団」→「営業」へ</span></button>` : '';
+  // オフの間は「オフの準備」の一覧で知らせる
+  if (w.offseason) return '';
   const p = promoOf(w);
   if (w.season.finished || w.promoSeen === w.season.year || (p && (eventCost(p) || p.ad || p.local)) || !EVENT_MONTHS.some((m) => canPlanMonth(w, m))) return '';
   return `<div class="card rq-card"><b>イベント試合の予定がありません</b><p class="small">花火や限定ユニフォームなどの催しで、客足とファンを増やせます。使える資金は${moneyLabel(availableFunds(w))}です。</p>
     <button data-promo="auto" style="width:100%">おまかせで組む</button><button class="sub" data-promo="self" style="width:100%;margin-top:6px">自分で組む</button><button class="sub" data-promo="no" style="width:100%;margin-top:6px">今年はやらない</button></div>`;
 }
 export function bindSalesNotice(el: HTMLElement, w: World, open: () => void): void {
-  el.querySelector('#go-sales')?.addEventListener('click', open);
   el.querySelectorAll<HTMLElement>('[data-promo]').forEach((b) => b.addEventListener('click', () => {
     if (app.busy) return;
     w.promoSeen = w.season.year;

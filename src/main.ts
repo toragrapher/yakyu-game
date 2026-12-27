@@ -8,12 +8,14 @@ import { renderLocker } from './ui/locker';
 import { renderHome } from './ui/pennant/home';
 import { renderRecords } from './ui/records';
 import { renderClub } from './ui/club';
+import { offTodoCount } from './ui/offTodo';
 import { renderTopbar } from './ui/topbar';
 import { renderReinforce } from './ui/reinforce';
 import './ui/style.css';
 import { scheduleSave } from './save/autosave';
 import { listSaves } from './save/db';
 import { registerServiceWorker } from './pwa';
+import { installBgm } from './ui/bgm';
 import { installLongPress } from './ui/longPress';
 
 const root = document.getElementById('app')!;
@@ -59,9 +61,9 @@ function refresh(): void {
   if (needWorld && !app.world) app.screen = 'home';
   // 球団設立の途中は、下のメニューを隠す
   nav.style.display = app.screen === 'found' || fired ? 'none' : '';
-  // 今月の視察が残っていれば、「補強」に残りの回数を出す
+  // 今月の視察が残っていれば、「補強」に残りの回数を出す。オフの準備が残っていれば「球団」に件数を出す
   const visits = app.world && !fired ? visitsOpen(app.world) : 0;
-  nav.innerHTML = MENU.map(([k, icon, label]) => `<button class="${app.screen === k ? 'on' : ''}" data-nav="${k}" ${app.busy && k !== app.screen ? 'disabled' : ''}><svg viewBox="0 0 24 24">${icon}</svg>${label}${k === 'locker' && app.locker?.dirty ? '<span class="nav-dot"></span>' : ''}${k === 'reinforce' && visits ? `<span class="nav-count" aria-label="視察 残り${visits}回">${visits}</span>` : ''}</button>`).join('');
+  nav.innerHTML = MENU.map(([k, icon, label]) => `<button class="${app.screen === k ? 'on' : ''}" data-nav="${k}" ${app.busy && k !== app.screen ? 'disabled' : ''}><svg viewBox="0 0 24 24">${icon}</svg>${label}${k === 'locker' && app.locker?.dirty ? '<span class="nav-dot"></span>' : ''}${k === 'reinforce' && visits ? `<span class="nav-count" aria-label="視察 残り${visits}回">${visits}</span>` : ''}${k === 'club' && app.world && !fired ? offTodoCount(app.world) : ''}</button>`).join('');
   nav.querySelectorAll<HTMLButtonElement>('[data-nav]').forEach((b) =>
     b.addEventListener('click', () => {
       app.screen = b.dataset.nav as ScreenName;
@@ -109,4 +111,5 @@ async function boot(): Promise<void> {
 void boot();
 
 installLongPress();
+installBgm();
 registerServiceWorker();

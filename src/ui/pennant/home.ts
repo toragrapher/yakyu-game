@@ -36,6 +36,7 @@ import { saveNow, saveStatus } from '../../save/autosave';
 import { commitLocker } from '../../core/locker';
 import { nearMilestones } from '../../core/career';
 import { NEAR_SHOWN } from '../../config/career';
+import { bgmCard, bindBgm } from '../bgm';
 import { backupCard, bindBackup } from '../backup';
 import { bindHall, hallDecision } from '../hall';
 import { omens } from '../../core/awakening';
@@ -51,6 +52,8 @@ import { runMarketShow, takeMarketEvents } from '../marketShow';
 import { bindSalesNotice, salesNotice } from '../sales';
 import { bindHeadNotice, headNotice } from '../headCoach';
 import { bindRequests, requestCards } from '../requests';
+import { bindOffTodo, offTodoCard, offTodoStop } from '../offTodo';
+import { offTodoProblem } from '../../core/offTodo';
 import { bindSupport, supportCard } from '../support';
 import { bindStops, monthlyCard, ownerCard, ownerResult, predictCard, predictResult, stopsBox } from './seasonCards';
 import { markStops, stopReasons } from '../../core/stops';
@@ -100,6 +103,7 @@ function renderStart(el: HTMLElement): void {
       </div>`;
     }).join('')}
     ${backupCard()}
+    ${bgmCard()}
     ${DEV_MODE ? `<div class="card">
       <p class="muted small">開発用：AIが作った球団の1つを自球団にして、空いている枠ですぐ始めます。</p>
       <div class="row"><label>シード番号 <input id="st-seed" type="number" inputmode="numeric" value="${Math.floor(Math.random() * 100000)}" style="width:8em"></label>
@@ -139,6 +143,7 @@ function renderStart(el: HTMLElement): void {
     app.refresh();
   }));
   bindBackup(el);
+  bindBgm(el);
   el.querySelector('#st-go')?.addEventListener('click', () => {
     const seed = Number((el.querySelector('#st-seed') as HTMLInputElement).value) || 1;
     app.slot = firstEmpty;
@@ -389,8 +394,8 @@ function offseasonPanel(w: World): string {
         <div class="grow"><b>${esc(site.name)}</b> <span class="rank rank-${site.rank === 'S' ? 'S' : site.rank === 'A' ? 'A' : site.rank === 'B' ? 'B' : 'C'}">${site.rank}</span>
         <div class="small muted">${esc(site.note)}（効果×${mult}）</div></div><span class="small">${moneyLabel(cost)}</span></label>`;
     }).join('')}
-    <p class="muted small">チケットの値段は、開幕前の今だけ「球団」の「お金」で変えられます。</p>
-    <button id="os-camp" style="width:100%;margin-top:8px">キャンプを行い、${off.firstYear ? w.season.year : w.season.year + 1}年の開幕へ</button>`;
+    ${offTodoStop(w)}
+    <button id="os-camp" style="width:100%;margin-top:8px" ${offTodoProblem(w) ? 'disabled' : ''}>キャンプを行い、${off.firstYear ? w.season.year : w.season.year + 1}年の開幕へ</button>`;
 }
 
 /** 年度を締めたあとの記録（表彰・引退・決算） */
@@ -617,7 +622,7 @@ export function renderHome(el: HTMLElement): void {
 
     ${news.length ? `<div class="bc-ticker"><span class="bc-ticker-label">速報</span><div class="bc-ticker-track"><span>${news.map((n) => `${dateLabel(n.date)}　${esc(n.text)}`).join('　　◆　　')}</span></div></div>` : ''}
 
-    ${supportCard(w)}${requestCards(w)}${headNotice(w)}${salesNotice(w)}${allstarCard(w)}${visitCard(w)}${deadlineNotice(w)}
+    ${supportCard(w)}${requestCards(w)}${headNotice(w)}${salesNotice(w)}${allstarCard(w)}${visitCard(w)}${deadlineNotice(w)}${offTodoCard(w)}
     <div class="card bc-next">
       ${w.offseason?.firstYear ? firstYearPanel(w) : next && opp ? matchup : w.season.finished ? postseasonPanel(w, myRow + 1) : ''}
       ${app.busy && !w.season.finished ? `<div class="progress" style="margin-top:10px"><span style="width:${Math.round(app.progress * 100)}%"></span></div><p class="muted">進めています…</p>` : ''}
@@ -673,6 +678,7 @@ export function renderHome(el: HTMLElement): void {
       }).join('')}</table></details>` : ''}
 
     ${newsCard(w)}
+    ${bgmCard()}
     <div class="card small"><div class="muted">セーブ${app.slot}｜${saveLine()}</div>
       <div class="bc-go2"><button class="sub" id="to-title">セーブ枠の選択へ</button><button class="sub" id="new-season">最初からやり直す</button></div></div>
   `;
@@ -690,7 +696,9 @@ export function renderHome(el: HTMLElement): void {
   bindHeadNotice(el, w);
   bindSalesNotice(el, w, () => { openClubTab('sales'); app.screen = 'club'; app.refresh(); });
   bindOffBar(el, w);
+  bindOffTodo(el, w);
   bindHall(el, w);
+  bindBgm(el);
   el.querySelector('#go-visit')?.addEventListener('click', () => { if (app.busy) return; openReinforceTab('draft'); app.screen = 'reinforce'; app.refresh(); });
   el.querySelector('#go-draft')?.addEventListener('click', () => { openReinforceTab('draft'); app.screen = 'reinforce'; app.refresh(); });
   el.querySelector('#go-market')?.addEventListener('click', () => { openReinforceTab('market'); app.screen = 'reinforce'; app.refresh(); });
@@ -703,6 +711,8 @@ export function renderHome(el: HTMLElement): void {
   });
   el.querySelectorAll<HTMLInputElement>('input[name=camp]').forEach((r) => r.addEventListener('change', () => { campChoice = r.value; }));
   el.querySelector('#os-camp')?.addEventListener('click', () => {
+    const left = offTodoProblem(w);
+    if (left) return alert(left);
     const site = CAMP_SITES.find((x) => x.id === campChoice)!;
     if (!confirm(`${site.name}でキャンプを行い、${w.season.year + 1}年のシーズンを始めますか？（費用 ${moneyLabel(CAMP_RANKS[site.rank].cost)}）`)) return;
     const why = finishCamp(w, campChoice);

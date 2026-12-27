@@ -1,5 +1,6 @@
 // テキスト試合速報：1つずつのプレーを、文字とスコア・塁の図で流す。結果はもう決まっているので、いつ閉じてもよい
 import { app } from './app';
+import { bgmAfterGame, bgmOn, bgmScene, toggleBgm } from './bgm';
 import { showMoments } from './moment';
 import { playText, type PlayText } from '../core/sim/commentary';
 import type { GameResult, GameTeam, PlayEvent } from '../core/sim/types';
@@ -31,6 +32,9 @@ export interface LiveGame {
   after: string;
 }
 
+/** 音のボタンの絵（鳴っている／消している） */
+const soundIcon = () => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z"/>${bgmOn() ? '<path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>' : '<path d="m16 9.5 5 5M21 9.5l-5 5"/>'}</svg>`;
+
 /** 塁の図（走者がいる塁を光らせる） */
 function diamond(b: PlayEvent['bases']): string {
   const base = (x: number, y: number, on: boolean) => `<rect x="${x - 8}" y="${y - 8}" width="16" height="16" transform="rotate(45 ${x} ${y})" class="${on ? 'on' : ''}"/>`;
@@ -51,7 +55,7 @@ export function showLiveGame(g: LiveGame): void {
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-label', '試合速報');
   root.innerHTML = `<div class="lv-in">
-    <div class="lv-head"><div class="lv-title"><span class="bc-tag">${g.label ? esc(g.label) : '試合速報'}</span><span class="small muted">${esc(g.home.team.stadium.name)}</span></div><div id="lv-board"></div></div>
+    <div class="lv-head"><div class="lv-title"><span class="bc-tag">${g.label ? esc(g.label) : '試合速報'}</span><span class="small muted">${esc(g.home.team.stadium.name)}</span><button class="lv-snd" id="lv-snd"></button></div><div id="lv-board"></div></div>
     <div class="lv-log" id="lv-log"></div>
     <div class="lv-ctl" id="lv-ctl"></div>
   </div>`;
@@ -60,6 +64,12 @@ export function showLiveGame(g: LiveGame): void {
   const board = root.querySelector<HTMLElement>('#lv-board')!;
   const logEl = root.querySelector<HTMLElement>('#lv-log')!;
   const ctl = root.querySelector<HTMLElement>('#lv-ctl')!;
+
+  const snd = root.querySelector<HTMLElement>('#lv-snd')!;
+  const drawSnd = () => { snd.innerHTML = soundIcon(); snd.setAttribute('aria-label', bgmOn() ? 'BGMを消す' : 'BGMを鳴らす'); };
+  drawSnd();
+  snd.addEventListener('click', () => { toggleBgm(); drawSnd(); });
+  bgmScene('live');
 
   let at = -1;
   let paused = false;
@@ -98,12 +108,14 @@ export function showLiveGame(g: LiveGame): void {
     clearTimeout(timer);
     root.remove();
     document.body.classList.remove('lv-open');
+    bgmScene('home');
     // 速報の間に隠れていた演出（覚醒・引退試合など）を、閉じた後に見せる
     if (app.world) showMoments(app.world);
   };
 
   const finish = () => {
     clearTimeout(timer);
+    bgmAfterGame();
     const r = g.result;
     const mine = r.awayId === g.userTeamId ? 0 : 1;
     const res = r.tie ? '引き分け' : r.score[mine] > r.score[1 - mine] ? '勝利' : '敗戦';

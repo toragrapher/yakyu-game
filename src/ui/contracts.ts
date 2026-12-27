@@ -27,6 +27,7 @@ import { bindMoneyInputs, moneyInput, readMoney } from './moneyInput';
 import { waitingTalks } from '../core/negotiation';
 import { bindOffBar, bindTerms, deadlineNotice, draftOf, offBar, outlookHtml, termsInputs, updateOutlook, wishHtml } from './negotiation';
 import { moneyLabel, moneyShort } from './money';
+import { offTodoBar } from './offTodo';
 
 /** 提示額の入力（選手ごと。画面を描き直しても残す） */
 const offers = new Map<number, number>();
@@ -90,13 +91,13 @@ function gateSection(w: World): string {
       <table class="box" style="margin-top:6px"><tr><th class="tl">席種</th><th>座席数</th><th>平均の入り</th></tr>
       ${seatsOf(w, w.userTeamId).map((x) => `<tr><td class="tl">${x.name}</td><td>${x.capacity.toLocaleString()}</td><td>${Math.round(g.seats[x.key] / g.games).toLocaleString()}（${Math.round((g.seats[x.key] / g.games / x.capacity) * 100)}%）</td></tr>`).join('')}</table>` : '<div class="muted">まだホームゲームがありません。</div>'}
     </div>
-    <h2>チケットの値段</h2>
+    <h2 id="ot-ticket">チケットの値段</h2>
     <div class="card small">
       <p class="muted">値段を変えられるのは<b>年に1回、シーズンが始まる前だけ</b>です。値上げすると売上は増えますが、ライト層が来なくなり、数年後のコア層とグッズ収入が減ることがあります。</p>
       <table class="box"><tr><th class="tl">席種</th><th>値段（円）</th></tr>
       ${SEATS.map((x) => `<tr><td class="tl">${x.name}</td><td>${editable ? `${moneyInput(`data-price="${x.key}"`, prices[x.key], '6.5em')}` : `${prices[x.key].toLocaleString()}`}</td></tr>`).join('')}</table>
       ${editable ? '<button id="price-save" style="margin-top:6px">この値段に決める</button>' : '<p class="muted">シーズン中なので変えられません。</p>'}
-    </div>`;
+    </div>${offTodoBar(w, 'ticket')}`;
 }
 
 const signed = (v: number) => (v === 0 ? '<span class="muted">-</span>' : `<span class="${v < 0 ? 'lose' : v > 0 ? 'win' : 'muted'}">${v > 0 ? '+' : ''}${moneyShort(v)}</span>`);

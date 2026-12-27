@@ -422,6 +422,9 @@ export interface ActiveDraftState {
 }
 
 /** オフシーズンの進み具合 */
+/** オフの間にしかできないことの項目 */
+export type OffTodoKey = 'coach' | 'park' | 'contract' | 'fans' | 'ticket';
+
 export interface OffseasonState {
   year: number;
   /** 球団設立の年（ドラフト → 戦力の整理 → キャンプ → 開幕。契約更改はない） */
@@ -451,6 +454,8 @@ export interface OffseasonState {
   active?: ActiveDraftState;
   /** 選手の扱いで離れたコア層のファン */
   fanLoss?: { text: string; lost: number }[];
+  /** オフの準備で、完了を押した項目 */
+  done?: OffTodoKey[];
 }
 
 /** 自球団のお金 */
