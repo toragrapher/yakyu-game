@@ -116,6 +116,10 @@ export interface Player {
   fresh?: { date: string; farm?: boolean };
   /** 移籍による開花・不適応。forever でなければ、年度を締めるときに d の分を戻す */
   adapt?: { kind: 'bloom' | 'misfit'; y: number; d: Record<string, number>; forever?: boolean };
+  /** 海外リーグへの挑戦を、来年まで待ってもらっている */
+  abroadWish?: boolean;
+  /** 海外から復活して帰った選手：この年齢になるまで衰えにくい */
+  secondWind?: number;
   /** 入団と移籍の歩み（古い順） */
   moves?: { y: number; t: number; how: string }[];
 }

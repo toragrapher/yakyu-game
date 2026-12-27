@@ -464,9 +464,18 @@ export interface OffseasonState {
   /** 秋の教育リーグ：選んだ選手と、終わった後の結果（results は自球団だけ。tired は開幕に出遅れる選手） */
   autumnPicks?: number[];
   autumn?: { results: AutumnResult[]; tired: { id: number; days: number }[]; shown?: boolean };
+  /** 海外リーグへの挑戦を希望している、自球団の選手 */
+  abroad?: AbroadAsk[];
+  /** 海外から帰ってくる選手（自由契約交渉の市場に出る） */
+  returnees?: Abroad[];
   /** オフの準備で、完了を押した項目 */
   done?: OffTodoKey[];
 }
+
+/** 海外リーグにいる選手（from は最後にいた球団、left は行った年、salary は行く前の年俸、form は今年の活躍ぶり） */
+export interface Abroad { player: Player; from: number; left: number; salary: number; form: string; }
+/** 海外リーグへの挑戦の希望（free は、自分で決められる海外FA） */
+export interface AbroadAsk { playerId: number; name: string; free: boolean; fee: number; status: 'open' | 'gone' | 'wait' | 'stay'; }
 
 /** 秋の教育リーグの1人分の結果（up は伸びた能力） */
 export interface AutumnResult {
@@ -666,7 +675,7 @@ export interface AllstarState {
 }
 
 export interface Moment {
-  kind: 'awake' | 'bloom' | 'misfit' | 'mvp' | 'farewell' | 'park';
+  kind: 'awake' | 'bloom' | 'misfit' | 'mvp' | 'farewell' | 'park' | 'abroad';
   playerId: number;
   date: string;
   title: string;
@@ -755,7 +764,7 @@ export interface World {
   tryout?: {
     pool: number[];
     signed: number[];
-    info?: Record<number, { last: number; fans: number[]; own?: boolean }>;
+    info?: Record<number, { last: number; fans: number[]; own?: boolean; abroad?: { from: number; left: number } }>;
     taken?: Record<number, number>;
     log?: string[];
   };
@@ -771,6 +780,8 @@ export interface World {
   headSeen?: number;
   /** ヘッドコーチを用意したか */
   headReady?: boolean;
+  /** 海外リーグにいる選手 */
+  overseas?: Abroad[];
   /** 選手からの相談と約束 */
   requests?: PlayerRequest[];
   /** コーチになる元選手（from は候補に出る年） */

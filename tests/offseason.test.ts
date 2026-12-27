@@ -1,3 +1,4 @@
+import { answerAbroad, openAsks } from '../src/core/overseas';
 import { shouldRetire } from '../src/core/offseason/retire';
 import { describe, expect, it } from 'vitest';
 import { CAMP_RANKS, CAMP_SITES } from '../src/config/camp';
@@ -101,6 +102,7 @@ describe('オフシーズン', () => {
     expect(finishContracts(w)).not.toBeNull(); // 交渉が残っている
     // FA権を持つ選手は、希望額でも保留することがある（3回で宣言）
     for (const c of Object.values(w.offseason!.contracts)) while (c.status === 'pending') makeOffer(w, c.playerId, c.wish);
+    for (const a of openAsks(w)) answerAbroad(w, a.playerId, 'refuse');
     expect(finishContracts(w)).toBeNull();
     autoFa(w);
     autoActive(w);

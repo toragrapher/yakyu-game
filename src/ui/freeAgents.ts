@@ -19,9 +19,11 @@ import { moneyLabel } from './money';
 import { bindMoneyInputs } from './moneyInput';
 import { bindOffBar, bindTalks, offBar, talkHtml, talkResults, waryNote } from './negotiation';
 import { fitHtml } from './playerPage';
+import { returneeOf } from '../core/overseas';
+import { returneeCard, returneeMark } from './overseas';
 import { reportAbilities } from './report';
 
-type Filter = 'all' | 'P' | 'C' | 'IF' | 'OF' | 'talk';
+type Filter = 'all' | 'P' | 'C' | 'IF' | 'OF' | 'talk' | 'abroad';
 let filter: Filter = 'all';
 let sort: 'now' | 'cheap' | 'quiet' | 'age' = 'now';
 let shown = 30;
@@ -42,9 +44,11 @@ const pickable = (w: World, p: Player) => { const s = talkOf(w, p.id)?.status; r
 export function renderFreeTab(w: World): string {
   if (chosenFor !== w) { chosen.clear(); chosenFor = w; }
   const all = tryoutCandidates(w);
+  if (filter === 'abroad' && !all.some((p) => returneeOf(w, p.id))) filter = 'all';
   for (const id of [...chosen]) if (!all.some((p) => p.id === id && pickable(w, p))) chosen.delete(id);
-  const rows = all.filter((p) => filter === 'all' || (filter === 'talk' ? inTalk(w, p) : groupOf(p) === filter)).map((p) => ({ p, rep: rivalReport(w, p), wish: mid(wishView(w, p.id).salary), n: interest(w, p) }));
+  const rows = all.filter((p) => filter === 'all' || (filter === 'talk' ? inTalk(w, p) : filter === 'abroad' ? !!returneeOf(w, p.id) : groupOf(p) === filter)).map((p) => ({ p, rep: rivalReport(w, p), wish: mid(wishView(w, p.id).salary), n: interest(w, p) }));
   rows.sort((a, b) => (sort === 'cheap' ? a.wish - b.wish : sort === 'quiet' ? a.n - b.n : sort === 'age' ? a.p.age - b.p.age : 0) || compareSeen(a.rep, b.rep));
+  const back = all.some((p) => returneeOf(w, p.id));
   const counts = openingCounts(w);
   const short = openingShortfall(w).length > 0;
   const signed = tryoutSigned(w);
@@ -60,20 +64,20 @@ export function renderFreeTab(w: World): string {
       <p class="muted small">上は、開幕に必要な人数（今／必要）です。支配下だけでも投手${OPENING_MIN.roster.P}人・捕手${OPENING_MIN.roster.C}人・ほかの野手${OPENING_MIN.roster.F}人以上が必要で、支配下は${ROSTER_LIMIT}人まで（今${userRosterCount(w).roster}人）です。</p>
       ${last ? (short ? '<p class="small lose">もう回答が期限に間に合いません。足りない分は、残った選手をその場で獲れます。</p><button id="fr-fill" style="width:100%">足りない分をその場で獲る</button>' : '<p class="small">もう回答が期限に間に合わないので、新しい条件は出せません。</p>') : `<button class="sub" id="fr-suggest" style="width:100%" ${short ? '' : 'disabled'}>${short ? '足りない人数分をおまかせで選ぶ' : '必要な人数はそろっています'}</button>`}
     </div>
-    ${talkResults(w, 'free')}
+    ${returneeCard(w, all)}${talkResults(w, 'free')}
     ${last ? '' : `<div class="card mk-bulk"><div class="row" style="justify-content:space-between"><b>まとめて条件を出す</b><span class="small">選んだ選手 <b>${chosen.size}人</b></span></div>
       <div class="row" style="margin-top:6px"><label class="small">契約 <select id="fr-kind"><option value="" ${ikusei ? '' : 'selected'}>支配下</option><option value="1" ${ikusei ? 'selected' : ''}>育成</option></select></label>
         ${ikusei ? '' : `<label class="small">年俸 <select id="fr-cut">${BULK_CUTS.map((c) => `<option value="${c}" ${c === cut ? 'selected' : ''}>${c ? `希望から−${Math.round(c * 100)}%` : '希望額どおり'}</option>`).join('')}</select></label>`}</div>
       <p class="small">年俸の合計 <b>${moneyLabel(total)}</b>（1年契約・契約金なし）</p>
       <div class="row"><button id="fr-bulk" ${chosen.size ? '' : 'disabled'}>この条件を出す</button><button class="sub" id="fr-clear" ${chosen.size ? '' : 'disabled'}>選び直す</button></div></div>`}
-    ${seg('filter', filter, [['all', '全員'], ['P', '投'], ['C', '捕'], ['IF', '内'], ['OF', '外'], ['talk', '交渉中']])}
+    ${seg('filter', filter, [['all', '全員'], ['P', '投'], ['C', '捕'], ['IF', '内'], ['OF', '外'], ['talk', '交渉中'], ...(back ? [['abroad', '海外'] as [Filter, string]] : [])])}
     ${seg('sort', sort, [['now', '能力順'], ['cheap', '安い順'], ['quiet', '関心少なめ'], ['age', '若い順']])}
     <p class="muted small">能力順は「即」のランク、安い順は希望額で並べます。同じ選手どうしは、能力の高い順です。</p>
     <div class="card">${rows.slice(0, shown).map(({ p, n, rep }) => {
       const can = !last && pickable(w, p);
       const ch = freeIkuseiChance(w, p);
       return `<div class="prow ng-row">${last ? '' : `<input type="checkbox" class="tr-pick" data-fr-pick="${p.id}" aria-label="${esc(fullName(p))}を選ぶ" ${chosen.has(p.id) ? 'checked' : ''} ${can ? '' : 'disabled'}>`}${faceOf(p)}<div class="grow">
-        <div><b>${esc(fullName(p))}</b> <span class="muted small">${posOf(p)}｜${p.age}歳｜今年の年俸${moneyLabel(lastSalary(w, p))}</span></div>
+        <div><b>${esc(fullName(p))}</b> <span class="muted small">${posOf(p)}｜${p.age}歳｜${returneeOf(w, p.id) ? '復帰の目安の年俸' : '今年の年俸'}${moneyLabel(lastSalary(w, p))}</span></div>${returneeOf(w, p.id) ? `<div>${returneeMark(w, p)}</div>` : ''}
         <div class="abil">${reportAbilities(rep)}</div>
         <div><span class="fit ${n ? 'bad' : 'good'}">${n ? `${n}球団が関心` : 'ほかの球団の関心なし'}</span>${fitHtml(w, p)}${ch >= 0.5 ? '<span class="fit">育成でも受けそう</span>' : ''}</div>
         ${talkHtml(w, p.id, last)}</div></div>`;

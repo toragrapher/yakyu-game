@@ -60,6 +60,7 @@ import { refreshCoachPool, resetTrainingYear } from '../training';
 import { offer } from './contract';
 import { fanPenalty, yearEndFans } from '../gate';
 import { applyAutumnTired, runAutumn } from '../autumn';
+import { closeReturnees, openAsks, openOverseas, returneeOf, yearOverseas } from '../overseas';
 
 function withRng<T>(w: World, fn: (rng: Rng) => T): T {
   const rng = new Rng(0);
@@ -165,6 +166,9 @@ export function closeYear(w: World): OffseasonState {
     joinAlumni(w);
     addAlumni(w, rng, left);
     refreshForeignPool(w, rng);
+    // 海外リーグ：いる選手が1つ年をとり、帰る選手と、新しく行く選手が決まる
+    yearOverseas(w, rng);
+    if (me) openOverseas(w, rng);
   });
   return w.offseason;
 }
@@ -299,6 +303,8 @@ export function finishContracts(w: World): string | null {
   const off = w.offseason!;
   const pending = Object.values(off.contracts).filter((c) => c.status === 'pending');
   if (pending.length) return `まだ${pending.length}人と交渉が終わっていません`;
+  const asks = openAsks(w);
+  if (asks.length) return `${asks.map((a) => a.name).join('、')}の、海外リーグへの挑戦の希望に返事をしてください`;
   closeContractRequests(w, todayOf(w));
   const declared: number[] = [];
   for (const c of Object.values(off.contracts)) {
@@ -467,8 +473,9 @@ export function finishRoster(w: World): string | null {
   w.offseason!.events = [];
   for (const id of w.tryout?.signed ?? []) {
     const p = w.players.find((x) => x.id === id);
-    if (p) noteMove(w, p, w.userTeamId, '自由契約から入団');
+    if (p) noteMove(w, p, w.userTeamId, returneeOf(w, id) ? '海外リーグから復帰' : '自由契約から入団');
   }
+  closeReturnees(w);
   closeTryout(w);
   ensureNumbers(w);
   withRng(w, (rng) => aiForeignOffseason(w, rng));

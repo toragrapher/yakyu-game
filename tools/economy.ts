@@ -24,6 +24,7 @@ import { headOf, matchTactics } from '../src/core/tactics';
 import { autoPromo } from '../src/core/promo';
 import { chooseSponsor, chooseTv, fanScale, sellNaming } from '../src/core/revenue';
 import { emergencyFill, openingShortfall, suggestFree } from '../src/core/tryout';
+import { answerAbroad, openAsks } from '../src/core/overseas';
 import { playDraft } from '../tests/helpers';
 
 const method = (process.argv[2] ?? 'expansion') as MemberMethod;
@@ -72,6 +73,7 @@ function negotiateFree(): void {
   if (openingShortfall(w).length) { emergencyFill(w, rng); filled++; }
 }
 let filled = 0;
+let posted = 0;
 let supports = 0;
 playDraft(w, 5, 1, true);
 syncFirstYear(w);
@@ -141,6 +143,7 @@ for (let y = 0; y < years; y++) {
     while ('error' in r || r.result === 'refused') r = makeOffer(w, c.playerId, Math.min(c.wish, c.current));
     if (r.result === 'left') left++;
   }
+  for (const a of openAsks(w)) { answerAbroad(w, a.playerId, 'allow'); posted++; }
   finishContracts(w);
   autoFa(w);
   autoActive(w);
@@ -177,5 +180,6 @@ for (let y = 0; y < years; y++) {
 }
 if (ai.length) console.log(`他球団（最小〜平均〜最大）\n${ai.join('\n')}`);
 console.log(`球場 ${parks.join('・') || 'なし'}　他球団の増設 ${Object.entries(w.parks ?? {}).filter(([id]) => Number(id) !== w.userTeamId).map(([, p]) => Object.values(p.seats).reduce((a, b) => a + b, 0) + p.vision).join(',') || 'なし'}`);
+console.log(`海外へ送り出した ${posted}人　今海外にいる ${(w.overseas ?? []).length}人`);
 console.log(`その場で埋めた回数 ${filled}　緊急支援 ${supports}回　最後の信頼 ${w.owner?.trust}`);
 console.log(`まとめ ${method} ${seed}：順位 ${ranks.join('')}｜4年目からの平均 ${(ranks.slice(3).reduce((a, b) => a + b, 0) / Math.max(1, ranks.length - 3)).toFixed(1)}｜主力の差 ${gaps.join(' ')}｜リーグ1位の球団 ${winners.join(' ')}`);

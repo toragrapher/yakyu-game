@@ -16,6 +16,8 @@ import { todayOf } from './draft';
 import { compensation, settleFa } from './fa';
 import { WARY_SALARY, WARY_SCORE } from '../config/newClub';
 import { wariness } from './newClub';
+import { RETURN_HOME } from '../config/overseas';
+import { noteReturn, returneeOf } from './overseas';
 import { freeIkuseiChance, freeWish, interest, isOwnCut, noteMarket, settleFree } from './freeAgents';
 import { signTryout } from './tryout';
 import { MIN_SALARY_IKUSEI, MIN_SALARY_ROSTER } from '../config/budget';
@@ -62,7 +64,7 @@ const skipOne = (rng: Rng, v: number) => { rng.next(); return v; };
 /** その選手が感じる、新しい球団への不安（0〜1）。自球団にいた選手は感じない */
 export function waryOf(w: World, id: number): number {
   const kind = target(w, id)?.kind;
-  return !kind || kind === 'stay' || (kind === 'fa' && w.offseason?.faInfo?.[id]?.from === w.userTeamId) ? 0 : wariness(w);
+  return !kind || kind === 'stay' || returneeOf(w, id)?.from === w.userTeamId || (kind === 'fa' && w.offseason?.faInfo?.[id]?.from === w.userTeamId) ? 0 : wariness(w);
 }
 
 /** 相手の本当の希望 */
@@ -278,7 +280,7 @@ function close(w: World, t: Talk, status: Talk['status'], message: string, date:
 function sign(w: World, t: Talk, p: Player, date: string): void {
   t.to = w.userTeamId;
   if (t.kind === 'foreign') joinForeign(w, p, w.userTeamId);
-  if (t.kind === 'free') signTryout(w, p.id, t.terms.ikusei ? 'ikusei' : 'roster', true);
+  if (t.kind === 'free') { signTryout(w, p.id, t.terms.ikusei ? 'ikusei' : 'roster', true); noteReturn(w, p, w.userTeamId); }
   if (t.terms.ikusei) return close(w, t, 'signed', '育成契約で合意しました', date);
   p.salary = t.terms.salary;
   setDeal(w, p, t.terms.years, t.terms.firstTeam);
@@ -341,7 +343,7 @@ function answerFree(w: World, rng: Rng, t: Talk, p: Player): void {
   t.marks = replyMarks(w, p.id, t.terms);
   const ok = t.terms.ikusei
     ? (rng.chance(freeIkuseiChance(w, p)) ? 0 : -1)
-    : satisfaction(w, p.id, t.terms) + (interest(w, p) ? 0 : FREE_UNPOPULAR) + rng.normal(0, REPLY_NOISE);
+    : satisfaction(w, p.id, t.terms) + (interest(w, p) ? 0 : FREE_UNPOPULAR) + (returneeOf(w, p.id)?.from === w.userTeamId ? RETURN_HOME : 0) + rng.normal(0, REPLY_NOISE);
   let bidders: number[] = [];
   let to: number | null = null;
   if (ok >= 0) {

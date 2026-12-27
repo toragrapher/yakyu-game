@@ -5,6 +5,7 @@ import { fullName } from '../core/labels';
 import { dateLabel } from '../core/season/dates';
 import type { RecordEntry, World } from '../core/season/types';
 import { app } from './app';
+import { overseasList } from './overseas';
 import { esc, teamChip } from './common';
 import { faceOf } from './face';
 import { bindHall, hallDecision } from './hall';
@@ -39,7 +40,7 @@ function clubView(w: World): string {
   const feats = w.records?.feats ?? [];
   return `<div class="tiles">${tiles.map(([k, v]) => `<div class="tile"><div class="tile-k">${k}</div><div class="tile-v hs-tile">${v}</div></div>`).join('')}</div>
     <h2>年ごとの成績</h2>${hist.length ? hist.map(year).join('') : '<div class="card"><p class="muted">最初の年度を締めると、ここに残ります。</p></div>'}
-    <h2>選手の達成</h2><div class="card small">${feats.length ? feats.slice(0, 40).map((f) => `<div>${f.date.slice(0, 4)}/${dateLabel(f.date)}　${esc(f.text)}</div>`).join('') : '<p class="muted">節目の記録を達成すると、ここに残ります。</p>'}</div>`;
+    ${overseasList(w)}<h2>選手の達成</h2><div class="card small">${feats.length ? feats.slice(0, 40).map((f) => `<div>${f.date.slice(0, 4)}/${dateLabel(f.date)}　${esc(f.text)}</div>`).join('') : '<p class="muted">節目の記録を達成すると、ここに残ります。</p>'}</div>`;
 }
 
 function recordView(w: World): string {

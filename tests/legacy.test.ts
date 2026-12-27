@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { yearEndFans } from '../src/core/gate';
+import { answerAbroad, openAsks } from '../src/core/overseas';
 import { autoActive, autoFa, closeYear, finishCamp, finishContracts, finishRoster, makeOffer } from '../src/core/offseason/offseason';
 import { advanceDays, createWorld } from '../src/core/season/advance';
 import { runPostseason } from '../src/core/season/postseason';
@@ -21,6 +22,7 @@ function toOld(w: World): World {
 }
 const finishOff = (w: World) => {
   for (const c of Object.values(w.offseason!.contracts)) while (c.status === 'pending') if ('error' in makeOffer(w, c.playerId, c.wish)) makeOffer(w, c.playerId, c.current);
+  for (const a of openAsks(w)) answerAbroad(w, a.playerId, 'refuse');
   expect(finishContracts(w)).toBeNull();
   autoFa(w);
   autoActive(w);

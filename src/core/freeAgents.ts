@@ -13,7 +13,9 @@ import { setDeal } from './deal';
 import { dataWidthFactor } from './facilities';
 import { availableFunds } from './finance';
 import { fullName } from './labels';
+import { RETURN_HOME } from '../config/overseas';
 import { ensureNumbers } from './numbers';
+import { noteReturn, returneeOf } from './overseas';
 import { usage } from './offseason/contract';
 import { overall } from './ratings';
 import { Rng } from './rng';
@@ -112,7 +114,8 @@ function take(w: World, rng: Rng, p: Player, teamId: number): void {
   setDeal(w, p, Math.min(2, rng.int(...AI_FA_YEARS.find(([age]) => p.age <= age)![1])));
   t.pool = t.pool.filter((x) => x !== p.id);
   (t.taken ??= {})[teamId] = (t.taken[teamId] ?? 0) + 1;
-  noteMove(w, p, teamId, '自由契約から入団');
+  noteMove(w, p, teamId, returneeOf(w, p.id) ? '海外リーグから復帰' : '自由契約から入団');
+  noteReturn(w, p, teamId);
   ensureNumbers(w);
   const short = w.teams.find((x) => x.id === teamId)!.shortName;
   (t.log ??= []).push(`${fullName(p)}が${short}と契約しました`);
@@ -127,7 +130,7 @@ export function settleFree(w: World, rng: Rng, p: Player, mine: number): { bidde
     const t = w.teams.find((x) => x.id === id)!;
     const st = w.season.standings.first[id];
     const pct = st && st.w + st.l > 0 ? winPct(st) : 0.5;
-    return { id, s: rng.normal(...FREE_BID_SCORE) + (pct - 0.5) * TW.win + (t.homePref === p.birthPref ? TW.homeBig : 0) + (teamNeed(w, id, tradeGroup(p)) - 1) * FREE_BID_NEED };
+    return { id, s: rng.normal(...FREE_BID_SCORE) + (pct - 0.5) * TW.win + (t.homePref === p.birthPref ? TW.homeBig : 0) + (teamNeed(w, id, tradeGroup(p)) - 1) * FREE_BID_NEED + (returneeOf(w, p.id)?.from === id ? RETURN_HOME : 0) };
   }).sort((a, b) => b.s - a.s);
   const best = bids[0];
   if (best && best.s > mine) {

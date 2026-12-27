@@ -14,7 +14,9 @@ import { overall, potentialOverall } from '../core/ratings';
 import { avg, era, holdPoints, ops, rate3 } from '../core/season/stats';
 import type { ContractTalk, PlayerSeason, World } from '../core/season/types';
 import type { Player } from '../core/types';
+import { openAsks } from '../core/overseas';
 import { app } from './app';
+import { abroadCards, bindAbroad } from './overseas';
 import { autumnCard, autumnSkipOk, bindAutumn, showAutumn } from './autumn';
 import { abilityLine, esc, rankBadge } from './common';
 import { openingShortfall } from '../core/tryout';
@@ -187,9 +189,9 @@ export function renderContractTab(w: World): string {
         <p class="muted small">一軍の出番が少ない選手は、大きな昇給を求めず、提示も受けやすくなります。希望額より低い提示は断られることがあります。断られるたびに愛着が下がり、<b>${CONTRACT.maxRefusals}回断られると退団</b>（自由契約）します。減額は1億円以下で25%、1億円超で40%までです。</p>
         <p class="muted small"><b>FA権</b>の印がある選手は希望額が高く、希望どおりでも保留することがあります。3回断られるか「宣言を認める」を押すと、FAを宣言します。</p>
         <p class="muted small">まだ決まっていない選手から、希望額の高い順に並んでいます。</p>
-        <button id="ct-done" style="width:100%" ${pending.length ? 'disabled' : ''}>契約更改を終える</button>
+        <button id="ct-done" style="width:100%" ${pending.length || openAsks(w).length ? 'disabled' : ''}>契約更改を終える</button>
       </div>
-      ${supportCard(w)}${autumnCard(w)}${pending.length ? bulkCard(w) : ''}
+      ${abroadCards(w)}${supportCard(w)}${autumnCard(w)}${pending.length ? bulkCard(w) : ''}
       <div class="card">${rows.map(({ c, p }) => {
         const val = offers.get(p.id) ?? c.wish;
         const status = c.status === 'agreed' ? `<span class="win">合意 ${moneyLabel(c.salary!)}</span>` : c.status === 'released' ? '<span class="lose">自由契約</span>' : c.status === 'left' ? `<span class="lose">${off.faInfo?.[p.id] ? 'FA宣言' : '決裂・退団'}</span>` : c.refused ? `<span class="lose">保留（${c.refused}回）</span>` : '';
@@ -239,6 +241,7 @@ export function bindContractTab(el: HTMLElement, w: World): void {
   if (w.offseason?.phase === 'active') return bindMarketPhase(el, w);
   bindSupport(el, w);
   bindAutumn(el, w);
+  bindAbroad(el, w);
   const on = (sel: string, ev: string, fn: (x: HTMLElement) => void) => el.querySelectorAll<HTMLElement>(sel).forEach((x) => x.addEventListener(ev, () => fn(x)));
   bindMoneyInputs(el);
   bindTerms(el, w);
