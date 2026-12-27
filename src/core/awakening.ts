@@ -17,6 +17,7 @@ import type { Rng } from './rng';
 import { daysBetween } from './season/dates';
 import type { World } from './season/types';
 import { coachFactor } from './training';
+import { stageOmen } from './stage';
 import type { Player, Stadium } from './types';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -54,7 +55,7 @@ export function omenChance(w: World, p: Player): number {
   const perf = 1 + Math.max(0, perfFactor(w, p) - 1) * OMEN_PERF;
   const ks = keysOf(p);
   const coach = Math.max(0.3, 1 + (ks.reduce((a, k) => a + coachFactor(w, p, k), 0) / ks.length - 1) * OMEN_COACH);
-  return OMEN_BASE * age * play * perf * coach;
+  return OMEN_BASE * age * play * perf * coach * stageOmen(p);
 }
 
 /** 覚醒させる：1〜2の能力と、その上限が大きく上がる */

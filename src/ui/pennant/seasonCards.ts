@@ -11,6 +11,7 @@ import type { OwnerGoal, World } from '../../core/season/types';
 import { setStop, stopOn } from '../../core/stops';
 import { app } from '../app';
 import { esc, teamChip } from '../common';
+import { fold } from '../fold';
 import { moneyLabel, moneyShort } from '../money';
 
 const team = (w: World, id: number) => w.teams.find((t) => t.id === id);
@@ -36,11 +37,12 @@ const trustBar = (t: number) => `<div class="ow-trust"><span class="small">オ�
 export function ownerCard(w: World): string {
   const o = w.owner;
   if (!o || o.year !== w.season.year || !o.goals.length) return '';
-  return `<h2>オーナーの目標</h2><div class="card">${o.goals.map((g) => {
+  const done = o.goals.filter((g) => goalProgress(w, w.userTeamId, g).ok).length;
+  return fold('owner', `オーナーの目標`, `${o.goals.map((g) => {
     const p = goalProgress(w, w.userTeamId, g);
     return `<div class="ow-goal ${p.ok ? 'ok' : ''}"><span class="ow-mark">${p.ok ? '○' : '・'}</span><div class="grow"><b>${goalText(w, g)}</b><div class="small muted">今 ${nowText(g, p.now)}　達成すると ＋${moneyLabel(goalBonus(g, o.trust))}</div></div></div>`;
   }).join('')}
-    <p class="muted small">年度を締めるときに判定し、達成した分は翌年の予算に足されます。全部達成すると、さらに＋${moneyLabel(allBonus(o.trust))}。信頼が高いほど、金額が上がります。${o.goals.some((g) => g.kind === 'youth') ? '若手の経験は、一軍で200打席、先発60回、または救援25登板からです。' : ''}${o.goals.some((g) => g.kind === 'profit') ? '残高は、年俸と費用を払い、スポンサー収益を受け取った後の額で見ます。' : ''}</p>${trustBar(o.trust)}</div>`;
+    <p class="muted small">年度を締めるときに判定し、達成した分は翌年の予算に足されます。全部達成すると、さらに＋${moneyLabel(allBonus(o.trust))}。信頼が高いほど、金額が上がります。${o.goals.some((g) => g.kind === 'youth') ? '若手の経験は、一軍で200打席、先発60回、または救援25登板からです。' : ''}${o.goals.some((g) => g.kind === 'profit') ? '残高は、年俸と費用を払い、スポンサー収益を受け取った後の額で見ます。' : ''}</p>${trustBar(o.trust)}`, { note: `${done}/${o.goals.length} 達成中` });
 }
 
 /** 年度を締めた後の、目標の結果 */
@@ -49,8 +51,8 @@ export function ownerResult(w: World): string {
   if (!l || l.year !== w.offseason?.year) return '';
   const n = l.results.filter((r) => r.ok).length;
   const say = n === l.results.length ? '見事だ。約束どおり、来年はもっと出そう' : n ? 'よくやったところもある。残りは来年に期待しよう' : '正直、がっかりしている。来年は結果を見せてほしい';
-  return `<h2>オーナーの評価</h2><div class="card">${l.results.map((r) => `<div class="ow-goal ${r.ok ? 'ok' : 'ng'}"><span class="ow-mark">${r.ok ? '○' : '×'}</span><div class="grow"><b>${goalText(w, r)}</b><div class="small muted">結果 ${nowText(r, r.now)}</div></div></div>`).join('')}
-    <p>オーナー「${say}」</p><p class="small">追加予算 <b class="${l.bonus ? 'win' : ''}">${l.bonus ? `＋${moneyLabel(l.bonus)}` : 'なし'}</b>　信頼 ${l.trust[1] > l.trust[0] ? '▲' : l.trust[1] < l.trust[0] ? '▼' : ''}</p>${trustBar(l.trust[1])}</div>`;
+  return fold('ownerResult', `オーナーの評価`, `${l.results.map((r) => `<div class="ow-goal ${r.ok ? 'ok' : 'ng'}"><span class="ow-mark">${r.ok ? '○' : '×'}</span><div class="grow"><b>${goalText(w, r)}</b><div class="small muted">結果 ${nowText(r, r.now)}</div></div></div>`).join('')}
+    <p>オーナー「${say}」</p><p class="small">追加予算 <b class="${l.bonus ? 'win' : ''}">${l.bonus ? `＋${moneyLabel(l.bonus)}` : 'なし'}</b>　信頼 ${l.trust[1] > l.trust[0] ? '▲' : l.trust[1] < l.trust[0] ? '▼' : ''}</p>${trustBar(l.trust[1])}`, { open: true, note: `${n}/${l.results.length} 達成` });
 }
 
 /** 開幕前の順位予想（開幕からしばらくの間） */
@@ -89,7 +91,8 @@ export function monthlyCard(w: World): string {
   const days = w.season.schedule.days;
   const from = days.find((d) => Number(d.date.slice(5, 7)) > month)?.date;
   if (w.season.finished || !from || daysBetween(from, currentDate(w)) > MONTHLY_DAYS) return '';
-  return `<h2>${month}月の月間MVP</h2><div class="card">${monthlyRows(w, month)}</div>`;
+  const mine = list.filter((x) => x.month === month && x.teamId === w.userTeamId).length;
+  return fold('mvp', `${month}月の月間MVP`, `${monthlyRows(w, month)}`, { note: mine ? `自球団から${mine}人` : '' });
 }
 export function monthlyRows(w: World, month: number): string {
   return `${(w.season.monthly ?? []).filter((x) => x.month === month).map((x) => `<div class="mv-row ${x.teamId === w.userTeamId ? 'mine' : ''}"><span class="muted small">${LEAGUE_NAMES[x.league].replace('リーグ', '')}・${x.kind === 'P' ? '投手' : '野手'}</span><div>${teamChip(team(w, x.teamId))} <span class="pl-link" role="button" tabindex="0" data-player="${x.playerId}">${esc(x.name)}</span></div><div class="small">${esc(x.line)}</div></div>`).join('')}`;

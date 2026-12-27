@@ -44,6 +44,9 @@ const VOICES: Record<Voice, { harm: number[]; soft: number[]; attack: number; de
   brass: { harm: [0.75, 1, 0.85, 0.6, 0.42, 0.28, 0.18, 0.1], soft: [1, 0.7, 0.4, 0.2, 0.1], attack: 0.028, decay: 1.6, sustain: 0.68, release: 0.09, bright: 0.5, detune: 0.0022, vibrato: 0.004 },
   trumpet: { harm: [0.7, 0.95, 1, 0.8, 0.62, 0.45, 0.32, 0.22, 0.14], soft: [0.9, 1, 0.75, 0.45, 0.25, 0.12], attack: 0.018, decay: 2.2, sustain: 0.78, release: 0.07, bright: 0.7, detune: 0.0035, vibrato: 0.005 },
   marimba: { harm: [1, 0, 0, 0.4, 0, 0, 0, 0, 0.08], soft: [1], attack: 0.003, decay: 0.2, sustain: 0, release: 0.2, bright: 0.05, detune: 0, vibrato: 0 },
+  epiano: { harm: [1, 0.42, 0.2, 0.06, 0.1, 0, 0.05], soft: [1, 0.2, 0.05], attack: 0.006, decay: 1.3, sustain: 0.12, release: 0.22, bright: 0.22, detune: 0.0018, vibrato: 0.0015 },
+  vibes: { harm: [1, 0, 0, 0.28, 0, 0, 0, 0, 0, 0.05], soft: [1, 0, 0, 0.03], attack: 0.004, decay: 1.1, sustain: 0.05, release: 0.7, bright: 0.3, detune: 0.001, vibrato: 0.003 },
+  flugel: { harm: [1, 0.62, 0.34, 0.16, 0.07, 0.03], soft: [1, 0.42, 0.16, 0.05], attack: 0.05, decay: 3, sustain: 0.78, release: 0.16, bright: 0.9, detune: 0.0015, vibrato: 0.004 },
   harp: { harm: [1, 0.55, 0.32, 0.2, 0.12, 0.07], soft: [1, 0.25, 0.06], attack: 0.004, decay: 0.9, sustain: 0, release: 0.9, bright: 0.25, detune: 0, vibrato: 0 },
 };
 const TABLE = 1024;

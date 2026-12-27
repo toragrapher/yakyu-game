@@ -3,8 +3,8 @@
 
 /** ふだんの画面、試合速報、ドラフト会議 */
 export type SongKey = 'home' | 'live' | 'draft';
-/** 音色：刻む弦、のばす弦、やわらかい和音、ベース、金管の合いの手、トランペット、木琴、ハープ */
-export type Voice = 'spiccato' | 'strings' | 'pad' | 'bass' | 'brass' | 'trumpet' | 'marimba' | 'harp';
+/** 音色：刻む弦、のばす弦、やわらかい和音、ベース、金管の合いの手、トランペット、木琴、ハープ、電気ピアノ、鉄琴、やわらかい金管 */
+export type Voice = 'spiccato' | 'strings' | 'pad' | 'bass' | 'brass' | 'trumpet' | 'marimba' | 'harp' | 'epiano' | 'vibes' | 'flugel';
 export interface Part {
   voice: Voice;
   /** 音の大きさ（1が基準）と、左右の位置（−1＝左、1＝右） */
@@ -33,53 +33,65 @@ const each = (chords: string[], shapes: string[]) => chords.map((c, i) => comp(c
 const arp = (chords: string[], order: number[], len: number) => chords.map((c) => { const t = c.split('+'); return order.map((i) => `${t[i % t.length]}:${len}`).join(' '); }).join(' | ');
 const rest = (n: number) => Array.from({ length: n }, () => '-:16');
 
-// ---------- ふだんの画面：ニュース番組のような、きびきびした曲（ニ長調） ----------
-const D = 'A3+D4+F#4', BM = 'B3+D4+F#4', G = 'B3+D4+G4', A = 'A3+C#4+E4', EM = 'B3+E4+G4', FSM = 'A3+C#4+F#4';
-const HOME_CHORDS = [
-  D, BM, G, A, D, BM, EM, A,
-  G, A, FSM, BM, G, EM, A, A,
-  BM, G, D, A, BM, G, EM, A,
-  D, BM, G, A, G, A, D, D,
+// ---------- ふだんの画面：夜のニュース番組のスポーツコーナーのような、落ち着いた曲（ハ短調） ----------
+// [電気ピアノの和音, ベースの根音, 5度, 1オクターブ上（か、次へつなぐ音）]
+type Chord = [string, string, string, string];
+const CM9: Chord = ['Eb3+G3+Bb3+D4', 'C2', 'G2', 'C3'];
+const FM9: Chord = ['Eb3+G3+Ab3+C4', 'F2', 'C2', 'F2'];
+const BB13: Chord = ['D3+G3+Ab3+C4', 'Bb1', 'F2', 'Bb2'];
+const EB9: Chord = ['D3+F3+G3+Bb3', 'Eb2', 'Bb2', 'Eb2'];
+const AB9: Chord = ['G3+Bb3+C4+Eb4', 'Ab2', 'Eb2', 'Ab2'];
+const DM7: Chord = ['F3+Ab3+C4+D4', 'D2', 'Ab2', 'D2'];
+const G7: Chord = ['F3+Ab3+B3+Eb4', 'G2', 'D2', 'G2'];
+const GM7: Chord = ['F3+Bb3+D4', 'G2', 'D2', 'G2'];
+const HOME_CHORDS: Chord[] = [
+  CM9, FM9, BB13, EB9, AB9, DM7, G7, CM9,
+  AB9, BB13, GM7, CM9, FM9, BB13, EB9, G7,
+  CM9, CM9, FM9, FM9, AB9, G7, CM9, G7,
+  CM9, FM9, BB13, EB9, AB9, DM7, G7, CM9,
 ];
-const HOME_ROOTS = [
-  'D2', 'B1', 'G2', 'A2', 'D2', 'B1', 'E2', 'A2', 'G2', 'A2', 'F#2', 'B1', 'G2', 'E2', 'A2', 'A2',
-  'B1', 'G2', 'D2', 'A2', 'B1', 'G2', 'E2', 'A2', 'D2', 'B1', 'G2', 'A2', 'G2', 'A2', 'D2', 'D2',
-];
-/** 木琴の分散和音：1オクターブ上で、和音の音をめぐる */
-const up = (c: string) => c.replace(/\d/g, (n) => String(Number(n) + 1));
+const HOME_KEYS = HOME_CHORDS.map((c) => c[0]);
+/** 少し後ろに引っかけるベース。最後の音は、次の小節の根音へつなぐ */
+const HOME_BASS = HOME_CHORDS.map(([, r, f, o], i) => `${r}:5 -:1 ${r}:2 ${f}:3 -:1 ${o}:2 ${i % 4 === 3 ? '-' : f}:2`).join(' | ');
 const HOME: Song = {
-  bpm: 124, bars: 32, swing: 0, reverb: 0.2,
+  bpm: 98, bars: 32, swing: 0.2, reverb: 0.34,
   parts: [
-    { voice: 'spiccato', gain: 0.34, pan: -0.3, notes: each(HOME_CHORDS, ['#:2 #:1 #:1 #:2 #:2 #:2 #:1 #:1 #:2 #:2']) },
-    { voice: 'marimba', gain: 0.4, pan: 0.35, notes: arp(HOME_CHORDS.map(up), [0, 1, 2, 1, 0, 2, 1, 2], 2) },
-    { voice: 'pad', gain: 0.13, pan: 0.15, notes: each(HOME_CHORDS, ['#:16']) },
-    { voice: 'bass', gain: 0.56, pan: 0, notes: each(HOME_ROOTS, ['#:4 #:2 #:2 #:4 #:2 #:2']) },
-    { voice: 'brass', gain: 0.36, pan: 0.1, notes: [
-      // A：番組の始まりを告げる、短い合図
-      'D5:2 -:2 A4:2 D5:2 E5:4 F#5:4', 'D5:6 -:10', 'G5:2 -:2 D5:2 G5:2 F#5:4 E5:4', 'E5:8 -:8',
-      'D5:2 -:2 A4:2 D5:2 E5:4 F#5:4', 'B5:6 A5:2 F#5:4 -:4', 'G5:4 F#5:4 E5:4 B4:4', 'C#5:8 -:8',
-      // B：弦に主役をゆずり、合いの手だけ
-      ...rest(3), '-:8 F#4+B4+D5:2 -:2 F#4+B4+D5:4', ...rest(2), '-:8 E4+A4+C#5:2 -:2 E4+A4+C#5:4', '-:16',
-      // C：ニュースを読む間の、静かな所
-      ...rest(3), '-:12 E4+A4+C#5:4', ...rest(3), 'E4+A4+C#5:2 -:2 E4+A4+C#5:2 -:2 E4+A4+C#5:8',
-      // A：もう一度
-      'D5:2 -:2 A4:2 D5:2 E5:4 F#5:4', 'B5:6 A5:2 F#5:4 -:4', 'G5:4 A5:4 B5:4 G5:4', 'A5:8 E5:4 -:4',
-      'B5:6 G5:2 D5:4 G5:4', 'C#6:6 A5:2 E5:4 A5:4', 'D6:8 -:8', 'D5+F#5+A5:2 -:14',
+    { voice: 'epiano', gain: 0.68, pan: -0.2, notes: each(HOME_KEYS, ['#:3 -:3 #:2 -:4 #:3 -:1', '-:2 #:4 -:4 #:2 -:4']) },
+    { voice: 'pad', gain: 0.1, pan: 0.2, notes: each(HOME_KEYS, ['#:16']) },
+    { voice: 'bass', gain: 0.44, pan: 0, notes: HOME_BASS },
+    { voice: 'flugel', gain: 0.54, pan: 0.12, notes: [
+      // A：静かに語りかけるような節
+      '-:4 G4:2 Bb4:2 C5:6 D5:2', 'Eb5:4 D5:2 C5:2 G4:8', '-:4 G4:2 Ab4:2 Bb4:4 D5:4', 'C5:2 Bb4:10 -:4',
+      '-:4 Eb5:2 D5:2 C5:4 Bb4:4', 'Ab4:6 F4:2 Ab4:4 C5:4', 'B4:6 Ab4:2 Eb5:4 D5:4', 'C5:10 -:6',
+      // B：鉄琴にゆずる
+      ...rest(8),
+      // C：原稿を読む間の、間を大事にした所
+      ...rest(3), '-:8 C5:2 Eb5:2 G5:4', ...rest(3), '-:8 D5:4 B4:4',
+      // A：もう一度。少しだけ高く終わる
+      '-:4 G4:2 Bb4:2 C5:6 D5:2', 'Eb5:4 D5:2 C5:2 G4:8', '-:4 G4:2 Ab4:2 Bb4:4 D5:4', 'F5:2 G5:10 -:4',
+      '-:4 Eb5:2 D5:2 C5:4 Bb4:4', 'Ab4:6 F4:2 Ab4:4 C5:4', 'B4:6 D5:2 Eb5:4 D5:4', 'C5:10 -:6',
     ].join(' | ') },
-    { voice: 'strings', gain: 0.3, pan: -0.1, notes: [
+    { voice: 'vibes', gain: 0.48, pan: 0.35, notes: [
+      ...rest(3), '-:8 D5:2 F5:2 G5:4', ...rest(3), '-:8 G5:2 Bb5:2 D6:4',
+      'Eb5:2 -:2 G5:2 Eb5:2 C5:4 Bb4:4', 'D5:2 -:2 F5:2 D5:2 C5:8', 'Bb4:2 -:2 D5:2 F5:2 D5:8', 'Eb5:4 D5:4 C5:4 G4:4',
+      'Ab4:2 C5:2 Eb5:2 G5:2 F5:8', 'D5:4 F5:4 G5:4 F5:4', 'G5:6 F5:2 D5:8', 'B4:4 Eb5:4 Ab5:4 G5:4',
+      '-:8 G5:2 D5:2 Bb4:4', ...rest(1), '-:8 G5:2 Eb5:2 C5:4', ...rest(1), '-:8 G5:2 Eb5:2 C5:4', ...rest(1), '-:8 G5:2 D5:2 Bb4:4', ...rest(1),
+      ...rest(3), '-:8 D5:2 F5:2 Bb5:4', ...rest(3), '-:8 G5:2 Bb5:2 D6:4',
+    ].join(' | ') },
+    { voice: 'strings', gain: 0.17, pan: -0.25, notes: [
       ...rest(8),
-      'B5:8 A5:4 G5:4', 'A5:8 E5:4 -:4', 'A5:6 G#5:2 F#5:4 C#5:4', 'D5:10 -:6', 'G5:6 F#5:2 G5:4 B5:4', 'B5:4 A5:4 G5:4 F#5:4', 'E5:12 -:4', 'A4:2 B4:2 C#5:2 D5:2 E5:2 F#5:2 G5:2 A5:2',
-      'F#5:12 -:4', 'G5:12 -:4', 'F#5:8 A5:8', 'E5:12 -:4', 'D5:8 F#5:8', 'G5:8 B5:8', 'B5:8 G5:8', 'A5:16',
+      'G4:16', 'F4:16', 'F4:16', 'G4:16', 'Ab4:16', 'G4:16', 'F4:16', 'F4:8 B4:8',
       ...rest(8),
+      'G4:16', 'Ab4:16', 'Ab4:16', 'G4:16', 'G4:16', 'F4:16', 'F4:16', 'Eb4:16',
     ].join(' | ') },
   ],
   drums: {
-    a: { kick: 'X...x...X...x...', snare: '....x.......x...', hat: 'x.xxx.xxx.xxx.xx' },
-    s: { kick: 'X...x...X...x...', snare: '....x.......x...', hat: 'x.xxx.xxx.xxx.xx', taiko: 'X...............' },
-    f: { kick: 'X...x...X...x...', snare: '....x.....x.xxxx', hat: 'x.xxx.xxx.......', taiko: '........x...x...' },
-    c: { rim: '....x.......x...', hat: 'x...x...x...x...', kick: 'x.......x.......' },
+    a: { kick: 'X.....x...x.....', rim: '....X.......X...', hat: 'x.x.x.x.x.x.x.x.' },
+    b: { kick: 'X.....x...x.....', rim: '....X.......X..x', hat: 'x.xxx.x.x.xxx.x.' },
+    c: { kick: 'X.........x.....', rim: '............X...', hat: 'x...x...x...x...' },
+    f: { kick: 'X.....x...x.....', rim: '....X..x..x.X.x.', hat: 'x.x.x.x.x.......' },
   },
-  drumPlan: 's a a a a a a f s a a a a a a f c c c c c c c f s a a a a a a f',
+  drumPlan: 'a a a b a a a f b b b b b b b f c c c c c c c f a a a b a a a f',
 };
 
 // ---------- 試合速報：球場の応援歌のような曲（変ロ長調） ----------

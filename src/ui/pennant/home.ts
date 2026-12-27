@@ -56,6 +56,8 @@ import { bindRequests, requestCards } from '../requests';
 import { bindOffTodo, offTodoCard, offTodoStop } from '../offTodo';
 import { offTodoProblem } from '../../core/offTodo';
 import { bindSupport, supportCard } from '../support';
+import { stagePlayers, stageWord } from '../../core/stage';
+import { fold } from '../fold';
 import { bindStops, monthlyCard, ownerCard, ownerResult, predictCard, predictResult, stopsBox } from './seasonCards';
 import { markStops, stopReasons } from '../../core/stops';
 import { playerLink } from '../playerPage';
@@ -171,14 +173,14 @@ const featLines = (feats?: string[]): string => (feats ?? []).map((t) => `<div c
 /** もうすぐ節目の記録を迎える選手 */
 function nearCard(w: World): string {
   const list = nearMilestones(w).slice(0, NEAR_SHOWN);
-  return list.length ? `<h2>もうすぐ記録</h2><div class="card small">${list.map((x) => `<div class="near">${playerLink(x.player)}<span>${esc(x.text)}</span></div>`).join('')}</div>` : '';
+  return list.length ? fold('near', `もうすぐ記録`, `${list.map((x) => `<div class="near">${playerLink(x.player)}<span>${esc(x.text)}</span></div>`).join('')}`, { note: `${list.length}人`, cls: 'small' }) : '';
 }
 
 /** 覚醒の前ぶれが出ている選手（コーチの声） */
 function omenCard(w: World): string {
   const list = omens(w);
-  return list.length ? `<h2>コーチの声</h2><div class="card">${list.map((p) => `<div class="prow">${faceOf(p, 48)}<div class="grow"><b>${playerLink(p)}</b> <span class="muted small">${p.level === 'first' ? '一軍' : '二軍'}</span><div class="small">${esc(p.omen!.say)}</div></div></div>`).join('')}
-    <p class="muted small">次に月が替わるとき、大きく伸びることがあります。一軍で使う、強化指定にすると、起きやすくなります。</p></div>` : '';
+  return list.length ? fold('omen', `コーチの声`, `${list.map((p) => `<div class="prow">${faceOf(p, 48)}<div class="grow"><b>${playerLink(p)}</b> <span class="muted small">${p.level === 'first' ? '一軍' : '二軍'}</span><div class="small">${esc(p.omen!.say)}</div></div></div>`).join('')}
+    <p class="muted small">次に月が替わるとき、大きく伸びることがあります。一軍で使う、強化指定にすると、起きやすくなります。</p>`, { open: true, note: `${list.length}人` }) : '';
 }
 
 /** 試合の精算の表示（席種の内訳がないとき） */
@@ -400,14 +402,21 @@ function offseasonPanel(w: World): string {
     <button id="os-camp" style="width:100%;margin-top:8px" ${offTodoProblem(w) ? 'disabled' : ''}>キャンプを行い、${off.firstYear ? w.season.year : w.season.year + 1}年の開幕へ</button>`;
 }
 
+/** 今年のポストシーズンに出て、経験を積んだ選手 */
+function stageCard(w: World): string {
+  const list = stagePlayers(w, w.userTeamId);
+  return list.length ? fold('stage', 'ポストシーズンの経験', `${list.map((p) => `<div class="near">${playerLink(p)}<span>${p.stage!.g}試合　愛着 <b class="win">+${p.stage!.love}</b>　経験 <b>${stageWord(p)}</b></span></div>`).join('')}
+    <p class="muted small">大舞台に出た選手は愛着が上がり、伸び盛りの選手は年度末に少し多く伸びます。経験がたまっている選手ほど、覚醒の前ぶれも出やすくなります（効果は1年ごとに薄れます）。</p>`, { note: `${list.length}人`, cls: 'small' }) : '';
+}
+
 /** 年度を締めたあとの記録（表彰・引退・決算） */
 function yearSummary(w: World): string {
   const off = w.offseason;
   if (!off) return '';
   const team = (id: number) => w.teams.find((t) => t.id === id);
-  const awards = ([0, 1] as const).map((lg) => `<h2>${LEAGUE_NAMES[lg]} 表彰</h2><div class="card"><table class="box">
+  const awards = ([0, 1] as const).map((lg) => fold(`awards${lg}`, `${LEAGUE_NAMES[lg]} 表彰`, `<table class="box">
     ${off.awards.filter((a) => a.league === lg).map((a) => `<tr class="${a.teamId === w.userTeamId ? 'mine' : ''}"><td class="tl small">${esc(a.title)}</td><td class="tl">${esc(a.playerName)} ${teamChip(team(a.teamId))}</td><td class="small">${esc(a.value)}</td></tr>`).join('')}
-  </table></div>`).join('');
+  </table>`)).join('');
   const mineRetired = off.retired.filter((r) => r.teamId === w.userTeamId);
   const ledger = (w.finance?.ledger ?? []).filter((x) => x.year === off.year);
   const net = ledger.reduce((s2, x) => s2 + x.amount, 0);
@@ -417,18 +426,18 @@ function yearSummary(w: World): string {
   const gRow = (g: (typeof kept)[number]) => `<tr><td class="tl">${esc(g.name)}</td><td>${Math.round(g.before)} → <b>${Math.round(g.after)}</b></td><td class="${diff(g) > 0 ? 'win' : 'lose'}">${diff(g) > 0 ? '+' : '−'}${Math.abs(diff(g))}</td></tr>`;
   const ups = kept.filter((g) => diff(g) > 0).sort((a, b) => diff(b) - diff(a)).slice(0, 8);
   const downs = kept.filter((g) => diff(g) < 0).sort((a, b) => diff(a) - diff(b)).slice(0, 5);
-  const report = kept.length ? `<h2>成長レポート（総合の変化）</h2><div class="card"><table class="box">
+  const report = kept.length ? fold('growth', `成長レポート（総合の変化）`, `<table class="box">
     <tr><th class="tl">伸びた選手</th><th>総合</th><th>変化</th></tr>${ups.map(gRow).join('') || '<tr><td class="tl muted" colspan="3">いません</td></tr>'}
-    <tr><th class="tl">落ちた選手</th><th>総合</th><th>変化</th></tr>${downs.map(gRow).join('') || '<tr><td class="tl muted" colspan="3">いません</td></tr>'}</table></div>` : '';
+    <tr><th class="tl">落ちた選手</th><th>総合</th><th>変化</th></tr>${downs.map(gRow).join('') || '<tr><td class="tl muted" colspan="3">いません</td></tr>'}</table>`, { open: true }) : '';
   const log = w.season.fanLog;
   const f = w.fans?.[w.userTeamId];
-  const fans = log && f && !off.firstYear ? `<h2>${off.year}年のファンの動き</h2><div class="card">${fanTable(log.from, [f.core, f.light], fanRows(log))}${log.partial ? '<p class="muted small">この年は、途中から記録しています。</p>' : ''}<p class="muted small">年度を締めるとき、ライト層の5%がコア層に移ります。コア層は、毎年3%が自然に離れます。</p></div>` : '';
-  return `${ownerResult(w)}${report}${fans}${awards}
-    ${off.fanLoss?.length ? `<h2>選手の扱いで離れたファン</h2><div class="card small">${off.fanLoss.map((x) => `<div>${esc(x.text)}：コア層 <span class="lose">−${x.lost.toLocaleString()}人</span></div>`).join('')}</div>` : ''}
-    <h2>引退</h2><div class="card small">${mineRetired.length ? mineRetired.map((r) => `<div>${esc(r.name)}（${r.age}歳・${esc(r.note)}）</div>`).join('') : '<p class="muted">自球団の引退選手はいません。</p>'}
-      <p class="muted">リーグ全体で${off.retired.length}人が引退しました。</p></div>
-    ${w.finance ? `<h2>${off.year}年の収支（${moneyLabel(net)}）</h2><div class="card"><table class="box">${ledger.map((x) => `<tr><td class="tl small">${esc(x.label)}</td><td class="${x.amount < 0 ? 'lose' : 'win'}" style="text-align:right;white-space:nowrap">${x.amount >= 0 ? '+' : ''}${moneyLabel(x.amount)}</td></tr>`).join('')}</table>
-      <p class="small">残高 <b>${moneyLabel(w.finance.balance)}</b></p></div>` : ''}`;
+  const fans = log && f && !off.firstYear ? fold('fanYear', `${off.year}年のファンの動き`, `${fanTable(log.from, [f.core, f.light], fanRows(log))}${log.partial ? '<p class="muted small">この年は、途中から記録しています。</p>' : ''}<p class="muted small">年度を締めるとき、ライト層の5%がコア層に移ります。コア層は、毎年3%が自然に離れます。</p>`) : '';
+  return `${ownerResult(w)}${report}${stageCard(w)}${fans}${awards}
+    ${off.fanLoss?.length ? fold('fanLoss', `選手の扱いで離れたファン`, `${off.fanLoss.map((x) => `<div>${esc(x.text)}：コア層 <span class="lose">−${x.lost.toLocaleString()}人</span></div>`).join('')}`, { cls: 'small' }) : ''}
+    ${fold('retire', `引退`, `${mineRetired.length ? mineRetired.map((r) => `<div>${esc(r.name)}（${r.age}歳・${esc(r.note)}）</div>`).join('') : '<p class="muted">自球団の引退選手はいません。</p>'}
+      <p class="muted">リーグ全体で${off.retired.length}人が引退しました。</p>`, { note: mineRetired.length ? `自球団${mineRetired.length}人` : '', cls: 'small' })}
+    ${w.finance ? fold('yearMoney', `${off.year}年の収支（${moneyLabel(net)}）`, `<table class="box">${ledger.map((x) => `<tr><td class="tl small">${esc(x.label)}</td><td class="${x.amount < 0 ? 'lose' : 'win'}" style="text-align:right;white-space:nowrap">${x.amount >= 0 ? '+' : ''}${moneyLabel(x.amount)}</td></tr>`).join('')}</table>
+      <p class="small">残高 <b>${moneyLabel(w.finance.balance)}</b></p>`) : ''}`;
 }
 
 /** 球団設立の年：開幕の前に、ドラフト → 戦力の整理 → キャンプ */
@@ -648,7 +657,7 @@ export function renderHome(el: HTMLElement): void {
 
     ${w.offseason ? '' : `${predictCard(w)}${w.season.finished ? predictResult(w) : ''}${ownerCard(w)}${monthlyCard(w)}`}
     ${hallDecision(w)}
-    ${w.offseason && !w.offseason.firstYear ? yearSummary(w) : w.season.postseason ? renderPostseason(w) : ''}
+    ${w.offseason && !w.offseason.firstYear ? yearSummary(w) : w.season.postseason ? renderPostseason(w) + stageCard(w) : ''}
 
     ${w.quickStart && w.offseason?.firstYear && w.draft?.phase === 'scouting' ? `
     <div class="card">
@@ -661,26 +670,24 @@ export function renderHome(el: HTMLElement): void {
     ${lastCard}
     ${omenCard(w)}${nearCard(w)}
 
-    <h2>${LEAGUE_NAMES[me.league]}${local.label ? ` ${local.label}` : ''}</h2>
-    <div class="card bc-standings"><table class="box">
+    ${fold('standings', `${LEAGUE_NAMES[me.league]}${local.label ? ` ${local.label}` : ''} 順位`, `<table class="box">
       <tr><th></th><th class="tl">球団</th><th>勝</th><th>敗</th><th>分</th><th>差</th></tr>
       ${table.map((r, i) => {
         const t = w.teams.find((x) => x.id === r.teamId)!;
         return `<tr class="${t.id === me.id ? 'mine' : ''}"><td class="bc-rank">${i + 1}</td><td class="tl"><span class="bc-bar" style="background:${t.colorMain}"></span>${esc(t.name)}</td><td>${r.w}</td><td>${r.l}</td><td>${r.t}</td><td>${i === 0 ? '-' : r.gb.toFixed(1)}</td></tr>`;
       }).join('')}
-    </table></div>
+    </table>`, { open: true, cls: 'bc-standings', note: `${myRow + 1}位` })}
 
-    ${leaders.length ? `<h2>チームの成績上位</h2>
-    <div class="tiles">${leaders.map((l) => `<div class="tile"><div class="tile-k">${l.label}</div><div class="tile-v">${l.value}</div><div class="small">${playerLink(l.player)}</div></div>`).join('')}</div>` : ''}
+    ${leaders.length ? fold('leaders', 'チームの成績上位', `<div class="tiles">${leaders.map((l) => `<div class="tile"><div class="tile-k">${l.label}</div><div class="tile-v">${l.value}</div><div class="small">${playerLink(l.player)}</div></div>`).join('')}</div>`) : ''}
 
     ${w.tenure?.warnings.length ? `<div class="card small" style="border-left:4px solid #ff5a5a"><b style="color:#ff7a7a">オーナーからの警告</b>${w.tenure.warnings.map((x) => `<p>${esc(x)}</p>`).join('')}</div>` : ''}
-    ${hot.length || cold.length || tired.length || hurt.length ? `<h2>選手の様子</h2><div class="card small">
+    ${hot.length || cold.length || tired.length || hurt.length ? fold('cond', `選手の様子`, `
       ${hot.length ? `<p><span class="cond cond-5">⬆ 絶好調</span>　${hot.map((p) => esc(fullName(p))).join('、')}</p>` : ''}
       ${cold.length ? `<p><span class="cond cond-1">⬇ 絶不調</span>　${cold.map((p) => esc(fullName(p))).join('、')}</p>` : ''}
       ${tired.length ? `<p><span class="lose">疲れ気味</span>　${tired.map((p) => esc(fullName(p))).join('、')}</p>` : ''}
       ${hurt.length ? `<p><span class="inj">故障</span>　${hurt.map((p) => `${esc(fullName(p))}（${esc(p.injury!.name)}・約${p.injury!.days}日）`).join('、')}</p>` : ''}
       <p class="muted">打順や一軍・二軍の入れ替えは「ロッカー」で変えられます。</p>
-    </div>` : ''}
+    `, { note: [hot.length ? `絶好調${hot.length}` : '', cold.length ? `絶不調${cold.length}` : '', tired.length ? `疲れ${tired.length}` : '', hurt.length ? `故障${hurt.length}` : ''].filter(Boolean).join('・'), cls: 'small' }) : ''}
 
     ${logs.length > 1 ? `<details class="card"><summary><b>最近の結果（一軍）</b></summary><table class="box">
       ${logs.slice(0, 15).map((g) => {

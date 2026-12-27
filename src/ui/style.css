@@ -830,3 +830,12 @@ body.has-bgm .lv:not(.pp-over):not(.bf-over):not(.sk-over):not(.mo-over) .lv-in 
 .wc-title { font-size: 14px; margin: 10px 0 6px; color: var(--gold); }
 .wc-table tr.wc-line td { border-bottom: 2px solid var(--gold); }
 .hs-po { background: var(--gold); color: #1a1300; font-size: 11px; }
+
+/* 折りたためる欄 */
+.fold { padding: 0; }
+.fold > summary { padding: 13px 12px; }
+.fold > summary > b { font-size: 15px; }
+.fold-note { margin-left: 10px; font-size: 12px; color: var(--muted); }
+.fold-body { padding: 0 12px 12px; }
+.fold.bc-standings > .fold-body { padding: 0 4px 4px; }
+.fold .tiles { margin-bottom: 0; }

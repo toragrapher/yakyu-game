@@ -13,6 +13,7 @@ import { summaryFor } from '../sim/summary';
 import type { GameResult, GameTeam } from '../sim/types';
 import type { Player } from '../types';
 import { coverInjuries } from '../injury';
+import { noteStageChampion, noteStageGame } from '../stage';
 import { afterFirstTeamGame, applyGameLoad, passDays } from './advance';
 import { addDays, daysBetween, monthOf } from './dates';
 import { hasDivisions, qualifiers } from './divisions';
@@ -185,6 +186,7 @@ export function advancePostseasonDay(w: World): PostDayOutcome | null {
     if (!ga || !gh) continue;
     const r = simulateGame(rng, ga, gh, { dh, month: monthOf(date), night: true, level: w.season.level, record: away.id === w.userTeamId || home.id === w.userTeamId });
     applyGameLoad(w, r, date, players);
+    noteStageGame(w, r, players);
     afterFirstTeamGame(w, r, date, 'ポストシーズン ');
     const winnerId = r.tie ? null : r.score[1] > r.score[0] ? home.id : away.id;
     if (winnerId != null) sr.wins[sr.teams.indexOf(winnerId)]++;
@@ -214,6 +216,7 @@ function onSeriesEnd(w: World, sr: Series, date: string): void {
     ps.championId = winner;
     ps.finished = true;
     w.season.news.unshift({ date, text: `${name(winner)}が${POSTSEASON_NAMES.championship}を制し、日本一になりました` });
+    noteStageChampion(w, winner, date);
     return;
   }
   const lg = sr.key === 'L0' ? 0 : 1;

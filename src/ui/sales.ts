@@ -1,4 +1,5 @@
 // 球団の「営業」のタブ：収入の内訳、契約、年間シートとファンクラブ、イベント・広告・地域活動、人気選手
+import { fold } from './fold';
 import { ACADEMY, AD, EVENT_MONTHS, EVENTS, LOCAL, NAMING, PRICE_NAME, SHARE, TV, type EventKey, type PriceKey, type TvKind } from '../config/revenue';
 import { availableFunds } from '../core/finance';
 import { fameGoods, fameOf, fameStars } from '../core/fame';
@@ -109,13 +110,13 @@ export function renderSalesTab(w: World): string {
       <p class="muted small">年度を締めるときに受け取ります。ほかに、順位・ポストシーズン・スター選手の上乗せがあります。${share ? `<b>リーグ分配金</b>は、ファンの多い球団が出し合い（1球団 最大${moneyLabel(SHARE.cap)}）、少ない球団に配るお金です。どの球団も同じ決まりです。` : ''}</p>
       <p class="small">ファン：コア層 <b>${f.core.toLocaleString()}人</b>・ライト層 <b>${f.light.toLocaleString()}人</b></p>
       <p class="muted small">年度を締めるとき、ライト層は「人気の土台」（今は${(f.base ?? INITIAL_LIGHT_FANS).toLocaleString()}人）へ近づきます。土台は、その年の人気に合わせて少しずつ動きます。勝ち続けるほど、増えたファンが残ります。</p></div>
-    ${w.season.fanLog && !w.offseason?.firstYear ? `<h2>ファンの動き（${w.season.year}年）</h2><div class="card">${fanTable(w.season.fanLog.from, [f.core, f.light], fanRows(w.season.fanLog))}${w.season.fanLog.partial ? '<p class="muted small">この年は、途中から記録しています。</p>' : ''}${w.offseason ? '' : `<p class="muted small">年度を締めるとき、ライト層からコア層へ約${moveForecast(w).toLocaleString()}人が移る見込みです。</p>`}</div>` : ''}
+    ${w.season.fanLog && !w.offseason?.firstYear ? fold('fanLog', `ファンの動き（${w.season.year}年）`, `${fanTable(w.season.fanLog.from, [f.core, f.light], fanRows(w.season.fanLog))}${w.season.fanLog.partial ? '<p class="muted small">この年は、途中から記録しています。</p>' : ''}${w.offseason ? '' : `<p class="muted small">年度を締めるとき、ライト層からコア層へ約${moveForecast(w).toLocaleString()}人が移る見込みです。</p>`}`) : ''}
     ${wait.length ? `<div class="card rq-card"><b>${wait.join('と')}の契約を選べます</b><p class="small">選ばないまま開幕すると、1年だけの「おまかせ」の契約になります（額は少し下がります）。</p></div>` : ''}
     <h2 id="ot-contract">契約</h2>${contracts(w)}
     <h2 id="ot-fans">年間シートとファンクラブ</h2>${prices(w)}
     <h2>イベント試合の予定</h2>${promo(w)}
-    <h2>人気選手とグッズ</h2><div class="card"><p class="small">人気選手が多いほど、グッズ・飲食が売れます。今の売上は、リーグの平均より<b class="${g < 0 ? 'lose' : 'win'}">${g >= 0 ? '+' : '−'}${Math.abs(g)}%</b>です。活躍や月間MVPで人気が上がり、選手を出すと、その分の売上がなくなります。</p>
-      ${top.map((p, i) => `<div class="prow"><b class="sl-no">${i + 1}</b>${faceOf(p)}<div class="grow"><b>${playerLink(p)}</b> <span class="muted small">${posShort(p)} ${p.age}歳</span><div>${starsOf(p)}</div></div></div>`).join('')}</div>`;
+    ${fold('fame', `人気選手とグッズ`, `<p class="small">人気選手が多いほど、グッズ・飲食が売れます。今の売上は、リーグの平均より<b class="${g < 0 ? 'lose' : 'win'}">${g >= 0 ? '+' : '−'}${Math.abs(g)}%</b>です。活躍や月間MVPで人気が上がり、選手を出すと、その分の売上がなくなります。</p>
+      ${top.map((p, i) => `<div class="prow"><b class="sl-no">${i + 1}</b>${faceOf(p)}<div class="grow"><b>${playerLink(p)}</b> <span class="muted small">${posShort(p)} ${p.age}歳</span><div>${starsOf(p)}</div></div></div>`).join('')}`, { note: `売上 ${g >= 0 ? '+' : '−'}${Math.abs(g)}%` })}`;
 }
 
 export function bindSalesTab(el: HTMLElement, w: World): void {

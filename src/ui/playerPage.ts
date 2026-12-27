@@ -1,5 +1,6 @@
 // 選手のページ：顔・能力・契約・年度別成績・タイトル・移籍の歩み。顔や名前（data-player）を押すか、選手の行を長押し（longPress.ts）すると、どの画面からでも開く
 import { adaptLabel, fitNotes } from '../core/awakening';
+import { stageWord } from '../core/stage';
 import { careerOf, batOf, pitchOf } from '../core/career';
 import { dealLabel } from '../core/deal';
 import { fullName, handLabel, POS_LABEL, ROLE_LABEL, salaryLabel } from '../core/labels';
@@ -74,6 +75,7 @@ export function showPlayer(id: number): void {
       <p class="small">年俸 <b>${salaryLabel(p.salary)}</b>${p.contract === 'ikusei' ? '（育成）' : ''}${dealLabel(w, p) ? `　契約：<b>${dealLabel(w, p)}</b>` : ''}${p.injury ? `　<span class="inj">${esc(p.injury.name)}（約${p.injury.days}日）</span>` : ''}</p>
       ${p.teamId != null ? `<p class="small">人気 ${starsOf(p)}${p.stars?.length ? `　オールスター ${p.stars.length}回（最近は${p.stars.at(-1)}年）` : ''}</p>` : ''}
       ${mine && p.incentive ? `<p class="small">出来高：${incentiveText(w, p)}で ${moneyLabel(p.incentive.amount)}（${p.incentive.until}年まで。今年は${incentiveNow(w, p)}${INCENTIVES[p.incentive.kind].unit}）</p>` : ''}${mine && p.retiring ? '<p class="small"><b>今季限りでの引退を表明しています</b></p>' : ''}
+      ${mine && stageWord(p) ? `<p class="small">大舞台の経験 <b>${stageWord(p)}</b>${p.stage!.y === w.season.year && p.stage!.g ? `（今年のポストシーズン ${p.stage!.g}試合）` : ''}</p>` : ''}
       ${mine && p.adapt ? `<p class="small ${p.adapt.kind === 'bloom' ? 'up' : 'down'}">${esc(adaptLabel(p))}</p>` : ''}${mine && p.omen ? `<p class="small">${esc(p.omen.say)}</p>` : ''}
       ${mine ? promoteBox(w, p) : fitHtml(w, p)}
       ${free.length ? `<label class="small">背番号 <select id="pp-no">${free.map((n) => `<option value="${n}" ${n === p.no ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}</div>` : ''}

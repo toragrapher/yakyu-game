@@ -4,6 +4,7 @@ import { CONTRACT } from '../config/contract';
 import { ROSTER_LIMIT } from '../config/league';
 import { annualCosts, availableFunds, expectedIncome, OFF_SEASON, BEFORE_OPENING, payroll, remainingPayroll } from '../core/finance';
 import { dealLabel } from '../core/deal';
+import { fold } from './fold';
 import { fullName, POS_LABEL, ROLE_LABEL } from '../core/labels';
 import { minOffer, usage } from '../core/offseason/contract';
 import { bindMarketPhase, renderMarketPhase } from './fa';
@@ -94,14 +95,13 @@ function gateSection(w: World): string {
   const editable = canChangePrices(w);
   const fans = fansOf(w, w.userTeamId);
   return `
-    <h2>ファンと観客（${w.season.year}年）</h2>
-    <div class="card small">
+    ${fold('gate', `ファンと観客（${w.season.year}年）`, `
       <div>ファン：コア層 <b>${fans.core.toLocaleString()}人</b>・ライト層 <b>${fans.light.toLocaleString()}人</b></div>
       ${g ? `<div>ホームゲーム ${g.games}試合・平均観客 <b>${Math.round(g.attendance / g.games).toLocaleString()}人</b></div>
       <div>入場料 ${moneyLabel(g.ticket)}・グッズ飲食 ${moneyLabel(g.goods)}・試合運営 −${moneyLabel(g.cost)}（純損益 ${moneyLabel(g.ticket + g.goods - g.cost)}）</div>
       <table class="box" style="margin-top:6px"><tr><th class="tl">席種</th><th>座席数</th><th>平均の入り</th></tr>
       ${seatsOf(w, w.userTeamId).map((x) => `<tr><td class="tl">${x.name}</td><td>${x.capacity.toLocaleString()}</td><td>${Math.round(g.seats[x.key] / g.games).toLocaleString()}（${Math.round((g.seats[x.key] / g.games / x.capacity) * 100)}%）</td></tr>`).join('')}</table>` : '<div class="muted">まだホームゲームがありません。</div>'}
-    </div>
+    `, { cls: 'small' })}
     <h2 id="ot-ticket">チケットの値段</h2>
     <div class="card small">
       <p class="muted">値段を変えられるのは<b>年に1回、シーズンが始まる前だけ</b>です。値上げすると売上は増えますが、ライト層が来なくなり、数年後のコア層とグッズ収入が減ることがあります。</p>
@@ -120,10 +120,10 @@ function monthSection(w: World): string {
   const name = (m: number) => (m === BEFORE_OPENING ? '開幕前' : m === OFF_SEASON ? '年度末' : `${m}月`);
   const row = (label: string, x: { game: number; salary: number; other: number }) => `<tr><td class="tl">${label}</td><td>${signed(x.game)}</td><td>${signed(x.salary)}</td><td>${signed(x.other)}</td><td><b>${signed(x.game + x.salary + x.other)}</b></td></tr>`;
   const total = ms.reduce((a, x) => ({ game: a.game + x.game, salary: a.salary + x.salary, other: a.other + x.other }), { game: 0, salary: 0, other: 0 });
-  return `<h2>${w.season.year}年 月ごとの収支</h2><div class="card"><table class="box">
+  return fold('months', `${w.season.year}年 月ごとの収支`, `<table class="box">
     <tr><th class="tl">月</th><th>試合</th><th>年俸</th><th>そのほか</th><th>合計</th></tr>
     ${ms.map((x) => row(name(x.m), x)).join('')}${row('計', total)}</table>
-    <p class="muted small">年俸は「何月分」の月に入れています。</p></div>`;
+    <p class="muted small">年俸は「何月分」の月に入れています。</p>`, { note: `計 ${signed(total.game + total.salary + total.other)}` });
 }
 
 let allGames = false;
@@ -132,12 +132,13 @@ function gameMoneySection(w: World): string {
   const list = (w.season.gameMoney ?? []).slice().reverse();
   if (!list.length) return '';
   const shown = allGames ? list : list.slice(0, 10);
-  return `<h2>試合ごとの精算</h2><div class="card"><table class="box gm-table">
+  const last = list[0];
+  return fold('games', `試合ごとの精算`, `<table class="box gm-table">
     <tr><th class="tl">試合</th><th>入場料</th><th>グッズ</th><th>運営</th><th>損益</th></tr>
     ${shown.map((g) => `<tr><td class="tl">${Number(g.date.slice(5, 7))}/${Number(g.date.slice(8))} <span class="muted small">${g.home ? '本' : 'ビ'}${g.post ? '・PS' : ''}</span> ${esc(w.teams.find((t) => t.id === g.opponentId)?.shortName ?? '')}</td>
       <td>${g.home ? moneyShort(g.ticket) : '-'}</td><td>${moneyShort(g.goods)}</td><td>${g.home ? `−${moneyShort(g.cost)}` : '-'}</td><td><b>${signed(g.ticket + g.goods - g.cost)}</b></td></tr>`).join('')}</table>
     <p class="muted small">本＝ホーム、ビ＝ビジター（応援に来たファンのグッズ収入だけ）、PS＝ポストシーズン。グッズはホームでは飲食を含みます。イベント試合の費用は、運営に入れています。</p>
-    ${list.length > 10 ? `<button class="sub" id="gm-all" style="width:100%">${allGames ? '最近の10試合だけ見る' : `すべて見る（${list.length}試合）`}</button>` : ''}</div>`;
+    ${list.length > 10 ? `<button class="sub" id="gm-all" style="width:100%">${allGames ? '最近の10試合だけ見る' : `すべて見る（${list.length}試合）`}</button>` : ''}`, { note: `直近 ${signed(last.ticket + last.goods - last.cost)}` });
 }
 
 export function renderMoneyTab(w: World): string {
@@ -162,9 +163,9 @@ export function renderMoneyTab(w: World): string {
     ${years.map((y) => {
       const items = f.ledger.filter((x) => x.year === y);
       const sum = items.reduce((s, x) => s + x.amount, 0);
-      return `<h2>${y}年の収支（${moneyLabel(sum)}）</h2><div class="card"><table class="box">
+      return fold(`ledger${y}`, `${y}年の収支（${moneyLabel(sum)}）`, `<table class="box">
         ${items.map((x) => `<tr><td class="tl small">${esc(x.label)}</td><td class="${x.amount < 0 ? 'lose' : 'win'}" style="text-align:right;white-space:nowrap">${x.amount >= 0 ? '+' : ''}${moneyLabel(x.amount)}</td></tr>`).join('')}
-      </table></div>`;
+      </table>`);
     }).join('')}`;
 }
 

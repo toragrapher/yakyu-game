@@ -15,6 +15,7 @@ import './ui/style.css';
 import { scheduleSave } from './save/autosave';
 import { listSaves } from './save/db';
 import { registerServiceWorker } from './pwa';
+import { installFold } from './ui/fold';
 import { bgmBase, installBgm, showBgmButton } from './ui/bgm';
 import { draftMeeting } from './core/draft';
 import { installLongPress } from './ui/longPress';
@@ -116,4 +117,5 @@ void boot();
 
 installLongPress();
 installBgm();
+installFold();
 registerServiceWorker();

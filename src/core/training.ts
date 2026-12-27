@@ -16,6 +16,7 @@ import { facilityGrowth } from './facilities';
 
 export { ABILITY_NAME } from './abilities';
 import { NameRegistry } from './names';
+import { stageGrowth } from './stage';
 import { Rng } from './rng';
 import type { Coach, World } from './season/types';
 import type { Player } from './types';
@@ -127,7 +128,7 @@ export function coachFactor(w: World, p: Player, key: AbilityKey): number {
 /** 年度末の伸びの倍率（施設・コーチ・強化指定） */
 export function growthBoost(w: World, p: Player, key: AbilityKey): number {
   const months = clubOf(w, p.teamId)?.focusMonths?.[p.id] ?? 0;
-  return facilityGrowth(w, p) * coachFactor(w, p, key) * (1 + FOCUS_YEARLY * Math.min(1, months / FOCUS_FULL_MONTHS));
+  return stageGrowth(w, p) * facilityGrowth(w, p) * coachFactor(w, p, key) * (1 + FOCUS_YEARLY * Math.min(1, months / FOCUS_FULL_MONTHS));
 }
 
 // ---------- 強化指定選手 ----------
