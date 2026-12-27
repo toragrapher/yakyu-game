@@ -38,12 +38,14 @@ export function rivalReport(w: World, p: Player): ScoutReport {
 }
 
 /** 選手の価値（点）：今の力、若ければ将来性、年齢、年俸の割高・割安 */
-export function tradeValue(p: Player, year?: number): number {
+export const tradeValue = (p: Player, year?: number): number => valueAt(p, overall(p), potentialOverall(p), year);
+/** 今の力と将来性が now・pot だった場合の価値（見えている幅から見積もるときにも使う） */
+export function valueAt(p: Player, now: number, pot: number, year?: number): number {
   const youth = TRADE_YOUTH.find(([age]) => p.age <= age)?.[1] ?? 0;
-  const eff = overall(p) * (1 - youth) + potentialOverall(p) * youth;
+  const eff = now * (1 - youth) + pot * youth;
   const base = 100 * Math.exp((eff - TRADE_PIVOT) / TRADE_SCALE) * TRADE_AGE.find(([age]) => p.age <= age)![1] * (p.foreign ? TRADE_FOREIGN_FACTOR : 1);
   // 相場より高い年俸は重荷。安ければ少しだけ得
-  const over = ((p.salary - salaryFor(p)) / 10000) * TRADE_POINTS_PER_OKU;
+  const over = ((p.salary - salaryFor(p, now)) / 10000) * TRADE_POINTS_PER_OKU;
   // 割高な複数年契約は、残りが長いほど重い
   const long = p.deal && year ? 1 + DEAL_TRADE_WEIGHT * Math.max(0, p.deal.until - year) : 1;
   return base - (over > 0 ? over * long : Math.max(over * 0.5, -base * 0.3));
@@ -76,7 +78,7 @@ export function tradeBlocked(w: World, p: Player): string | null {
 }
 
 /** 出し入れの後に、試合が組めなくなるほど減るポジションがあれば、その名前（支配下＋育成で数える） */
-function tooThin(w: World, teamId: number, out: Player[], inn: Player[]): string | null {
+export function tooThin(w: World, teamId: number, out: Player[], inn: Player[]): string | null {
   const g = (p: Player) => (p.mainPos === 'P' ? 'P' : p.mainPos === 'C' ? 'C' : 'F') as 'P' | 'C' | 'F';
   const all = w.players.filter((p) => p.teamId === teamId && !p.retired);
   for (const [k, label] of [['P', '投手'], ['C', '捕手'], ['F', '野手']] as const) {
@@ -99,11 +101,20 @@ export interface TradePlan {
 
 const byIds = (w: World, ids: number[]) => ids.map((id) => w.players.find((p) => p.id === id)).filter((p): p is Player => !!p);
 
+/** 相手が、もらう選手1人をどれだけの価値と見るか（補強したいポジションは高く、枠を使う分は引く） */
+export const askValue = (p: Player, need: number, year: number): number => { const v = tradeValue(p, year); return v * (v > 0 ? need : 1) - TRADE_SLOT_COST; };
+/** 相手が、出す選手1人をどれだけの価値と見るか */
+export const outValue = (v: number) => Math.max(5, v);
+/** 球団の中心選手（出してもらうには、高い見返りがいる） */
+export const corePlayers = (w: World, teamId: number): Player[] => rosterOf(w, teamId).sort((a, b) => overall(b) - overall(a)).slice(0, TRADE_CORE_PLAYERS);
+/** 離脱が長く、受け取ってもらえない選手か */
+export const tooHurt = (p: Player) => (p.injury?.days ?? 0) > TRADE_INJURY_LIMIT;
+
 /** 相手球団の判断：応じるなら null、断るなら理由 */
 export function aiJudge(w: World, plan: TradePlan): string | null {
   const give = byIds(w, plan.give);
   const get = byIds(w, plan.get);
-  const hurt = give.find((p) => (p.injury?.days ?? 0) > TRADE_INJURY_LIMIT);
+  const hurt = give.find(tooHurt);
   if (hurt) return `${fullName(hurt)}は離脱が長く、受け入れられません`;
   const thin = tooThin(w, plan.teamId, get, give);
   if (thin) return `${thin}の人数が足りなくなるので、応じられません`;
@@ -111,9 +122,9 @@ export function aiJudge(w: World, plan: TradePlan): string | null {
   const cost = give.reduce((s, p) => s + p.salary, 0) - get.reduce((s, p) => s + p.salary, 0) - plan.cash;
   if (cost > 0 && cost > Math.max(0, availableFunds(w, plan.teamId))) return '年俸の負担が増えすぎるので、応じられません';
   const cash = (plan.cash / 10000) * TRADE_POINTS_PER_OKU;
-  const income = give.reduce((s, p) => s + tradeValue(p, nextYear(w)) * (tradeValue(p, nextYear(w)) > 0 ? teamNeed(w, plan.teamId, tradeGroup(p)) : 1) - TRADE_SLOT_COST, 0) + cash;
-  const outgo = get.reduce((s, p) => s + Math.max(5, tradeValue(p, nextYear(w))), 0);
-  const core = rosterOf(w, plan.teamId).sort((a, b) => overall(b) - overall(a)).slice(0, TRADE_CORE_PLAYERS);
+  const income = give.reduce((s, p) => s + askValue(p, teamNeed(w, plan.teamId, tradeGroup(p)), nextYear(w)), 0) + cash;
+  const outgo = get.reduce((s, p) => s + outValue(tradeValue(p, nextYear(w))), 0);
+  const core = corePlayers(w, plan.teamId);
   const star = get.find((p) => core.includes(p));
   const ratio = income / outgo;
   if (star && ratio < TRADE_CORE_ACCEPT) return `${fullName(star)}は球団の中心選手です。よほどの見返りがなければ出せません`;

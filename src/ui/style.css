@@ -385,7 +385,6 @@ button.bc-go { display: block; width: 100%; margin-top: 12px; padding: 14px 0; f
 
 /* トレード */
 .tr-pick { width: 26px; height: 26px; flex: none; }
-.tr-sum { position: sticky; top: var(--topbar, 0px); z-index: 3; }
 
 /* FA権の印 */
 .fa-mark { display: inline-block; padding: 0 5px; border-radius: 3px; background: var(--gold); color: #1a1300; font-size: 11px; font-weight: 700; }
@@ -747,3 +746,26 @@ body.has-bgm:not(.has-topbar) #app { padding-top: calc(env(safe-area-inset-top) 
 body.has-bgm .lv-in { padding-top: calc(env(safe-area-inset-top) + 42px); }
 body.has-bgm .lv:not(.pp-over):not(.bf-over):not(.sk-over):not(.mo-over) .lv-in { padding-top: calc(env(safe-area-inset-top) + 8px); }
 .lv-title { padding-right: 44px; min-height: 26px; }
+
+/* トレード：成立の見込みと損得の目盛り、探す条件 */
+.tr-ch { display: inline-block; padding: 1px 8px; border-radius: 9px; font-size: 12px; font-weight: 800; background: rgba(255,255,255,.12); color: var(--muted); }
+.tr-ch.hi { background: #1f9d55; color: #fff; }
+.tr-ch.mid { background: var(--gold); color: #1a1300; }
+.tr-fc { margin: 8px 0 10px; padding: 10px; background: rgba(0,0,0,.25); border-left: 3px solid var(--gold); }
+.tr-fc .tr-ch { font-size: 16px; padding: 3px 12px; border-radius: 14px; }
+.tr-bal { margin: 10px 0 8px; }
+.tr-bal-h { display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; color: var(--muted); }
+.tr-bal-h b { font-size: 14px; color: var(--text); }
+.tr-track { position: relative; height: 12px; margin-top: 5px; border-radius: 6px; background: linear-gradient(90deg, #2f6bff, #33415f 45%, #33415f 55%, #d99a00); }
+.tr-track i { position: absolute; top: 0; bottom: 0; }
+.tr-mid { left: 50%; width: 1px; background: rgba(255,255,255,.7); }
+.tr-band { background: rgba(255,255,255,.35); border-radius: 6px; max-width: 100%; }
+.tr-pin { width: 4px; margin-left: -2px; top: -4px !important; bottom: -4px !important; background: #fff; border-radius: 2px; box-shadow: 0 0 0 1px #000; }
+.tr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tr-grid select, .tr-grid input { display: block; width: 100%; margin-top: 2px; }
+.tr-full { grid-column: 1 / -1; }
+.tr-hope { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.tr-hope input { width: 22px; height: 22px; }
+.tr-cash { flex-wrap: nowrap; justify-content: space-between; margin-top: 6px; }
+.tr-cash b { flex: 1; text-align: center; }
+.tr-cash button { flex: none; padding: 10px 12px; white-space: nowrap; }

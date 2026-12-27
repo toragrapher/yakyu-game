@@ -43,3 +43,17 @@ export const SALE_OFFERS = 1;
 export const SALE_PRICE = 0.5;
 /** 移籍した選手の、新しい球団への愛着 */
 export const TRANSFER_ATTACHMENT = 40;
+
+// ---------- 成立の見込みと、損得の目安（画面用。2026-12-27 決定） ----------
+/** 見えている能力の幅の中で、本当の力がどこにあるかを何通り試すか */
+export const FORECAST_TRIALS = 200;
+/** 相手の年俸の負担が増えるとき、資金が足りる割合の目安（全球団の平均。どの球団が苦しいかは、画面に出さない） */
+export const FORECAST_FUNDS_OK = 0.62;
+/** 「見込みがある」とみなす割合（絞り込み用） */
+export const FORECAST_HOPE = 0.3;
+/** 損得の目安の言葉：自球団がもらう価値の割合（0.5が対等）が、この値までなら */
+export const BALANCE_WORDS: readonly [number, string][] = [[0.36, '相手にかなり有利'], [0.46, '相手に有利'], [0.54, 'ほぼ対等'], [0.64, '自球団に有利'], [1.01, '自球団にかなり有利']];
+/** 目盛りの両端 */
+export const BALANCE_RANGE: [number, number] = [0.2, 0.8];
+/** 相手の補強したいポジション・足りているポジションとして知らせる度合い */
+export const NEED_NOTE = { want: 1.08, enough: 0.95 } as const;
