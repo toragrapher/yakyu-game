@@ -253,6 +253,8 @@ export interface SeasonState {
 /** ドラフトの候補ごとのスカウト情報 */
 export interface ScoutInfo {
   visits: number;
+  /** アカデミー出身なら、その球団 */
+  academy?: number;
   /** 視察で見えた回数（能力ごと）と、最後の視察で見えた能力。記録がなければ、1回で全部見えていたころのセーブ */
   seen?: Record<string, number>;
   last?: string[];
@@ -459,8 +461,23 @@ export interface OffseasonState {
   active?: ActiveDraftState;
   /** 選手の扱いで離れたコア層のファン */
   fanLoss?: { text: string; lost: number }[];
+  /** 秋の教育リーグ：選んだ選手と、終わった後の結果（results は自球団だけ。tired は開幕に出遅れる選手） */
+  autumnPicks?: number[];
+  autumn?: { results: AutumnResult[]; tired: { id: number; days: number }[]; shown?: boolean };
   /** オフの準備で、完了を押した項目 */
   done?: OffTodoKey[];
+}
+
+/** 秋の教育リーグの1人分の結果（up は伸びた能力） */
+export interface AutumnResult {
+  playerId: number;
+  teamId?: number;
+  name: string;
+  kind: 'normal' | 'big' | 'tired';
+  up: Record<string, number>;
+  before: number;
+  after: number;
+  days?: number;
 }
 
 /** 自球団のお金 */
@@ -616,6 +633,9 @@ export interface Promo {
   events: Partial<Record<number, EventKey>>;
   ad: number;
   local: number;
+  /** 少年野球アカデミーの段階と、年ごとの記録（年 → その年の段階） */
+  academy?: number;
+  academyLog?: Record<number, number>;
 }
 /** 自球団の契約と値段（until はその年まで） */
 export interface RevenueState {

@@ -807,3 +807,11 @@ body.has-bgm .lv:not(.pp-over):not(.bf-over):not(.sk-over):not(.mo-over) .lv-in 
 .ol-fa { background: var(--gold); }
 .ol-none { font-size: 11px; color: #ff7a7a; padding: 2px 3px; }
 .ol-worry { margin: 8px 0; padding: 6px 10px; font-size: 13px; border-left: 4px solid #ff7a7a; background: rgba(255, 122, 122, .1); }
+
+/* 秋の教育リーグ */
+.au-card { border-left: 4px solid var(--gold); }
+.au-word { font-weight: 900; font-style: italic; color: var(--gold); }
+.au-tired .au-word { color: #ff9a7a; }
+.au-big { border-color: var(--gold); box-shadow: 0 0 14px rgba(255, 197, 46, .35); }
+
+.ac-mark { display: inline-block; font-size: 11px; font-weight: 800; padding: 0 6px; border-radius: 3px; color: #0a1226; background: #4fd67a; white-space: nowrap; }

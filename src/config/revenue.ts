@@ -61,6 +61,16 @@ export const EVENT_MANY = { from: 4, rate: 0.85 } as const;
 export const AD = { cost: [0, 10000, 20000, 32000], light: [0, 1200, 2000, 2600] } as const;
 export const LOCAL = { cost: [0, 6000, 12000, 19000], core: [0, 100, 160, 210] } as const;
 export const PROMO_MAX = 3;
+/**
+ * 少年野球アカデミー（2026-12-27 決定）：0〜5段。段階ごとの年間の費用、毎月増えるコア層、
+ * 有望なドラフト候補の中に出る「アカデミー出身」の人数の平均。候補に出るのは、続けてから delay 年後
+ */
+export const ACADEMY = {
+  max: 5, delay: 3,
+  cost: [0, 2000, 4000, 7000, 11000, 16000], core: [0, 15, 30, 45, 65, 90], prospects: [0, 0.25, 0.5, 0.8, 1.15, 1.5],
+  /** アカデミー出身の選手：視察したのと同じだけ幅が狭い回数、入団したときの愛着、他球団が自分のアカデミーの選手を高く見る点 */
+  seen: 3, attachment: 75, aiBonus: 3,
+} as const;
 
 // ---------- 選手の人気 ----------
 export const FAME = {

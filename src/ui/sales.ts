@@ -1,12 +1,12 @@
 // 球団の「営業」のタブ：収入の内訳、契約、年間シートとファンクラブ、イベント・広告・地域活動、人気選手
-import { AD, EVENT_MONTHS, EVENTS, LOCAL, NAMING, PRICE_NAME, SHARE, TV, type EventKey, type PriceKey, type TvKind } from '../config/revenue';
+import { ACADEMY, AD, EVENT_MONTHS, EVENTS, LOCAL, NAMING, PRICE_NAME, SHARE, TV, type EventKey, type PriceKey, type TvKind } from '../config/revenue';
 import { availableFunds } from '../core/finance';
 import { fameGoods, fameOf, fameStars } from '../core/fame';
 import { fanRows } from '../core/fanLog';
 import { INITIAL_LIGHT_FANS } from '../config/gate';
 import { fansOf, moveForecast } from '../core/gate';
 import { fanTable } from './fanCard';
-import { autoPromo, canPlanMonth, canSetLevel, eventCost, eventPower, promoOf, setEvent, setLevel } from '../core/promo';
+import { academyFrom, autoPromo, canPlanMonth, canSetLevel, eventCost, eventPower, promoOf, setEvent, setLevel } from '../core/promo';
 import {
   chooseSponsor, chooseTv, currentNaming, currentSponsor, currentTv, leagueShare, namingOffers, pendingContracts, priceIncome, revenueItems, sellNaming, setPrice, sponsorOffers, tvIncome,
 } from '../core/revenue';
@@ -61,6 +61,20 @@ const effectText = (key: EventKey, k: number) => {
   return [`来場 +${Math.round(e.crowd * k * 100)}%`, e.goods ? `グッズ +${Math.round(e.goods * k * 100)}%` : '', e.light ? `ライト層 +${Math.round(e.light * k * 3).toLocaleString()}人` : '', e.core ? `コア層 +${Math.round(e.core * k * 3).toLocaleString()}人` : ''].filter(Boolean).join('・');
 };
 
+/** 少年野球アカデミーの欄 */
+function academy(w: World): string {
+  const lv = promoOf(w)?.academy ?? 0;
+  const from = academyFrom(w);
+  const year = nextYear(w);
+  const home = w.teams.find((t) => t.id === w.userTeamId)!.homePref;
+  const when = lv && !from ? `今の段階で始めると、最初の卒業生は${year + ACADEMY.delay}年のドラフトから出ます。` : from ? (from > year ? `最初の卒業生は${from}年のドラフトから出ます。` : '卒業生が、毎年のドラフト候補に出ています。') : `始めてから${ACADEMY.delay}年後のドラフトから、卒業生が出ます。`;
+  return `<div style="margin-bottom:10px"><b>少年野球アカデミー</b>
+      <div class="seg" style="margin:6px 0">${ACADEMY.cost.map((_, i) => `<button class="${i === lv ? 'on' : ''}" data-sl-level="academy:${i}" ${canSetLevel(w) ? '' : 'disabled'}>${i ? `${i}段` : 'なし'}</button>`).join('')}</div>
+      <p class="small">${lv ? `年${moneyLabel(ACADEMY.cost[lv])}・毎月 コア層が${ACADEMY.core[lv]}人増える・有望な卒業生が年に平均${ACADEMY.prospects[lv]}人` : '費用なし'}</p>
+      <p class="small">${when}</p>
+      <p class="muted small">${esc(home)}の子どもたちを育てます。卒業生はドラフトの有望な候補になり、初めから能力がくわしくわかります。指名して入団すると、愛着も高めです。ただし、ほかの球団も指名できます。</p></div>`;
+}
+
 function promo(w: World): string {
   const p = promoOf(w) ?? none;
   const can = EVENT_MONTHS.some((m) => canPlanMonth(w, m));
@@ -77,7 +91,7 @@ function promo(w: World): string {
       <div class="row small" style="justify-content:space-between;margin-top:8px"><span>イベントの費用（年）</span><b>${moneyLabel(eventCost(p))}</b></div>
       ${can ? '<button class="sub" id="sl-auto" style="width:100%;margin-top:6px">おまかせで組む</button>' : ''}</div>
     <h2>広告と地域とのつながり</h2><div class="card">
-      ${level('ad', '広告', '来年からの客足に効きます', AD.light, 'ライト層', AD.cost)}${level('local', '地域とのつながり', '学校訪問や野球教室。少しずつ、長く残ります', LOCAL.core, 'コア層', LOCAL.cost)}
+      ${level('ad', '広告', '来年からの客足に効きます', AD.light, 'ライト層', AD.cost)}${level('local', '地域とのつながり', '学校訪問や野球教室。少しずつ、長く残ります', LOCAL.core, 'コア層', LOCAL.cost)}${academy(w)}
       <p class="muted small">費用は年度を締めるときに払います。${canSetLevel(w) ? '' : '段階を変えられるのは、シーズンが始まる前だけです。'}</p></div>${offTodoBar(w, 'fans')}`;
 }
 
@@ -111,7 +125,7 @@ export function bindSalesTab(el: HTMLElement, w: World): void {
   on('[data-sl-sp]', (b) => { const i = Number(b.dataset.slSp); const o = sponsorOffers(w)[i]; if (confirm(`${o.name}と${o.years}年契約しますか？\n年${moneyLabel(o.base)}${o.bonus ? `・3位以内なら＋${moneyLabel(o.bonus)}` : ''}\n途中で変えることはできません。`)) done(chooseSponsor(w, i)); });
   on('[data-sl-nm]', (b) => { const i = Number(b.dataset.slNm); const o = namingOffers(w)[i]; if (confirm(`${o.name}に命名権を売りますか？（年${moneyLabel(o.yearly)}・${o.years}年契約）\n球場名がすぐに変わり、ファンが少し離れます。途中でやめることはできません。`)) done(sellNaming(w, i)); });
   on('[data-sl-price]', (b) => { const [k, v] = b.dataset.slPrice!.split(':'); done(setPrice(w, k as 'seat' | 'club', v as PriceKey)); });
-  on('[data-sl-level]', (b) => { const [k, v] = b.dataset.slLevel!.split(':'); done(setLevel(w, k as 'ad' | 'local', Number(v))); });
+  on('[data-sl-level]', (b) => { const [k, v] = b.dataset.slLevel!.split(':'); done(setLevel(w, k as 'ad' | 'local' | 'academy', Number(v))); });
   on('#sl-auto', () => { autoPromo(w); app.refresh(); });
   el.querySelectorAll<HTMLSelectElement>('[data-sl-ev]').forEach((s) => s.addEventListener('change', () => done(setEvent(w, Number(s.dataset.slEv), (s.value || null) as EventKey | null))));
 }

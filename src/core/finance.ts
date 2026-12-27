@@ -145,6 +145,7 @@ export function annualCosts(w: World, teamId = w.userTeamId): { label: string; a
     { label: '球団施設の運用費', amount: yearCost(w, 'facilityCost', facilityCost(w, teamId), teamId) },
     { label: '広告費', amount: promoCost(w, teamId).ad },
     { label: '地域活動費', amount: promoCost(w, teamId).local },
+    { label: '少年野球アカデミー', amount: promoCost(w, teamId).academy },
     { label: 'コーチの年俸', amount: coachCost(w, teamId) },
     { label: 'スカウトの年俸', amount: yearCost(w, 'scoutCost', scoutCost(w, teamId), teamId) },
     { label: '遠征費・事務費', amount: TRAVEL_OFFICE_COST },

@@ -8,7 +8,7 @@ export const OFF_TODOS: readonly { key: OffTodoKey; name: string }[] = [
   { key: 'coach', name: 'コーチの入れ替え' },
   { key: 'park', name: '球場の改修・新球場' },
   { key: 'contract', name: '放映権・スポンサー・命名権' },
-  { key: 'fans', name: '年間シート・会費・広告・地域活動' },
+  { key: 'fans', name: '年間シート・会費・広告・地域・アカデミー' },
   { key: 'ticket', name: 'チケットの値段' },
 ];
 

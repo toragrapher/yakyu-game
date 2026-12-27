@@ -1,6 +1,8 @@
 // ドラフト会議：候補の生成、スカウト（能力の幅）、1位の抽選、2位以降と育成の指名、入団
 import { POLICIES } from '../config/aiClub';
+import { ACADEMY } from '../config/revenue';
 import { clubPay } from './clubs';
+import { academyPower } from './promo';
 import { teamNeed, tradeGroup } from './trade';
 import {
   AI_EVAL_NOISE, AI_MIN_PICKS, AI_NEED_COUNT, AI_NEED_STRENGTH, AI_IKUSEI_PICKS_MAX, AI_REGULAR_PICKS, BID_CAUTION, BID_SPREAD, CANDIDATES_PER_TEAM, CAREER_MIX, DRAFT_POSITION_WEIGHTS,
@@ -43,6 +45,18 @@ export function ensureDraftCandidates(w: World): DraftState {
   return startDraft(w, first ? w.season.year - 1 : w.season.year, first);
 }
 
+/** 今年の候補に出る、アカデミー出身の選手の球団（1人につき1つ）。多すぎないよう、有望な候補の半分まで */
+function academyClubs(w: World, rng: Rng, year: number): number[] {
+  const out: number[] = [];
+  for (const t of w.teams) {
+    const n = ACADEMY.prospects[academyPower(w, t.id, year)];
+    if (!n) continue;
+    const got = Math.floor(n) + (rng.chance(n % 1) ? 1 : 0);
+    for (let i = 0; i < got; i++) out.push(t.id);
+  }
+  return rng.shuffle(out).slice(0, Math.floor((w.teams.length * PROSPECT_QUOTA.reduce((s, q) => s + q.perTeam, 0)) / 2));
+}
+
 /** ドラフト候補を作る（すでにその年の分があればそれを返す） */
 export function startDraft(w: World, year = w.season.year, firstYear = false): DraftState {
   if (w.draft && w.draft.year === year) return w.draft;
@@ -54,8 +68,11 @@ export function startDraft(w: World, year = w.season.year, firstYear = false): D
     // 有望な候補は決まった人数。並び順からは分からないように混ぜる
     const tiers = PROSPECT_QUOTA.flatMap((q) => Array.from({ length: Math.round(q.perTeam * w.teams.length) }, () => q.capShift));
     while (tiers.length < n) tiers.push(rng.weighted(PROSPECT_TIERS.map((t) => [t, t.weight] as const)).capShift);
+    // アカデミー出身：有望な候補のうちの何人かが、球団の地元の高校生になる（有望な候補の総数は変わらない）
+    const alumni = academyClubs(w, rng, year);
     for (const capShift of rng.shuffle(tiers)) {
-      const c = rng.weighted(CAREER_MIX.map((x) => [x, x.weight] as const));
+      const club = capShift > 0 ? alumni.pop() : undefined;
+      const c = club != null ? CAREER_MIX[0] : rng.weighted(CAREER_MIX.map((x) => [x, x.weight] as const));
       const slot = rng.weighted(DRAFT_POSITION_WEIGHTS);
       const [pos, role] = slot.startsWith('P:') ? ['P', slot.slice(2)] : [slot, undefined];
       const p = generatePlayer(rng, names, w.nextPlayerId++, {
@@ -64,13 +81,14 @@ export function startDraft(w: World, year = w.season.year, firstYear = false): D
       p.career = c.career;
       p.proYears = 0;
       p.draftTeamId = null;
+      if (club != null) p.birthPref = w.teams.find((t) => t.id === club)!.homePref;
       candidates.push(p);
       const offsets: Record<string, number> = {};
       for (const k of [...BAT_KEYS, ...PITCH_KEYS]) {
         offsets[k] = rng.next();
         offsets[`cap:${k}`] = rng.next();
       }
-      scout[p.id] = { visits: 0, offsets };
+      scout[p.id] = { visits: 0, offsets, ...(club != null ? { academy: club, ...(club === w.userTeamId ? { seen: academySeen(p) } : {}) } : {}) };
     }
     w.usedNames = names.toArray();
     // AI球団の指名数の目標
@@ -104,6 +122,12 @@ export function startDraft(w: World, year = w.season.year, firstYear = false): D
 export function seenCount(d: Pick<DraftState, 'scout'>, id: number, key: string): number {
   const s = d.scout[id];
   return s?.seen ? (s.seen[key] ?? 0) : (s?.visits ?? 0);
+}
+/** 自球団のアカデミー出身か（子どものころから見ているので、初めから能力の幅が狭い） */
+export const isAcademy = (w: World, d: Pick<DraftState, 'scout'>, id: number): boolean => d.scout[id]?.academy === w.userTeamId;
+/** 候補の「見えている」記録。自球団のアカデミー出身は、何回か視察したのと同じ */
+function academySeen(p: Player): Record<string, number> {
+  return Object.fromEntries((p.mainPos === 'P' ? PITCH_KEYS : BAT_KEYS).map((k) => [k, ACADEMY.seen]));
 }
 
 /** 能力の幅の大きさ（ポイント）。視察で見えた能力だけ狭くなる */
@@ -260,7 +284,7 @@ function aiRate(w: World, rng: Rng, teamId: number): { p: Player; v: number }[] 
   };
   const noise = AI_EVAL_NOISE * scoutWidthFactor(w, teamId);
   return available(w.draft!)
-    .map((p) => ({ p, v: overall(p) * (1 - policy.potential) + potentialOverall(p) * policy.potential + bonusOf(p) + rng.normal(0, noise) }))
+    .map((p) => ({ p, v: overall(p) * (1 - policy.potential) + potentialOverall(p) * policy.potential + bonusOf(p) + (w.draft!.scout[p.id]?.academy === teamId ? ACADEMY.aiBonus : 0) + rng.normal(0, noise) }))
     .sort((a, b) => b.v - a.v);
 }
 
@@ -550,8 +574,10 @@ function finishDraft(w: World): void {
     p.contract = pk.ikusei ? 'ikusei' : 'roster';
     p.salary = pk.salary;
     p.level = 'farm';
+    const home = d.scout[p.id]?.academy === pk.teamId;
+    if (home) p.attachment = Math.max(p.attachment, ACADEMY.attachment);
     w.players.push(p);
-    noteMove(w, p, pk.teamId, `${pk.ikusei ? '育成' : ''}${pk.round}位で入団`);
+    noteMove(w, p, pk.teamId, `${pk.ikusei ? '育成' : ''}${pk.round}位で入団${home ? '（アカデミー出身）' : ''}`);
     // シーズン後の入団なので、その年の年俸は0（翌年から全額）
     registerJoin(w, p.id, pk.teamId);
   }

@@ -4,7 +4,7 @@ import { MAX_IKUSEI_PICKS, MAX_REGULAR_PICKS, SCOUT_VISITS_PER_MONTH } from '../
 import { regionOf } from '../core/scouts';
 import { extraVisits } from '../core/facilities';
 import {
-  available, beginRound1, currentTeam, drawLottery, ensureDraftCandidates, passRound1, scoutReport, submitRound1, widthFactor, takeDraftEvents, userPass, userPick, visit,
+  available, isAcademy, beginRound1, currentTeam, drawLottery, ensureDraftCandidates, passRound1, scoutReport, submitRound1, widthFactor, takeDraftEvents, userPass, userPick, visit,
   visitedThisMonth, visitsLeftThisMonth, visitsOpen,
 } from '../core/draft';
 import type { World } from '../core/season/types';
@@ -49,7 +49,7 @@ function candidateRow(w: World, d: DraftState, p: Player, canPick: boolean): str
   const posL = p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos];
   return `<div class="prow">
     ${faceOf(p)}<div class="grow">
-      <div><b>${esc(fullName(p))}</b> <span class="muted small">${posL}｜${CAREER_LABEL[p.career]} ${p.age}歳｜${esc(p.birthPref)}${w.club?.scouts?.[regionOf(p.birthPref)] ? '（担当あり）' : ''}</span></div>
+      <div><b>${esc(fullName(p))}</b> <span class="muted small">${posL}｜${CAREER_LABEL[p.career]} ${p.age}歳｜${esc(p.birthPref)}${w.club?.scouts?.[regionOf(p.birthPref)] ? '（担当あり）' : ''}</span>${isAcademy(w, d, p.id) ? ' <span class="ac-mark">アカデミー出身</span>' : ''}</div>
       <div class="abil">${reportAbilities(rep)}</div>
       <div class="muted small">${visitNote(w, d, p.id)}</div>
     </div>

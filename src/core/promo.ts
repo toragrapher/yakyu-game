@@ -1,5 +1,6 @@
 // ファンづくり：イベント試合の年間の予定、広告、地域とのつながり（全球団同じ。他球団の分は画面に出さない）
-import { AD, EVENT_BEST, EVENT_GAMES, EVENT_MANY, EVENT_MONTHS, EVENT_REPEAT, EVENTS, LOCAL, PROMO_MAX, TV, type EventKey } from '../config/revenue';
+import { ACADEMY, AD, EVENT_BEST, EVENT_GAMES, EVENT_MANY, EVENT_MONTHS, EVENT_REPEAT, EVENTS, LOCAL, PROMO_MAX, TV, type EventKey } from '../config/revenue';
+import { POLICIES } from '../config/aiClub';
 import { noteFans } from './fanLog';
 import { availableFunds } from './finance';
 import { monthOf } from './season/dates';
@@ -46,14 +47,16 @@ export function monthlyPromo(w: World): void {
     const ad = AD.light[p?.ad ?? 0];
     const tv = t.id === w.userTeamId && w.revenue?.tv && w.revenue.tv.until >= w.season.year ? TV[w.revenue.tv.kind].light : 0;
     const local = LOCAL.core[p?.local ?? 0];
+    const academy = ACADEMY.core[p?.academy ?? 0];
     f.light += ad + tv;
-    f.core += local;
+    f.core += local + academy;
     noteFans(w, t.id, 'ad', 0, ad);
     noteFans(w, t.id, 'tv', 0, tv);
     noteFans(w, t.id, 'local', local, 0);
+    noteFans(w, t.id, 'academy', academy, 0);
   }
 }
-export const promoCost = (w: World, teamId: number) => ({ ad: AD.cost[promoOf(w, teamId)?.ad ?? 0], local: LOCAL.cost[promoOf(w, teamId)?.local ?? 0] });
+export const promoCost = (w: World, teamId: number) => ({ ad: AD.cost[promoOf(w, teamId)?.ad ?? 0], local: LOCAL.cost[promoOf(w, teamId)?.local ?? 0], academy: ACADEMY.cost[promoOf(w, teamId)?.academy ?? 0] });
 export const eventCost = (p: Promo | undefined) => EVENT_MONTHS.reduce((a, m) => a + (p?.events[m] ? EVENTS[p.events[m]!].cost : 0), 0);
 
 /** 予定を変えられる月か（まだ始まっていない月だけ） */
@@ -70,12 +73,12 @@ export function setEvent(w: World, month: number, key: EventKey | null): string 
 }
 /** 広告・地域活動の段階を変えられるのは、シーズンが始まる前だけ */
 export const canSetLevel = (w: World) => !!w.offseason || w.season.dayIndex === 0;
-export function setLevel(w: World, kind: 'ad' | 'local', level: number): string | null {
+export function setLevel(w: World, kind: 'ad' | 'local' | 'academy', level: number): string | null {
   if (!canSetLevel(w)) return '変えられるのは、シーズンが始まる前だけです';
   const p = ensurePromo(w, w.userTeamId);
-  const lv = Math.max(0, Math.min(PROMO_MAX, level));
-  const cost = (kind === 'ad' ? AD : LOCAL).cost;
-  if (cost[lv] - cost[p[kind]] > Math.max(0, availableFunds(w))) return '使える資金が足りません';
+  const lv = Math.max(0, Math.min(kind === 'academy' ? ACADEMY.max : PROMO_MAX, level));
+  const cost: readonly number[] = { ad: AD, local: LOCAL, academy: ACADEMY }[kind].cost;
+  if (cost[lv] - cost[p[kind] ?? 0] > Math.max(0, availableFunds(w))) return '使える資金が足りません';
   p[kind] = lv;
   return null;
 }
@@ -94,5 +97,38 @@ export function autoPromo(w: World): void {
 }
 /** 他球団の予定（開幕のとき） */
 export function aiPromo(w: World): void {
-  for (const t of w.teams) if (t.id !== w.userTeamId && w.clubs?.[t.id]) (w.promos ??= {})[t.id] = planFor(availableFunds(w, t.id));
+  for (const t of w.teams) if (t.id !== w.userTeamId && w.clubs?.[t.id]) {
+    const old = promoOf(w, t.id);
+    const funds = availableFunds(w, t.id);
+    (w.promos ??= {})[t.id] = { ...planFor(funds), academy: aiAcademy(w, t.id, old?.academy ?? 0, funds), ...(old?.academyLog ? { academyLog: old.academyLog } : {}) };
+  }
+}
+
+// ---------- 少年野球アカデミー ----------
+
+/** 他球団の段階：方針ごとの目標へ、余裕があれば1段ずつ上げ、苦しければ1段ずつ下げる */
+function aiAcademy(w: World, teamId: number, now: number, funds: number): number {
+  const goal = POLICIES[w.clubs![teamId].policy].academy;
+  if (funds < 0) return Math.max(0, now - 1);
+  return now < goal && funds > POLICIES[w.clubs![teamId].policy].reserve ? now + 1 : now;
+}
+
+/** 開幕のとき：その年の段階を記録する（ドラフトに効くのは何年か後） */
+export function logAcademy(w: World): void {
+  const year = w.season.year;
+  for (const t of w.teams) {
+    const p = promoOf(w, t.id);
+    if (!p || (!p.academy && !p.academyLog)) continue;
+    const log = (p.academyLog ??= {});
+    log[year] = p.academy ?? 0;
+    for (const y of Object.keys(log).map(Number)) if (y < year - ACADEMY.delay - 1) delete log[y];
+  }
+}
+/** その年のドラフトに効く段階（delay 年前の段階） */
+export const academyPower = (w: World, teamId: number, year: number): number => promoOf(w, teamId)?.academyLog?.[year - ACADEMY.delay] ?? 0;
+/** 最初の卒業生がドラフト候補に出る年（まだ何も続けていなければ null） */
+export function academyFrom(w: World): number | null {
+  const log = promoOf(w)?.academyLog ?? {};
+  const years = Object.keys(log).map(Number).filter((y) => log[y] > 0);
+  return years.length ? Math.min(...years) + ACADEMY.delay : null;
 }

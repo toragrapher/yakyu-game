@@ -35,7 +35,7 @@ function nowText(w: World, key: OffTodoKey): string {
   if (key === 'fans') {
     const p = promoOf(w);
     const lv = (n = 0) => (n ? `${n}段` : 'なし');
-    return `シート${PRICE_NAME[w.revenue?.seat ?? 'mid']}・会費${PRICE_NAME[w.revenue?.club ?? 'mid']}・広告${lv(p?.ad)}・地域${lv(p?.local)}`;
+    return `シート${PRICE_NAME[w.revenue?.seat ?? 'mid']}・会費${PRICE_NAME[w.revenue?.club ?? 'mid']}・広告${lv(p?.ad)}・地域${lv(p?.local)}・アカデミー${lv(p?.academy)}`;
   }
   const std = defaultPrices();
   const now = w.ticketPrices ?? std;

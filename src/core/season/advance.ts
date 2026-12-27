@@ -20,7 +20,7 @@ import { setLeagueLevel } from '../leagueLevel';
 import { noteFans, openFanLog } from '../fanLog';
 import { aiPromote } from '../ikusei';
 import { monthlyFame, refreshFame } from '../fame';
-import { aiPromo, eventOn, monthlyPromo } from '../promo';
+import { aiPromo, eventOn, logAcademy, monthlyPromo } from '../promo';
 import { announceRetirements, holdFarewell } from '../farewell';
 import { closeSeasonRequests, monthlyRequest, processRequests } from '../requests';
 import { monthlyAwakening } from '../awakening';
@@ -131,6 +131,7 @@ export function createWorld(seed: number, config: LeagueConfig, year: number, us
     openFanLog(w);
     setLeagueLevel(w);
     aiPromo(w);
+    logAcademy(w);
     chooseAiTactics(w, new Rng((seed ^ 0x7ac7) >>> 0));
     logOpening(w);
     makePredictions(w);

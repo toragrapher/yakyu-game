@@ -1,10 +1,10 @@
 // ファンの増減の記録（自球団だけ）：理由ごとに、コア層とライト層の人数を年ごとにためる
 import type { FanLog, Fans, World } from './season/types';
 
-export type FanCause = 'win' | 'lose' | 'event' | 'ad' | 'local' | 'tv' | 'farewell' | 'naming' | 'care' | 'price' | 'move' | 'recover' | 'excess' | 'decay';
+export type FanCause = 'win' | 'lose' | 'event' | 'ad' | 'local' | 'academy' | 'tv' | 'farewell' | 'naming' | 'care' | 'price' | 'move' | 'recover' | 'excess' | 'decay';
 /** 画面に出す順と名前 */
 export const FAN_CAUSES: readonly [FanCause, string][] = [
-  ['win', '試合に勝った'], ['lose', '試合に負けた'], ['event', 'イベント試合'], ['ad', '広告'], ['local', '地域とのつながり'], ['tv', '地元の局の放映'], ['farewell', '引退試合'],
+  ['win', '試合に勝った'], ['lose', '試合に負けた'], ['event', 'イベント試合'], ['ad', '広告'], ['local', '地域とのつながり'], ['academy', '少年野球アカデミー'], ['tv', '地元の局の放映'], ['farewell', '引退試合'],
   ['naming', '命名権を売った'], ['care', '選手の扱い'], ['price', '年間シート・会費の値段'],
   ['move', 'ライト層からコア層へ移った'], ['recover', '新しい年への期待で戻った'], ['excess', '増えすぎた分が離れた'], ['decay', 'コア層が自然に離れた'],
 ];

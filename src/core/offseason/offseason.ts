@@ -7,7 +7,7 @@ import { refreshFame } from '../fame';
 import { openFanLog } from '../fanLog';
 import { setLeagueLevel } from '../leagueLevel';
 import { openRivals } from '../rivalry';
-import { aiPromo } from '../promo';
+import { aiPromo, logAcademy } from '../promo';
 import { openRevenue, yearEndRevenue } from '../revenue';
 import { openParks } from '../ballpark';
 import { shouldRetire } from './retire';
@@ -59,6 +59,7 @@ import { chooseAiTactics } from '../tactics';
 import { refreshCoachPool, resetTrainingYear } from '../training';
 import { offer } from './contract';
 import { fanPenalty, yearEndFans } from '../gate';
+import { applyAutumnTired, runAutumn } from '../autumn';
 
 function withRng<T>(w: World, fn: (rng: Rng) => T): T {
   const rng = new Rng(0);
@@ -307,6 +308,8 @@ export function finishContracts(w: World): string | null {
       off.released.push({ name: fullName(p), teamId: w.userTeamId });
     }
   }
+  // 秋の教育リーグ：契約更改の間に選んだ若手の結果が出る
+  withRng(w, (rng) => runAutumn(w, rng));
   enterPhase(w, 'fa');
   withRng(w, (rng) => openFa(w, rng, declared));
   return null;
@@ -515,6 +518,7 @@ function opening(w: World): void {
   openRivals(w);
   refreshFame(w);
   aiPromo(w);
+  logAcademy(w);
   openingRequests(w, w.season.schedule.days[0].date);
   withRng(w, (rng) => chooseAiTactics(w, rng));
   logOpening(w);
@@ -553,6 +557,7 @@ export function startNextSeason(w: World): void {
     w.season = newSeason(rng, w.teams, w.players, w.config, year, prevSettings);
   });
   healOffseason(w);
+  applyAutumnTired(w, w.offseason?.autumn?.tired ?? []);
   resetFacilityYear(w);
   resetTrainingYear(w);
   startAiYear(w);

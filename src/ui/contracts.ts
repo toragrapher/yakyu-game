@@ -15,6 +15,7 @@ import { avg, era, holdPoints, ops, rate3 } from '../core/season/stats';
 import type { ContractTalk, PlayerSeason, World } from '../core/season/types';
 import type { Player } from '../core/types';
 import { app } from './app';
+import { autumnCard, autumnSkipOk, bindAutumn, showAutumn } from './autumn';
 import { abilityLine, esc, rankBadge } from './common';
 import { openingShortfall } from '../core/tryout';
 import { BULK_CUTS } from '../config/freeAgents';
@@ -188,7 +189,7 @@ export function renderContractTab(w: World): string {
         <p class="muted small">まだ決まっていない選手から、希望額の高い順に並んでいます。</p>
         <button id="ct-done" style="width:100%" ${pending.length ? 'disabled' : ''}>契約更改を終える</button>
       </div>
-      ${supportCard(w)}${pending.length ? bulkCard(w) : ''}
+      ${supportCard(w)}${autumnCard(w)}${pending.length ? bulkCard(w) : ''}
       <div class="card">${rows.map(({ c, p }) => {
         const val = offers.get(p.id) ?? c.wish;
         const status = c.status === 'agreed' ? `<span class="win">合意 ${moneyLabel(c.salary!)}</span>` : c.status === 'released' ? '<span class="lose">自由契約</span>' : c.status === 'left' ? `<span class="lose">${off.faInfo?.[p.id] ? 'FA宣言' : '決裂・退団'}</span>` : c.refused ? `<span class="lose">保留（${c.refused}回）</span>` : '';
@@ -237,6 +238,7 @@ export function renderContractTab(w: World): string {
 export function bindContractTab(el: HTMLElement, w: World): void {
   if (w.offseason?.phase === 'active') return bindMarketPhase(el, w);
   bindSupport(el, w);
+  bindAutumn(el, w);
   const on = (sel: string, ev: string, fn: (x: HTMLElement) => void) => el.querySelectorAll<HTMLElement>(sel).forEach((x) => x.addEventListener(ev, () => fn(x)));
   bindMoneyInputs(el);
   bindTerms(el, w);
@@ -285,9 +287,11 @@ export function bindContractTab(el: HTMLElement, w: World): void {
     app.refresh();
   });
   on('#ct-done', 'click', () => {
+    if (!autumnSkipOk(w)) return;
     const why = finishContracts(w);
     if (why) alert(why);
     app.refresh();
+    showAutumn(w);
   });
   on('[data-release]', 'click', (b) => {
     const p = w.players.find((x) => x.id === Number(b.dataset.release))!;
