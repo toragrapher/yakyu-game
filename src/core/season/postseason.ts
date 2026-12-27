@@ -3,8 +3,8 @@ import { rivalSeries } from '../rivalry';
 import { payMonthlySalary } from '../finance';
 import { LEAGUE_NAMES } from '../../config/league';
 import {
-  CHAMPIONSHIP, CHAMPIONSHIP_HOME_PATTERN, DAYS_BEFORE_POSTSEASON, DAYS_BETWEEN_STAGES, EARLY_STAGE,
-  FINAL_STAGE_ADVANTAGE, FINAL_STAGE_PLAIN, POSTSEASON_NAMES,
+  BRACKETS, CHAMPIONSHIP, CHAMPIONSHIP_HOME_PATTERN, DAYS_BEFORE_POSTSEASON, DAYS_BETWEEN_STAGES, EARLY_STAGE,
+  FINAL_STAGE_ADVANTAGE, FINAL_STAGE_PLAIN, POSTSEASON_NAMES, ROUNDS, type SeedRef,
 } from '../../config/postseason';
 import { fullName } from '../labels';
 import { Rng } from '../rng';
@@ -15,6 +15,7 @@ import type { Player } from '../types';
 import { coverInjuries } from '../injury';
 import { afterFirstTeamGame, applyGameLoad, passDays } from './advance';
 import { addDays, daysBetween, monthOf } from './dates';
+import { hasDivisions, qualifiers } from './divisions';
 import { makeGameTeam } from './gameTeam';
 import { standingsTable, winPct } from './standings';
 import type { PostseasonState, Series, World } from './types';
@@ -53,17 +54,37 @@ function makeLeagueSeries(w: World, lg: 0 | 1, higherIndex: number, lowerId: num
   };
 }
 
+/** 地区制の年：組み合わせ表の step 番目の段階を始める（prev は、前の段階の勝者。組の順） */
+function startRound(w: World, lg: 0 | 1, step: number, prev: number[], startDate: string): void {
+  const ps = w.season.postseason!;
+  const seeds = ps.seeds[lg];
+  const { round, pairs } = BRACKETS[seeds.length][step];
+  const rule = ROUNDS[round];
+  const team = (x: SeedRef) => (typeof x === 'number' ? seeds[x] : prev[Number(x.slice(1))]);
+  pairs.forEach(([a, b], slot) => {
+    const teams = [team(a), team(b)].sort((x, y) => seeds.indexOf(x) - seeds.indexOf(y)) as [number, number];
+    const sr: SeriesWithStart = {
+      key: lg === 0 ? 'L0' : 'L1', name: `${LEAGUE_NAMES[lg]} ${rule.name}`, teams, wins: [0, 0], advantage: 0,
+      winsNeeded: rule.winsNeeded, maxGames: rule.maxGames, games: [], winnerId: null, round, slot, startDate,
+    };
+    ps.series.push(sr);
+  });
+}
+
 /** レギュラーシーズン後に、ポストシーズンを始める */
 export function startPostseason(w: World): PostseasonState {
   const s = w.season;
   if (!s.finished) throw new Error('レギュラーシーズンが終わっていません');
   if (s.postseason) return s.postseason;
   const lastDate = s.schedule.days[s.schedule.days.length - 1].date;
-  const seeds: [number[], number[]] = [0, 1].map((lg) =>
+  const split = hasDivisions(w);
+  const order = split ? ([0, 1] as const).map((lg) => qualifiers(w, lg)) : [];
+  const seeds: [number[], number[]] = split ? [order[0].map((x) => x.teamId), order[1].map((x) => x.teamId)] : [0, 1].map((lg) =>
     standingsTable(w, 'first', lg as 0 | 1).slice(0, Math.max(1, w.config.postseason.teams[lg])).map((r) => r.teamId),
   ) as [number[], number[]];
   const ps: PostseasonState = {
     seeds,
+    ...(split ? { seedBy: [order[0].map((x) => x.name), order[1].map((x) => x.name)] as [string[], string[]] } : {}),
     ladder: [0, 0],
     leagueWinners: [null, null],
     series: [],
@@ -75,7 +96,8 @@ export function startPostseason(w: World): PostseasonState {
   const start = addDays(lastDate, DAYS_BEFORE_POSTSEASON);
   for (const lg of [0, 1] as const) {
     const n = seeds[lg].length;
-    if (n === 1) ps.leagueWinners[lg] = seeds[lg][0];
+    if (split) startRound(w, lg, 0, [], start);
+    else if (n === 1) ps.leagueWinners[lg] = seeds[lg][0];
     else {
       ps.ladder[lg] = n - 2;
       ps.series.push(makeLeagueSeries(w, lg, n - 2, seeds[lg][n - 1], start));
@@ -117,7 +139,10 @@ export function activeSeries(w: World): Series[] {
 function settle(sr: Series): void {
   if (sr.wins[0] >= sr.winsNeeded) sr.winnerId = sr.teams[0];
   else if (sr.wins[1] >= sr.winsNeeded) sr.winnerId = sr.teams[1];
-  else if (sr.games.length >= sr.maxGames) {
+  else if (sr.round) {
+    // 地区制の年：引き分けがあれば、決着がつくまで続ける
+    if (sr.games.length >= CHAMPIONSHIP_HARD_LIMIT) sr.winnerId = sr.wins[1] > sr.wins[0] ? sr.teams[1] : sr.teams[0];
+  } else if (sr.games.length >= sr.maxGames) {
     // リーグ内：決着がつかなければ上位の球団が勝ち抜け。優勝決定シリーズは決まるまで続ける
     if (sr.key !== 'C' || sr.games.length >= CHAMPIONSHIP_HARD_LIMIT) sr.winnerId = sr.wins[1] > sr.wins[0] ? sr.teams[1] : sr.teams[0];
   }
@@ -151,7 +176,7 @@ export function advancePostseasonDay(w: World): PostDayOutcome | null {
   for (const sr of active) {
     if (sr.startDate > date) continue;
     const gameNo = sr.games.length;
-    const homeIdx = sr.key === 'C' ? (CHAMPIONSHIP_HOME_PATTERN[gameNo] ?? 0) : 0;
+    const homeIdx = sr.key === 'C' ? (CHAMPIONSHIP_HOME_PATTERN[gameNo] ?? 0) : sr.round ? (ROUNDS[sr.round].home[gameNo] ?? 0) : 0;
     const home = teamById.get(sr.teams[homeIdx])!;
     const away = teamById.get(sr.teams[1 - homeIdx])!;
     const dh = w.config.dh[sr.key === 'C' ? home.league : sr.key === 'L0' ? 0 : 1];
@@ -192,6 +217,20 @@ function onSeriesEnd(w: World, sr: Series, date: string): void {
     return;
   }
   const lg = sr.key === 'L0' ? 0 : 1;
+  if (sr.round) {
+    // 地区制の年：同じ段階の全部の組が終わったら、次の段階へ
+    const same = ps.series.filter((x) => x.key === sr.key && x.round === sr.round);
+    if (same.some((x) => x.winnerId == null)) return;
+    if (sr.round === 'cs') {
+      ps.leagueWinners[lg] = winner;
+      w.season.news.unshift({ date, text: `${name(winner)}が${sr.name}を制しました` });
+      maybeStartChampionship(w, next);
+      return;
+    }
+    const step = BRACKETS[ps.seeds[lg].length].findIndex((x) => x.round === sr.round) + 1;
+    startRound(w, lg, step, same.sort((a, b) => a.slot! - b.slot!).map((x) => x.winnerId!), next);
+    return;
+  }
   const higherIndex = ps.seeds[lg].indexOf(sr.teams[0]);
   if (higherIndex === 0) {
     ps.leagueWinners[lg] = winner;

@@ -1,6 +1,7 @@
 // 因縁の対戦：優勝争い・逆転・FAの移籍・ポストシーズンから、特別な相手が生まれる（全球団同じ計算）
 import { RIVAL_EFFECT, RIVAL_HEAT as H, RIVAL_KEEP, RIVAL_LEVELS, RIVAL_NAMES } from '../config/festival';
 import { fullName } from './labels';
+import { divisionTables, hasDivisions } from './season/divisions';
 import { standingsTable } from './season/standings';
 import type { Rival, World } from './season/types';
 import type { GameResult } from './sim/types';
@@ -41,8 +42,9 @@ export function rivalGame(w: World, r: GameResult, date: string): void {
 /** 月が替わったとき：優勝争い */
 export function rivalMonth(w: World, date: string): void {
   if (Number(date.slice(5, 7)) < H.raceFrom) return;
-  for (const lg of [0, 1] as const) {
-    const [a, b] = standingsTable(w, 'first', lg);
+  // 地区制の年は、地区ごとの首位争い
+  const races = ([0, 1] as const).flatMap((lg) => (hasDivisions(w) ? divisionTables(w, 'first', lg).map((d) => d.rows) : [standingsTable(w, 'first', lg)]));
+  for (const [a, b] of races) {
     if (a && b && b.gb <= H.raceGap) addHeat(w, a.teamId, b.teamId, H.race, `${short(w, a.teamId)}と${short(w, b.teamId)}が首位を争った`, date);
   }
 }

@@ -34,7 +34,13 @@ export function renderPostseason(w: World): string {
   const champion = ps.championId != null ? w.teams.find((t) => t.id === ps.championId)! : null;
   const league = (lg: 0 | 1) => {
     const list = ps.series.filter((x) => x.key === (lg === 0 ? 'L0' : 'L1'));
-    const seeds = ps.seeds[lg].map((id, i) => `${i + 1}位 ${esc(w.teams.find((t) => t.id === id)!.shortName)}`).join('・');
+    const by = ps.seedBy?.[lg];
+    const seeds = by ? ps.seeds[lg].map((id, i) => `<div>第${i + 1}シード　<b>${esc(w.teams.find((t) => t.id === id)!.shortName)}</b>　${by[i]}</div>`).join('') : ps.seeds[lg].map((id, i) => `${i + 1}位 ${esc(w.teams.find((t) => t.id === id)!.shortName)}`).join('・');
+    if (by) {
+      const bye = ps.seeds[lg].filter((id) => !list.some((x) => x.round === list[0].round && x.teams.includes(id)));
+      return `<h2>${LEAGUE_NAMES[lg]} ${POSTSEASON_NAMES.league}</h2><div class="card small">${seeds}${bye.length ? `<p class="muted" style="margin:6px 0 0">${bye.map((id) => esc(w.teams.find((t) => t.id === id)!.shortName)).join('・')}は、最初の段階を免除されます。</p>` : ''}</div>
+        ${list.map((sr) => seriesCard(w, sr)).join('')}`;
+    }
     return `<h2>${LEAGUE_NAMES[lg]} ${POSTSEASON_NAMES.league}</h2>
       <p class="muted small">進出：${seeds}</p>
       ${list.length ? list.map((sr) => seriesCard(w, sr)).join('') : '<p class="small">1位が勝ち上がりです。</p>'}`;

@@ -198,6 +198,8 @@ export interface LeagueConfig {
     teams: [number, number];
     /** 1位のアドバンテージ（1勝分）の有無 */
     advantage: boolean;
+    /** 方式：wild は、地区優勝＋ワイルドカード（枠は球団数から自動で決まり、teams と advantage は使わない）。なければ、上位から順に進出 */
+    format?: 'wild';
   };
 }
 

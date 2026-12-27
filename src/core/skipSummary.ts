@@ -5,7 +5,7 @@ import { fanRows, type FanRow } from './fanLog';
 import { moveForecast } from './gate';
 import { waitingTalks } from './negotiation';
 import { overall } from './ratings';
-import { standingsTable } from './season/standings';
+import { shownRank } from './season/divisions';
 import type { FanLog, MonthMoney, Talk, World } from './season/types';
 
 export interface SkipStart {
@@ -30,7 +30,8 @@ export interface SkipStart {
 
 const sumMonths = (w: World): MonthMoney => Object.values(w.season.months ?? {}).reduce((a, m) => ({ game: a.game + m.game, salary: a.salary + m.salary, other: a.other + m.other }), { game: 0, salary: 0, other: 0 });
 const fansOfUser = (w: World): [number, number] => { const f = w.fans?.[w.userTeamId]; return f ? [f.core, f.light] : [0, 0]; };
-const table = (w: World) => standingsTable(w, 'first', w.teams.find((t) => t.id === w.userTeamId)!.league);
+/** 画面に出す順位表（地区制の年は、自球団の地区） */
+const table = (w: World) => shownRank(w, w.userTeamId).rows;
 
 /** 進む前に呼ぶ */
 export function startSkip(w: World): SkipStart {

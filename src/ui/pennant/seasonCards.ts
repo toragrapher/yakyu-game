@@ -5,6 +5,7 @@ import { allBonus, goalBonus, goalProgress, trustWord } from '../../core/owner';
 import { checkPredictions, predictedRank } from '../../core/predict';
 import { daysBetween } from '../../core/season/dates';
 import { currentDate } from '../../core/season/advance';
+import { hasDivisions } from '../../core/season/divisions';
 import { rankOfTeam, standingsTable } from '../../core/season/standings';
 import type { OwnerGoal, World } from '../../core/season/types';
 import { setStop, stopOn } from '../../core/stops';
@@ -20,7 +21,9 @@ function goalText(w: World, g: OwnerGoal): string {
     const lg = team(w, w.userTeamId)!.league;
     const n = w.teams.filter((t) => t.league === lg).length;
     const a = Math.ceil(n / 2);
-    return g.target === 1 ? 'リーグ1位になる' : g.target === a ? `Aクラス（${a}位以内）に入る` : g.target === n - 1 ? `最下位を避ける（${g.target}位以内）` : `${g.target}位以内に入る`;
+    // 地区制の年も、目標はリーグ全体の順位で決める
+    const all = hasDivisions(w) ? 'リーグ全体で' : '';
+    return g.target === 1 ? 'リーグ1位になる' : all + (g.target === a ? `Aクラス（${a}位以内）に入る` : g.target === n - 1 ? `最下位を避ける（${g.target}位以内）` : `${g.target}位以内に入る`);
   }
   if (g.kind === 'profit') return `年度末の残高を${moneyShort(g.target)}以上にする`;
   if (g.kind === 'fans') return g.target > (g.from ?? 0) ? `ファンを${man(g.target)}に増やす` : `ファンを${man(g.target)}より減らさない`;
@@ -55,7 +58,7 @@ export function predictCard(w: World): string {
   const ps = w.season.predictions;
   if (!ps || w.season.finished || daysBetween(w.season.schedule.days[0].date, currentDate(w)) > PREDICT_DAYS) return '';
   const lg = team(w, w.userTeamId)!.league;
-  return `<details class="card" ${w.season.dayIndex === 0 ? 'open' : ''}><summary><b>解説者の順位予想</b>　<span class="small">自球団の予想は <b class="hs-rank">${predictedRank(w, w.userTeamId)}位</b></span></summary>${predictTable(w, lg)}</details>`;
+  return `<details class="card" ${w.season.dayIndex === 0 ? 'open' : ''}><summary><b>解説者の順位予想</b>　<span class="small">自球団の予想は${hasDivisions(w) ? 'リーグ全体で' : ''} <b class="hs-rank">${predictedRank(w, w.userTeamId)}位</b></span></summary>${predictTable(w, lg)}</details>`;
 }
 
 /** 解説者の予想の表。real なら、実際の順位と並べて当たりに印を付ける */

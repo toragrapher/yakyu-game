@@ -8,6 +8,7 @@ import {
   DEFAULT_GAMES, INTERLEAGUE_START_RATIO, MAX_GAMES_PER_CARD, OPENING_MONTH, SEASON_END,
 } from '../../config/league';
 import { ALLSTAR_FROM } from '../../config/festival';
+import { DIVISION_GAMES_RATIO } from '../../config/postseason';
 import type { Rng } from '../rng';
 import type { LeagueConfig, Schedule, ScheduleDay, ScheduledGame, Team } from '../types';
 
@@ -77,6 +78,43 @@ function intraPairGames(ids: number[], total: number): Map<string, number> {
   for (let d = 1; d <= Math.floor(r / 2); d++) for (let i = 0; i < n; i++) add(i, i + d);
   if (r % 2 === 1) for (let i = 0; i < n / 2; i++) add(i, i + n / 2);
   return m;
+}
+
+/**
+ * 地区制の年：同じ地区の相手との試合を増やす。
+ * 同じ地区の a・b と、別の地区の c・d で「a対c・b対d」を1つずつ減らし、「a対b・c対d」を1つずつ増やす。
+ * どの球団の合計も変わらないので、試合数はそろったままになる
+ */
+function favorDivision(m: Map<string, number>, ids: number[], divisions: Record<number, number>): void {
+  const same: string[] = [];
+  const cross: string[] = [];
+  const pairs: { up: [string, string]; down: [string, string] }[] = [];
+  const div = (t: number) => divisions[t] ?? 0;
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+    const [a, b] = [ids[i], ids[j]];
+    if (div(a) !== div(b)) { cross.push(pairKey(a, b)); continue; }
+    same.push(pairKey(a, b));
+    for (let x = 0; x < ids.length; x++) for (let y = 0; y < ids.length; y++) {
+      const [c, d] = [ids[x], ids[y]];
+      if (c === d || div(c) !== div(d) || div(c) <= div(a)) continue;
+      pairs.push({ up: [pairKey(a, b), pairKey(c, d)], down: [pairKey(a, c), pairKey(b, d)] });
+    }
+  }
+  if (!cross.length || !pairs.length) return;
+  const mean = (ks: string[]) => ks.reduce((s, k) => s + m.get(k)!, 0) / ks.length;
+  const v = (k: string) => m.get(k)!;
+  for (let guard = 0; guard < 2000 && mean(same) < mean(cross) * DIVISION_GAMES_RATIO; guard++) {
+    // 多い相手から減らし、少ない相手に足す
+    let best = pairs[0];
+    let score = -Infinity;
+    for (const p of pairs) {
+      const s = v(p.down[0]) + v(p.down[1]) - v(p.up[0]) - v(p.up[1]) - Math.abs(v(p.down[0]) - v(p.down[1])) * 0.1;
+      if (s > score && v(p.down[0]) > 1 && v(p.down[1]) > 1) { score = s; best = p; }
+    }
+    if (score === -Infinity) return;
+    for (const k of best.up) m.set(k, v(k) + 1);
+    for (const k of best.down) m.set(k, v(k) - 1);
+  }
 }
 
 /**
@@ -236,10 +274,10 @@ function slotStart(open: Date, slot: number): Date {
  * 日程を作る。試合数が「自動」のときは、143試合から始めて、SEASON_END までに終わる試合数まで減らす。
  * 試合数を指定したときは、その試合数で作る（終わりが10月以降になることがある）。
  */
-export function makeSchedule(rng: Rng, teams: Team[], cfg: LeagueConfig, year: number): Schedule {
+export function makeSchedule(rng: Rng, teams: Team[], cfg: LeagueConfig, year: number, divisions?: Record<number, number>): Schedule {
   if (cfg.games != null) {
     const { games, note } = resolveGames(cfg);
-    const s = buildSchedule(rng, teams, cfg, year, games);
+    const s = buildSchedule(rng, teams, cfg, year, games, divisions);
     if (note) s.notes.push(note);
     return s;
   }
@@ -248,7 +286,7 @@ export function makeSchedule(rng: Rng, teams: Team[], cfg: LeagueConfig, year: n
   for (let i = 0; i < 80; i++) {
     const { games } = resolveGames(cfg, target);
     const trial = new (rng.constructor as new (seed: number) => Rng)(rng.state);
-    const s = buildSchedule(trial, teams, cfg, year, games);
+    const s = buildSchedule(trial, teams, cfg, year, games, divisions);
     if (s.days[s.days.length - 1].date <= deadline || games <= 60) {
       rng.state = trial.state;
       if (games !== DEFAULT_GAMES) {
@@ -262,7 +300,7 @@ export function makeSchedule(rng: Rng, teams: Team[], cfg: LeagueConfig, year: n
   throw new Error('日程を作れませんでした');
 }
 
-function buildSchedule(rng: Rng, teams: Team[], cfg: LeagueConfig, year: number, games: number): Schedule {
+function buildSchedule(rng: Rng, teams: Team[], cfg: LeagueConfig, year: number, games: number, divisions?: Record<number, number>): Schedule {
   const notes: string[] = [];
   const k = interleaguePerPair(cfg);
   const leagues = [0, 1].map((lg) => teams.filter((t) => t.league === lg).map((t) => t.id));
@@ -272,7 +310,9 @@ function buildSchedule(rng: Rng, teams: Team[], cfg: LeagueConfig, year: number,
   for (const lg of [0, 1] as const) {
     const ids = leagues[lg];
     const other = leagues[1 - lg].length;
-    for (const [key, g] of intraPairGames(ids, games - k * other)) {
+    const pairs = intraPairGames(ids, games - k * other);
+    if (divisions) favorDivision(pairs, ids, divisions);
+    for (const [key, g] of pairs) {
       const [a, b] = key.split('-').map(Number);
       intraPairs.push([a, b, g]);
     }

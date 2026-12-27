@@ -31,7 +31,8 @@ function clubView(w: World): string {
   const year = (h: (typeof hist)[number]) => {
     const won = h.championId === me ? '<b class="hs-champ">日本一</b>' : h.leagueWinners[league] === me ? '<b class="hs-champ">リーグ代表</b>' : '';
     const own = h.awards.filter((a) => a.teamId === me);
-    return `<details class="card hs-year"><summary><b>${h.year}年</b>　${h.user ? `<b class="hs-rank">${h.user.rank}位</b> ${h.user.w}勝${h.user.l}敗${h.user.t ? `(${h.user.t})` : ''}${h.predicted ? ` <span class="muted small">予想${h.predicted}位</span>` : ''}` : ''} ${won}
+    const po = h.user?.playoff ? ` <span class="chip hs-po">${h.user.playoff === 'division' ? '地区優勝' : 'ワイルドカード'}</span>` : '';
+    return `<details class="card hs-year"><summary><b>${h.year}年</b>　${h.user ? `<b class="hs-rank">${h.user.rank}位</b>${po} ${h.user.w}勝${h.user.l}敗${h.user.t ? `(${h.user.t})` : ''}${h.predicted ? ` <span class="muted small">予想${h.predicted}位</span>` : ''}` : ''} ${won}
         ${own.length ? `<div class="small muted">${own.map((a) => `${esc(a.title)} ${esc(a.playerName)}${a.value ? `（${esc(a.value)}）` : ''}`).join('、')}</div>` : ''}</summary>
       <p class="small">日本一：${chip(w, h.championId)} ${esc(w.teams.find((t) => t.id === h.championId)?.name ?? '')}</p>
       ${([0, 1] as const).map((lg) => `<h3>${LEAGUE_NAMES[lg]}</h3><table class="box">${h.standings[lg].map((id, i) => { const r = h.wl?.[id]; return `<tr class="${id === me ? 'mine' : ''}"><td>${i + 1}位</td><td class="tl">${chip(w, id)} ${esc(w.teams.find((t) => t.id === id)?.name ?? '')}</td><td>${r ? `${r[0]}勝${r[1]}敗${r[2] ? `(${r[2]})` : ''}` : ''}</td></tr>`; }).join('')}</table>

@@ -59,6 +59,7 @@ import { chooseAiTactics } from '../tactics';
 import { refreshCoachPool, resetTrainingYear } from '../training';
 import { offer } from './contract';
 import { fanPenalty, yearEndFans } from '../gate';
+import { hasDivisions, qualifiers } from '../season/divisions';
 import { applyAutumnTired, runAutumn } from '../autumn';
 import { closeReturnees, openAsks, openOverseas, returneeOf, yearOverseas } from '../overseas';
 
@@ -85,6 +86,7 @@ export function closeYear(w: World): OffseasonState {
   const me = w.teams.find((t) => t.id === w.userTeamId);
   const standings = [0, 1].map((lg) => standingsTable(w, 'first', lg as 0 | 1).map((r) => r.teamId)) as [number[], number[]];
   const st = me ? s.standings.first[me.id] : null;
+  const by = me && hasDivisions(w) ? qualifiers(w, me.league).find((x) => x.teamId === me.id)?.by : undefined;
   (w.history ??= []).push({
     year: s.year,
     standings,
@@ -92,7 +94,8 @@ export function closeYear(w: World): OffseasonState {
     leagueWinners: s.postseason.leagueWinners,
     awards,
     ...(me && s.predictions ? { predicted: predictedRank(w, me.id) } : {}),
-    user: me && st ? { w: st.w, l: st.l, t: st.t, rank: standings[me.league].indexOf(me.id) + 1 } : null,
+    user: me && st ? { w: st.w, l: st.l, t: st.t, rank: standings[me.league].indexOf(me.id) + 1, ...(by ? { playoff: by } : {}) } : null,
+    ...(hasDivisions(w) ? { divisionWinners: ([0, 1] as const).flatMap((lg) => qualifiers(w, lg).filter((x) => x.by === 'division').map((x) => x.teamId)) } : {}),
     wl: Object.fromEntries(Object.entries(s.standings.first).map(([id, x]) => [id, [x.w, x.l, x.t]])),
   });
 

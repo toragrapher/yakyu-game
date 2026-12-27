@@ -7,6 +7,7 @@ import { CONDITION, FARM_DH, FATIGUE, KEEP_RECENT_GAMES, ROSTER_MOVES } from '..
 import { fullName } from '../labels';
 import { NameRegistry } from '../names';
 import { Rng } from '../rng';
+import { assignDivisions } from './divisions';
 import { makeSchedule } from '../schedule/schedule';
 import { simulateGame } from '../sim/game';
 import { summaryFor } from '../sim/summary';
@@ -61,7 +62,8 @@ export const defaultSettings = (): TeamSettings => ({
 
 /** 新しいシーズンの状態を作る（一軍の登録はAIの選び方で初期化） */
 export function newSeason(rng: Rng, teams: Team[], players: Player[], config: LeagueConfig, year: number, prevSettings?: Record<number, TeamSettings>): SeasonState {
-  const schedule = makeSchedule(rng, teams, config, year);
+  const divisions = assignDivisions(teams, config);
+  const schedule = makeSchedule(rng, teams, config, year, divisions);
   const standings: Record<LevelKey, Record<number, Standing>> = { first: {}, farm: {} };
   const firstTeam: Record<number, number[]> = {};
   const settings: Record<number, TeamSettings> = {};
@@ -77,6 +79,7 @@ export function newSeason(rng: Rng, teams: Team[], players: Player[], config: Le
   return {
     year,
     schedule,
+    ...(divisions ? { divisions } : {}),
     dayIndex: 0,
     stats: { first: {}, farm: {} },
     standings,

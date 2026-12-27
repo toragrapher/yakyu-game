@@ -825,3 +825,8 @@ body.has-bgm .lv:not(.pp-over):not(.bf-over):not(.sk-over):not(.mo-over) .lv-in 
 .mo-abroad .mo-title { font-size: 32px; }
 
 .fr-clubs { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; margin: 2px 0; }
+
+/* 地区制とワイルドカード */
+.wc-title { font-size: 14px; margin: 10px 0 6px; color: var(--gold); }
+.wc-table tr.wc-line td { border-bottom: 2px solid var(--gold); }
+.hs-po { background: var(--gold); color: #1a1300; font-size: 11px; }

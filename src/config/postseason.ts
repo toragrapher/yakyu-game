@@ -25,3 +25,31 @@ export const CHAMPIONSHIP_HOME_PATTERN = [0, 0, 1, 1, 1, 0, 0, 0];
 export const DAYS_BEFORE_POSTSEASON = 3;
 /** ステージの間の休み */
 export const DAYS_BETWEEN_STAGES = 1;
+
+// ---------- 地区制＋ワイルドカード（2026-12-27 決定） ----------
+/** 球団数ごとの、地区の数とワイルドカードの数（地区優勝は、地区の数と同じ） */
+export const DIVISION_SLOTS: Record<number, { divisions: number; wild: number }> = {
+  4: { divisions: 1, wild: 1 }, 5: { divisions: 1, wild: 2 }, 6: { divisions: 2, wild: 1 }, 7: { divisions: 2, wild: 1 }, 8: { divisions: 2, wild: 2 },
+  9: { divisions: 3, wild: 1 }, 10: { divisions: 3, wild: 2 }, 11: { divisions: 3, wild: 2 }, 12: { divisions: 3, wild: 3 },
+};
+/** 地区の名前（地区の数ごと。本拠地が北・東の球団から順に入る） */
+export const DIVISION_NAMES: Record<number, readonly string[]> = { 1: ['リーグ'], 2: ['東地区', '西地区'], 3: ['東地区', '中地区', '西地区'] };
+/** 同じ地区の相手との試合数を、別の地区の相手の何倍にするか（目安） */
+export const DIVISION_GAMES_RATIO = 1.5;
+
+/** 段階ごとの決まり。home は、何試合目がどちらのホームか（0＝上位、1＝下位） */
+export type RoundKey = 'wc' | 'ds' | 'cs';
+export const ROUNDS: Record<RoundKey, { name: string; winsNeeded: number; maxGames: number; home: readonly number[] }> = {
+  wc: { name: 'ワイルドカードシリーズ', winsNeeded: 2, maxGames: 3, home: [0, 0, 0] },
+  ds: { name: '地区シリーズ', winsNeeded: 3, maxGames: 5, home: [0, 0, 1, 1, 0] },
+  cs: { name: '優勝決定シリーズ', winsNeeded: 4, maxGames: 7, home: [0, 0, 1, 1, 1, 0, 0] },
+};
+/** 組み合わせ（進出の数ごと）。数字は進出の順番（0＝1番目）、'W0' は前の段階の1つ目のシリーズの勝者 */
+export type SeedRef = number | `W${number}`;
+export const BRACKETS: Record<number, readonly { round: RoundKey; pairs: readonly (readonly [SeedRef, SeedRef])[] }[]> = {
+  2: [{ round: 'cs', pairs: [[0, 1]] }],
+  3: [{ round: 'wc', pairs: [[1, 2]] }, { round: 'cs', pairs: [[0, 'W0']] }],
+  4: [{ round: 'ds', pairs: [[0, 3], [1, 2]] }, { round: 'cs', pairs: [['W0', 'W1']] }],
+  5: [{ round: 'wc', pairs: [[3, 4]] }, { round: 'ds', pairs: [[0, 'W0'], [1, 2]] }, { round: 'cs', pairs: [['W0', 'W1']] }],
+  6: [{ round: 'wc', pairs: [[3, 4], [2, 5]] }, { round: 'ds', pairs: [[0, 'W0'], [1, 'W1']] }, { round: 'cs', pairs: [['W0', 'W1']] }],
+};

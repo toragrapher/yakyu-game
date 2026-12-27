@@ -14,7 +14,8 @@ export function bClassStreak(w: World): number {
   const years = (w.history ?? []).filter((h) => h.user);
   let n = 0;
   for (let i = years.length - 1; i >= 0; i--) {
-    if (i < GRACE_YEARS || !isBClass(w, years[i].user!.rank, me.league)) break;
+    // 地区制の年は、地区優勝かワイルドカードで進出していれば、Bクラスに数えない
+    if (i < GRACE_YEARS || years[i].user!.playoff || !isBClass(w, years[i].user!.rank, me.league)) break;
     n++;
   }
   return n;
@@ -52,7 +53,7 @@ export function tenureRecord(w: World): { years: number; w: number; l: number; t
     l: sum((h) => h.user!.l),
     t: sum((h) => h.user!.t),
     best: Math.min(...hs.map((h) => h.user!.rank)),
-    aClass: sum((h) => (isBClass(w, h.user!.rank, lg) ? 0 : 1)),
+    aClass: sum((h) => (isBClass(w, h.user!.rank, lg) && !h.user!.playoff ? 0 : 1)),
     league: sum((h) => (h.leagueWinners.includes(me) ? 1 : 0)),
     champion: sum((h) => (h.championId === me ? 1 : 0)),
     titles: sum((h) => h.awards.filter((a) => a.teamId === me).length),

@@ -16,6 +16,7 @@ import {
 } from '../../core/founding';
 import { playerTag } from '../../core/labels';
 import { overall } from '../../core/ratings';
+import { slotsFor, slotsText } from '../../core/season/divisions';
 import type { LeagueConfig, Logo, Player, Stadium } from '../../core/types';
 import { app } from '../app';
 import { abilityLine, esc, teamChip } from '../common';
@@ -143,10 +144,15 @@ function stepLeague(): string {
       <label><input type="checkbox" id="lg-dh1" ${c.dh[1] ? 'checked' : ''}> ${LEAGUE_NAMES[1]}はDHあり</label>
     </div>
     <div class="card">
-      <p>ポストシーズンに進む球団</p>
+      <label>ポストシーズンの方式<br><select id="lg-psf" class="wide">${opt('ladder', '上位から順に進出', c.postseason.format ?? 'ladder')}${opt('wild', '地区制＋ワイルドカード', c.postseason.format ?? 'ladder')}</select></label>
+      ${c.postseason.format === 'wild' ? `<p class="small" style="margin-top:8px"><b>${LEAGUE_NAMES[0]}（${c.teamCounts[0]}球団）</b><br>${slotsText(c.teamCounts[0])}</p>
+      <p class="small"><b>${LEAGUE_NAMES[1]}（${c.teamCounts[1]}球団）</b><br>${slotsText(c.teamCounts[1])}</p>
+      <p class="muted small">枠は、球団数に合わせて自動で決まります。地区は本拠地の場所で分け、同じ地区の相手との試合が多くなります。ワイルドカードは、地区優勝を逃した中で勝率の高い球団です。</p>`
+      : `<p style="margin-top:8px">進出する球団</p>
       <div class="row"><label>${LEAGUE_NAMES[0]} <select id="lg-ps0">${ps(0)}</select></label></div>
       <div class="row" style="margin-top:8px"><label>${LEAGUE_NAMES[1]} <select id="lg-ps1">${ps(1)}</select></label></div>
       <label style="display:block;margin-top:8px"><input type="checkbox" id="lg-adv" ${c.postseason.advantage ? 'checked' : ''}> 1位に1勝分のアドバンテージ</label>
+`}
     </div>
     ${ws.founding ? '<p class="muted small">ここを変えると、選んだ初期メンバーはやり直しになります。</p>' : ''}
     <div class="row"><button class="sub" id="wz-cancel">やめる</button><button id="wz-next">次へ</button></div>`;
@@ -297,7 +303,7 @@ function stepConfirm(): string {
     <div class="card small">
       <p>${LEAGUE_NAMES[ws.userLeague]}に参入｜${LEAGUE_NAMES[0]} ${c.teamCounts[0]}球団・${LEAGUE_NAMES[1]} ${c.teamCounts[1]}球団</p>
       <p>試合数 ${c.games ?? '自動'}｜交流戦 ${{ period: '期間集中型', spread: '分散型', none: 'なし' }[c.interleague.mode]}｜DH ${c.dh.map((d, i) => `${LEAGUE_NAMES[i].slice(0, 2)}${d ? 'あり' : 'なし'}`).join('・')}</p>
-      <p>ポストシーズン：各リーグ上位${c.postseason.teams[0]}・${c.postseason.teams[1]}球団${c.postseason.advantage ? '（1位にアドバンテージ）' : ''}</p>
+      <p>ポストシーズン：${c.postseason.format === 'wild' ? `地区制＋ワイルドカード（${slotsFor(c.teamCounts[0]).total}・${slotsFor(c.teamCounts[1]).total}球団が進出）` : `各リーグ上位${c.postseason.teams[0]}・${c.postseason.teams[1]}球団${c.postseason.advantage ? '（1位にアドバンテージ）' : ''}`}</p>
       <p>初期メンバー：${{ omakase: 'おまかせ', expansion: 'エクスパンションドラフト', tryout: 'トライアウト＋新人' }[f.method!]}（${INITIAL_MEMBERS}人・育成0人で始めます。残りはドラフトと自由契約交渉で補強）</p>
     </div>
     ${top.length ? `<h2>主な選手</h2><div class="card">${top.map((p) => `<div class="prow">${faceOf(p, 40, f.teams.find((t) => t.isUser))}<div class="grow"><b>${esc(playerTag(p))}</b><div class="abil">${abilityLine(p)}</div></div></div>`).join('')}</div>` : ''}
@@ -330,9 +336,13 @@ export function renderWizard(el: HTMLElement): void {
       c.games = g === '' ? null : Math.max(30, Math.min(200, Number(g)));
       c.interleague = { mode: val('lg-mode') as LeagueConfig['interleague']['mode'], games: Math.max(0, Number(val('lg-inter')) || 0) };
       c.dh = [checked('lg-dh0'), checked('lg-dh1')];
+      // 地区制のときは進出球団数の欄がないので、前の値を残す（方式を戻したときのため）
+      const old = c.postseason;
+      const n = (id: string, lg: 0 | 1) => Math.min($(id) ? Number(val(id)) : old.teams[lg], c.teamCounts[lg]);
       c.postseason = {
-        teams: [Math.min(Number(val('lg-ps0')), c.teamCounts[0]), Math.min(Number(val('lg-ps1')), c.teamCounts[1])],
-        advantage: checked('lg-adv'),
+        teams: [n('lg-ps0', 0), n('lg-ps1', 1)],
+        advantage: $('lg-adv') ? checked('lg-adv') : old.advantage,
+        ...(val('lg-psf') === 'wild' ? { format: 'wild' as const } : {}),
       };
     };
     el.querySelectorAll('select, input').forEach((x) => x.addEventListener('change', () => { read(); ws.founding = null; app.refresh(); }));

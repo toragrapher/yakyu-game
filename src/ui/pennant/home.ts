@@ -3,7 +3,8 @@ import { DEFAULT_INTERLEAGUE_GAMES, DEFAULT_INTERLEAGUE_MODE, DEFAULT_TEAM_COUNT
 import { advanceDay, createWorld, currentDate } from '../../core/season/advance';
 import { addDays, dateLabel, daysBetween } from '../../core/season/dates';
 import { levelPlayers } from '../../core/season/gameTeam';
-import { rankOfTeam, standingsTable } from '../../core/season/standings';
+import { hasDivisions, qualifiers, shownRank, wildRace } from '../../core/season/divisions';
+import { rankOfTeam } from '../../core/season/standings';
 import { era } from '../../core/season/stats';
 import { firstTeamLogs, probableStarter, streak, teamLeaders } from '../../core/season/teamSummary';
 import type { GameMoney, GateResult, World } from '../../core/season/types';
@@ -283,8 +284,9 @@ function run(days: number | 'end'): void {
 function rankLine(w: World, teamId: number, withLeague: boolean): string {
   const s = w.season.standings.first[teamId];
   if (!s || s.w + s.l + s.t === 0) return '';
+  const at = shownRank(w, teamId);
   const league = withLeague ? `${LEAGUE_NAMES[w.teams.find((t) => t.id === teamId)!.league]} ` : '';
-  return `<span class="bc-rank2">${league}<b>${rankOfTeam(w, 'first', teamId)}位</b></span><span class="bc-rec">${s.w}勝${s.l}敗${s.t ? `(${s.t})` : ''}</span>`;
+  return `<span class="bc-rank2">${league}${at.label ? `${at.label} ` : ''}<b>${at.rank}位</b></span><span class="bc-rec">${s.w}勝${s.l}敗${s.t ? `(${s.t})` : ''}</span>`;
 }
 
 /** 結果の記号 */
@@ -447,8 +449,11 @@ function postseasonPanel(w: World, myRank: number): string {
   const ps = w.season.postseason;
   const me = w.userTeamId;
   if (!ps) {
-    const qualified = myRank <= w.config.postseason.teams[w.teams.find((t) => t.id === me)!.league];
-    return `<p><b>レギュラーシーズン終了</b>　${myRank}位で${qualified ? '<span class="win">ポストシーズン進出！</span>' : 'ポストシーズン進出はなりませんでした'}</p>
+    const league = w.teams.find((t) => t.id === me)!.league;
+    // 地区制の年は、地区優勝かワイルドカードで進出する
+    const by = hasDivisions(w) ? qualifiers(w, league).find((x) => x.teamId === me) : undefined;
+    const qualified = hasDivisions(w) ? !!by : myRank <= w.config.postseason.teams[league];
+    return `<p><b>レギュラーシーズン終了</b>　${by ? by.name : `${shownRank(w, me).label}${myRank}位`}で${qualified ? '<span class="win">ポストシーズン進出！</span>' : 'ポストシーズン進出はなりませんでした'}</p>
       <button id="ps-start" style="width:100%">ポストシーズンを始める</button>`;
   }
   if (ps.finished) {
@@ -539,8 +544,14 @@ export function renderHome(el: HTMLElement): void {
   const logs = firstTeamLogs(w);
   const last10 = logs.slice(0, 10);
   const sk = streak(w);
-  const table = standingsTable(w, 'first', me.league);
-  const myRow = table.findIndex((r) => r.teamId === me.id);
+  // 地区制の年は、地区の順位を出す
+  const local = shownRank(w, me.id);
+  const table = local.rows;
+  const myRow = local.rank - 1;
+  // ワイルドカード争いの位置（地区の首位なら出さない）
+  const race = hasDivisions(w) && st.w + st.l > 0 ? wildRace(w, me.league) : [];
+  const wcAt = race.findIndex((x) => x.row.teamId === me.id);
+  const wc = race[wcAt];
   const gb = table[myRow].gb;
   const pct = st.w + st.l > 0 ? (st.w / (st.w + st.l)).toFixed(3).replace(/^0/, '') : '.000';
   const leaders = teamLeaders(w, me.id);
@@ -612,11 +623,11 @@ export function renderHome(el: HTMLElement): void {
       <div class="bc-top"><span class="bc-tag">${w.season.year}年</span><span>${w.offseason?.firstYear ? '開幕前' : w.season.finished ? 'レギュラーシーズン終了' : dateLabel(date)}</span></div>
       <div class="bc-team">${logoSvg(me.logo, 54)}<div class="bc-name">${esc(me.name)}</div></div>
       <div class="bc-stats">
-        <div class="bc-stat"><span class="bc-k">${LEAGUE_NAMES[me.league]}</span><span class="bc-v">${myRow + 1}<small>位</small></span><span class="bc-s">${myRow === 0 ? (table[1] ? `2位と${table[1].gb.toFixed(1)}差` : '') : `首位と${gb.toFixed(1)}差`}</span></div>
+        <div class="bc-stat"><span class="bc-k">${local.label || LEAGUE_NAMES[me.league]}</span><span class="bc-v">${myRow + 1}<small>位</small></span><span class="bc-s">${myRow === 0 ? (table[1] ? `2位と${table[1].gb.toFixed(1)}差` : '') : `首位と${gb.toFixed(1)}差`}</span></div>
         <div class="bc-stat"><span class="bc-k">勝敗</span><span class="bc-v">${st.w}-${st.l}${st.t ? `<small>(${st.t})</small>` : ''}</span><span class="bc-s">勝率${pct}</span></div>
         <div class="bc-stat"><span class="bc-k">${sk ? (sk.kind === 'W' ? '連勝' : '連敗') : '連勝・連敗'}</span><span class="bc-v ${sk?.kind === 'W' ? 'hot' : ''}">${sk ? sk.count : 'なし'}</span><span class="bc-s">二軍${rankOfTeam(w, 'farm', me.id)}位</span></div>
       </div>
-      ${w.finance ? `<div class="bc-money">${w.fans?.[me.id] ? `<span>ファン <b>${((w.fans[me.id].core + w.fans[me.id].light) / 10000).toFixed(1)}万人</b></span>` : ''}</div>` : ''}
+      ${w.finance ? `<div class="bc-money">${w.fans?.[me.id] ? `<span>ファン <b>${((w.fans[me.id].core + w.fans[me.id].light) / 10000).toFixed(1)}万人</b></span>` : ''}${wc ? `<span>WC争い <b>${wcAt + 1}番手</b>（${wc.in ? '圏内' : wc.lead ? `圏内と${(-wc.lead).toFixed(1)}差` : '圏内と並ぶ'}）</span>` : ''}</div>` : ''}
       ${last10.length ? `<div class="last10">${last10.slice().reverse().map((g) => `<span class="m-${g.result}">${mark(g.result)}</span>`).join('')}<span class="bc-s">最近${last10.length}試合 ${last10.filter((g) => g.result === 'W').length}勝${last10.filter((g) => g.result === 'L').length}敗${last10.some((g) => g.result === 'T') ? `(${last10.filter((g) => g.result === 'T').length})` : ''}</span></div>` : ''}
     </div>
 
@@ -650,7 +661,7 @@ export function renderHome(el: HTMLElement): void {
     ${lastCard}
     ${omenCard(w)}${nearCard(w)}
 
-    <h2>${LEAGUE_NAMES[me.league]}</h2>
+    <h2>${LEAGUE_NAMES[me.league]}${local.label ? ` ${local.label}` : ''}</h2>
     <div class="card bc-standings"><table class="box">
       <tr><th></th><th class="tl">球団</th><th>勝</th><th>敗</th><th>分</th><th>差</th></tr>
       ${table.map((r, i) => {

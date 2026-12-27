@@ -1,4 +1,5 @@
 // ペナントの状態（セーブするデータ）
+import type { RoundKey } from '../../config/postseason';
 import type { PolicyKey } from '../../config/aiClub';
 import type { AbilityKey } from '../../config/camp';
 import type { CoachKind } from '../../config/coach';
@@ -168,11 +169,16 @@ export interface Series {
   maxGames: number;
   games: PostGame[];
   winnerId: number | null;
+  /** 地区制の年の、段階と、その段階の中で何番目の組か */
+  round?: RoundKey;
+  slot?: number;
 }
 
 export interface PostseasonState {
   /** リーグごとの進出球団（順位順）。L0・L1 */
   seeds: [number[], number[]];
+  /** 地区制の年の、進出の理由（seeds と同じ並び） */
+  seedBy?: [string[], string[]];
   /** リーグごとに、次に勝ち上がりの相手になる順位の位置 */
   ladder: [number, number];
   /** リーグの勝者（決まったら） */
@@ -187,6 +193,8 @@ export interface PostseasonState {
 export interface SeasonState {
   year: number;
   schedule: Schedule;
+  /** 地区制の年の、球団ごとの地区の番号（なければ地区なし。年の途中では変わらない） */
+  divisions?: Record<number, number>;
   /** 次に行う日（schedule.days の番号） */
   dayIndex: number;
   stats: Record<LevelKey, Record<number, PlayerSeason>>;
@@ -336,7 +344,9 @@ export interface YearRecord {
   leagueWinners: [number | null, number | null];
   awards: Award[];
   /** 自球団の成績 */
-  user: { w: number; l: number; t: number; rank: number } | null;
+  user: { w: number; l: number; t: number; rank: number; playoff?: 'division' | 'wild' } | null;
+  /** 地区制の年の、地区優勝の球団 */
+  divisionWinners?: number[];
   /** 自球団の、開幕前の予想順位 */
   predicted?: number;
   /** 球団ごとの勝敗 [勝, 敗, 分]（古いセーブの年にはない） */
