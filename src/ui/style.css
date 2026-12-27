@@ -735,6 +735,15 @@ button.pk-link { background: none; box-shadow: none; clip-path: none; border: 0;
 .ot-stop { color: var(--gold); margin-top: 10px; }
 #ot-contract, #ot-fans, #ot-ticket { scroll-margin-top: calc(var(--topbar, 0px) + 10px); }
 
-/* 試合速報の、BGMを消す・鳴らすボタン */
-.lv-snd { margin-left: auto; flex: none; width: 40px; height: 34px; padding: 4px; clip-path: none; background: transparent; box-shadow: inset 0 0 0 1px var(--line); border-radius: 8px; }
-.lv-snd svg { width: 24px; height: 24px; display: block; margin: 0 auto; fill: none; stroke: var(--text); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* 右上のBGMの音量ボタン（全画面の表示より上に置く） */
+#bgm-btn { position: fixed; z-index: 220; top: env(safe-area-inset-top); right: max(4px, calc(env(safe-area-inset-right) + 4px)); width: 40px; height: 36px; min-height: 0; padding: 6px 8px; clip-path: none; background: transparent; box-shadow: none; }
+#bgm-btn[hidden] { display: none; }
+#bgm-btn svg { width: 24px; height: 24px; display: block; fill: none; stroke: var(--text); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.bgm-over { position: fixed; inset: 0; z-index: 215; }
+.bgm-panel { position: absolute; top: calc(env(safe-area-inset-top) + 42px); right: 8px; width: min(300px, calc(100vw - 16px)); padding: 12px 14px; background: linear-gradient(160deg, var(--card2), var(--card)); border: 1px solid var(--gold); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+body.has-bgm #topbar { padding-right: 46px; }
+/* 帯のない画面と、画面いっぱいの表示では、ボタンの分を上に空ける */
+body.has-bgm:not(.has-topbar) #app { padding-top: calc(env(safe-area-inset-top) + 42px); }
+body.has-bgm .lv-in { padding-top: calc(env(safe-area-inset-top) + 42px); }
+body.has-bgm .lv:not(.pp-over):not(.bf-over):not(.sk-over):not(.mo-over) .lv-in { padding-top: calc(env(safe-area-inset-top) + 8px); }
+.lv-title { padding-right: 44px; min-height: 26px; }

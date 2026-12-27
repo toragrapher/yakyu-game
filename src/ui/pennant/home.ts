@@ -678,7 +678,6 @@ export function renderHome(el: HTMLElement): void {
       }).join('')}</table></details>` : ''}
 
     ${newsCard(w)}
-    ${bgmCard()}
     <div class="card small"><div class="muted">セーブ${app.slot}｜${saveLine()}</div>
       <div class="bc-go2"><button class="sub" id="to-title">セーブ枠の選択へ</button><button class="sub" id="new-season">最初からやり直す</button></div></div>
   `;
@@ -698,7 +697,6 @@ export function renderHome(el: HTMLElement): void {
   bindOffBar(el, w);
   bindOffTodo(el, w);
   bindHall(el, w);
-  bindBgm(el);
   el.querySelector('#go-visit')?.addEventListener('click', () => { if (app.busy) return; openReinforceTab('draft'); app.screen = 'reinforce'; app.refresh(); });
   el.querySelector('#go-draft')?.addEventListener('click', () => { openReinforceTab('draft'); app.screen = 'reinforce'; app.refresh(); });
   el.querySelector('#go-market')?.addEventListener('click', () => { openReinforceTab('market'); app.screen = 'reinforce'; app.refresh(); });

@@ -7,8 +7,6 @@ const KEY = 'yakyu-bgm';
 const isLevel = (v: string | null): v is BgmLevel => BGM_LEVELS.some(([k]) => k === v);
 const read = (key: string): BgmLevel | null => { try { const v = localStorage.getItem(key); return isLevel(v) ? v : null; } catch { return null; } };
 let level: BgmLevel = read(KEY) ?? BGM_DEFAULT;
-/** 消す前の音量（速報のボタンで戻すとき用） */
-let lastOn: BgmLevel = level === 'off' ? BGM_DEFAULT : level;
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -140,28 +138,63 @@ export function bgmAfterGame(): void {
   sync();
 }
 
-export const bgmOn = () => level !== 'off';
 function setLevel(v: BgmLevel): void {
   level = v;
-  if (v !== 'off') lastOn = v;
   try { localStorage.setItem(KEY, v); } catch { /* 覚えられなくても遊べる */ }
   unlock();
   sync();
 }
-/** 音を消す／戻す（速報のボタン） */
-export const toggleBgm = () => setLevel(level === 'off' ? lastOn : 'off');
-
-/** 音量を選ぶ欄（タイトルとホームの下） */
-export function bgmCard(): string {
-  return `<div class="card small"><b>BGM</b><div class="seg" style="margin:6px 0" role="group" aria-label="BGMの音量">${BGM_LEVELS.map(([k, l]) => `<button data-bgm="${k}" class="${k === level ? 'on' : ''}">${l}</button>`).join('')}</div>
-    <div class="muted">iPhoneが消音モードのときは鳴りません。</div></div>`;
-}
+/** 音量を選ぶボタンの並び */
+const levels = () => `<div class="seg" style="margin:6px 0" role="group" aria-label="BGMの音量">${BGM_LEVELS.map(([k, l]) => `<button data-bgm="${k}" class="${k === level ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="muted">iPhoneが消音モードのときは鳴りません。</div>`;
 export function bindBgm(el: HTMLElement): void {
   const list = el.querySelectorAll<HTMLElement>('[data-bgm]');
   list.forEach((b) => b.addEventListener('click', () => {
     setLevel(b.dataset.bgm as BgmLevel);
     list.forEach((x) => x.classList.toggle('on', x === b));
+    drawButton();
   }));
+}
+/** 音量を選ぶ欄（タイトル画面） */
+export const bgmCard = () => `<div class="card small"><b>BGM</b>${levels()}</div>`;
+
+// ---------- 右上のボタン：タイトル画面以外では、試合速報や発表の画面の上でも、いつでも押せる ----------
+const button = document.createElement('button');
+button.id = 'bgm-btn';
+button.type = 'button';
+let panel: HTMLElement | null = null;
+
+/** スピーカーの絵。音量の段階だけ波の数が増える */
+function drawButton(): void {
+  const n = BGM_LEVELS.findIndex(([k]) => k === level);
+  const waves = ['<path d="m15.5 9.5 5 5M20.5 9.5l-5 5"/>', '<path d="M14.8 10a3 3 0 0 1 0 4"/>', '<path d="M14.8 10a3 3 0 0 1 0 4M17.2 8a6 6 0 0 1 0 8"/>', '<path d="M14.8 10a3 3 0 0 1 0 4M17.2 8a6 6 0 0 1 0 8M19.6 6a9 9 0 0 1 0 12"/>'];
+  button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5v5h3.5L11 18.5v-13L6.5 9.5Z"/>${waves[n]}</svg>`;
+  button.setAttribute('aria-label', `BGMの音量（今は${BGM_LEVELS[n][1]}）`);
+  button.setAttribute('aria-expanded', String(!!panel));
+}
+function closePanel(): void {
+  panel?.remove();
+  panel = null;
+  drawButton();
+}
+button.addEventListener('click', () => {
+  if (panel) return closePanel();
+  panel = document.createElement('div');
+  panel.className = 'bgm-over';
+  panel.innerHTML = `<div class="bgm-panel small" role="dialog" aria-label="BGMの音量"><b>BGMの音量</b>${levels()}</div>`;
+  // 外側を押したら閉じる（下の画面のボタンは押されない）
+  panel.addEventListener('click', (e) => { if (e.target === panel) closePanel(); });
+  document.body.append(panel);
+  bindBgm(panel);
+  drawButton();
+});
+/** 右上のボタンを出す・隠す（画面を描くたびに呼ぶ） */
+export function showBgmButton(show: boolean): void {
+  if (!button.isConnected) { document.body.append(button); drawButton(); }
+  button.hidden = !show;
+  document.body.classList.toggle('has-bgm', show);
+  if (!show && panel) closePanel();
+  if (show) drawButton();
 }
 
 /** 確認用：今の状態 */

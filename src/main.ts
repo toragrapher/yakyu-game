@@ -15,7 +15,7 @@ import './ui/style.css';
 import { scheduleSave } from './save/autosave';
 import { listSaves } from './save/db';
 import { registerServiceWorker } from './pwa';
-import { installBgm } from './ui/bgm';
+import { installBgm, showBgmButton } from './ui/bgm';
 import { installLongPress } from './ui/longPress';
 
 const root = document.getElementById('app')!;
@@ -75,6 +75,8 @@ function refresh(): void {
   lastScreen = app.screen;
   const y = window.scrollY;
   renderTopbar();
+  // タイトル画面には音量の欄があるので、右上のボタンは出さない
+  showBgmButton(!!app.world || app.screen !== 'home');
   if (app.screen !== 'locker') detachDnd();
   if (app.screen === 'home') renderHome(screen);
   else if (app.screen === 'records') renderRecords(screen);
