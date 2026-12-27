@@ -70,7 +70,7 @@ export function renderFreeTab(w: World): string {
         ${ikusei ? '' : `<label class="small">年俸 <select id="fr-cut">${BULK_CUTS.map((c) => `<option value="${c}" ${c === cut ? 'selected' : ''}>${c ? `希望から−${Math.round(c * 100)}%` : '希望額どおり'}</option>`).join('')}</select></label>`}</div>
       <p class="small">年俸の合計 <b>${moneyLabel(total)}</b>（1年契約・契約金なし）</p>
       <div class="row"><button id="fr-bulk" ${chosen.size ? '' : 'disabled'}>この条件を出す</button><button class="sub" id="fr-clear" ${chosen.size ? '' : 'disabled'}>選び直す</button></div></div>`}
-    ${seg('filter', filter, [['all', '全員'], ['P', '投'], ['C', '捕'], ['IF', '内'], ['OF', '外'], ['talk', '交渉中'], ...(back ? [['abroad', '海外'] as [Filter, string]] : [])])}
+    ${seg('filter', filter, [['all', '全員'], ['P', '投'], ['C', '捕'], ['IF', '内'], ['OF', '外'], ['talk', '交渉'], ...(back ? [['abroad', '海外'] as [Filter, string]] : [])])}
     ${seg('sort', sort, [['now', '能力順'], ['cheap', '安い順'], ['quiet', '関心少なめ'], ['age', '若い順']])}
     <p class="muted small">能力順は「即」のランク、安い順は希望額で並べます。同じ選手どうしは、能力の高い順です。</p>
     <div class="card">${rows.slice(0, shown).map(({ p, n, rep }) => {
@@ -93,6 +93,8 @@ export function bindFreeTab(el: HTMLElement, w: World): void {
   bindTalks(el, w);
   bindOffBar(el, w);
   on('[data-fr-filter]', 'click', (b) => { filter = b.dataset.frFilter as Filter; shown = 30; });
+  // 「この選手たちを見る」を押したら、一覧まで動かす
+  el.querySelector('.ab-card [data-fr-filter]')?.addEventListener('click', () => document.querySelector('.ab-mark')?.closest('.card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   on('[data-fr-sort]', 'click', (b) => { sort = b.dataset.frSort as typeof sort; shown = 30; });
   on('[data-fr-pick]', 'change', (b) => { const id = Number(b.dataset.frPick); if (!chosen.delete(id)) chosen.add(id); });
   on('#fr-more', 'click', () => { shown += 30; });

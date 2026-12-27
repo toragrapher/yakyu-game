@@ -16,6 +16,7 @@ import { fullName } from './labels';
 import { moneyLabel } from './money';
 import { overall } from './ratings';
 import { Rng } from './rng';
+import { salaryFor } from './salary';
 import type { Abroad, AbroadAsk, World } from './season/types';
 import type { Player } from './types';
 
@@ -47,7 +48,7 @@ function leave(w: World, p: Player, fee: number): void {
   for (const k of ['deal', 'incentive', 'injury', 'no', 'noTeam', 'adapt', 'fresh', 'omen', 'abroadWish'] as const) delete q[k];
   q.teamId = null;
   q.fatigue = 0;
-  (w.overseas ??= []).push({ player: q, from, left: w.season.year, salary: p.salary, form: '' });
+  (w.overseas ??= []).push({ player: q, from, left: w.season.year, salary: Math.max(p.salary, salaryFor(p)), form: '' });
   // 日本の選手の一覧からは、次の開幕のときに消える
   p.teamId = null;
   p.retired = true;

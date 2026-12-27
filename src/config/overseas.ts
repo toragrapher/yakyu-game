@@ -29,7 +29,7 @@ export const ABROAD_FORM: readonly [number, string][] = [[86, '海外リーグ�
 // ---------- 帰るとき ----------
 /** 帰れるようになるまでの年数と、年齢ごとの1年に帰る確率（この年齢以下なら） */
 export const RETURN_YEARS = 2;
-export const RETURN_CHANCE: readonly [number, number][] = [[30, 0.1], [32, 0.18], [34, 0.32], [36, 0.5], [38, 0.75], [99, 1]];
+export const RETURN_CHANCE: readonly [number, number][] = [[30, 0.04], [32, 0.13], [34, 0.3], [36, 0.5], [38, 0.75], [99, 1]];
 /** 総合がこの値より低くなると、帰りやすくなる */
 export const RETURN_WEAK = { overall: 72, add: 0.25 } as const;
 /** 帰るときに、普通の衰えに加えて落ちる分：この年齢を超えた1年ごとの、能力1つの落ち方（平均）とぶれの幅 */
@@ -38,7 +38,7 @@ export const RETURN_DROP = { from: 29, perYear: 0.95, spread: [0.6, 1.4] as [num
 export const REVIVAL = { chance: 0.13, drop: 0.1, years: 3, decline: 0.15 } as const;
 /** 帰る力が残っていなければ、海外で引退する総合 */
 export const ABROAD_RETIRE = 62;
-/** 希望額のもとになる「昔の実績」：行く前の年俸に、いなかった年数だけこの割合をかける。上限と下限 */
+/** 希望額のもとになる「昔の実績」：行く前の年俸（力の相場の方が高ければ、相場）に、いなかった年数だけこの割合をかける。上限と下限 */
 export const RETURN_FAME = { perYear: 0.92, max: 45000, min: 3000 } as const;
 /** 前にいた球団への思い（条件への満足度に足す分）と、戻ったときの愛着 */
 export const RETURN_HOME = 0.12;

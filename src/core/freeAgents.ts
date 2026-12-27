@@ -6,6 +6,7 @@ import {
 } from '../config/freeAgents';
 import { ROSTER_LIMIT } from '../config/league';
 import { TERM_WEIGHTS as TW } from '../config/negotiation';
+import { POLICIES } from '../config/aiClub';
 import { payrollRoom } from './aiClub';
 import { phaseFrom } from './calendar';
 import { noteMove } from './career';
@@ -21,7 +22,7 @@ import { overall } from './ratings';
 import { Rng } from './rng';
 import { daysBetween } from './season/dates';
 import { winPct } from './season/standings';
-import type { MarketEvent, World } from './season/types';
+import type { AiClub, MarketEvent, World } from './season/types';
 import { teamNeed, TOP, tradeGroup } from './trade';
 import { rosterOf } from './transfer';
 import type { Player } from './types';
@@ -62,10 +63,12 @@ export function freeIkuseiChance(w: World, p: Player): number {
   return Math.max(0, Math.min(I.max, I.base - Math.max(0, overall(p) - I.from) * I.perOverall + (p.age <= I.youngAge ? I.young : 0) - interest(w, p) * I.perClub));
 }
 
+/** 他球団が1人に使えるお金。海外から復帰する選手には、FAと同じく、手元に残す分を除いた資金の中で払う */
+const moneyFor = (w: World, id: number, c: AiClub, p: Player) => (returneeOf(w, p.id) ? availableFunds(w, id) - POLICIES[c.policy].reserve : Math.min(availableFunds(w, id), payrollRoom(w, id, c)));
 /** 他球団が獲れるか（枠・お金・1年の人数） */
-function canTake(w: World, id: number, price: number): boolean {
+function canTake(w: World, id: number, p: Player): boolean {
   const c = w.clubs?.[id];
-  return !!c && (w.tryout!.taken?.[id] ?? 0) < FREE_AI_MAX && price <= Math.min(availableFunds(w, id), payrollRoom(w, id, c));
+  return !!c && (w.tryout!.taken?.[id] ?? 0) < FREE_AI_MAX && freeWish(w, p) <= moneyFor(w, id, c, p);
 }
 
 /** 関心のある球団を選び直す：力を見誤りながら、今いる主力より上なら関心を持つ */
@@ -86,7 +89,7 @@ export function refreshInterest(w: World, rng: Rng): void {
     const price = freeWish(w, p);
     const g = tradeGroup(p);
     const o = overall(p);
-    info.fans = p.injury ? [] : open.filter((id) => price <= room.get(id)!)
+    info.fans = p.injury ? [] : open.filter((id) => price <= (returneeOf(w, p.id) ? moneyFor(w, id, w.clubs![id], p) : room.get(id)!))
       .map((id) => ({ id, gain: o + rng.normal(0, FREE_SCOUT_NOISE * dataWidthFactor(w, id)) - lineOf(id, g) }))
       .filter((x) => x.gain >= FREE_FANS_GAIN).sort((a, b) => b.gain - a.gain).slice(0, FREE_FANS_MAX).map((x) => x.id);
   }
@@ -126,7 +129,7 @@ function take(w: World, rng: Rng, p: Player, teamId: number): void {
  * mine は自球団の条件への満足度。手を挙げた他球団と、決まった球団を返す
  */
 export function settleFree(w: World, rng: Rng, p: Player, mine: number): { bidders: number[]; to: number } {
-  const bids = (infoOf(w, p).fans).filter((id) => canTake(w, id, freeWish(w, p)) && rng.chance(FREE_BID)).map((id) => {
+  const bids = (infoOf(w, p).fans).filter((id) => canTake(w, id, p) && rng.chance(FREE_BID)).map((id) => {
     const t = w.teams.find((x) => x.id === id)!;
     const st = w.season.standings.first[id];
     const pct = st && st.w + st.l > 0 ? winPct(st) : 0.5;
@@ -146,7 +149,7 @@ export function weeklyFree(w: World, rng: Rng, rate = FREE_WEEKLY): void {
   refreshInterest(w, rng);
   for (const p of freePlayers(w)) {
     if (w.talks?.[p.id]?.status === 'waiting' || !rng.chance(rate)) continue;
-    const to = infoOf(w, p).fans.find((id) => canTake(w, id, freeWish(w, p)));
+    const to = infoOf(w, p).fans.find((id) => canTake(w, id, p));
     if (to == null) continue;
     take(w, rng, p, to);
     if (w.offseason?.date) noteMarket(w, { kind: 'free', playerId: p.id, name: fullName(p), date: w.offseason.date, bidders: [to], to, mine: false });
