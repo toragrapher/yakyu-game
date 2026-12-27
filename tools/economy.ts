@@ -5,7 +5,7 @@ import { SEAT_WORK, VISION } from '../src/config/ballpark';
 import type { SeatKey } from '../src/config/gate';
 import { orderPark, orderWork, planCost, workOptions } from '../src/core/ballpark';
 import { estimateParkGain } from '../src/core/gate';
-import { FACILITIES, UPGRADE_COST } from '../src/config/facilities';
+import { FACILITIES, FACILITY_MAX, UPGRADE_COST } from '../src/config/facilities';
 import { facilityLevel, upgradeFacility } from '../src/core/facilities';
 import { availableFunds, payroll } from '../src/core/finance';
 import { autoPick, chooseMethod, finishFounding, startFounding, type MemberMethod } from '../src/core/founding';
@@ -148,7 +148,7 @@ for (let y = 0; y < years; y++) {
     for (;;) {
       const key = FACILITIES.map((f) => f.key).sort((a, b) => facilityLevel(w, a) - facilityLevel(w, b))[0];
       const lv = facilityLevel(w, key);
-      if (lv >= 5 || availableFunds(w) < 100000 + UPGRADE_COST[lv - 1] || upgradeFacility(w, key)) break;
+      if (lv >= FACILITY_MAX || availableFunds(w) < 100000 + UPGRADE_COST[lv - 1] || upgradeFacility(w, key)) break;
     }
     investPark(5, 100000);
     for (let i = (w.trade?.offers.length ?? 0) - 1; i >= 0; i--) {

@@ -25,6 +25,8 @@ export const SEATS: readonly SeatDef[] = [
 export const INITIAL_CORE_FANS = 120000;
 export const INITIAL_LIGHT_FANS = 400000;
 export const INITIAL_FAN_SD = 0.15;
+/** 新しくできた球団（自球団）の始まりのファン（人） */
+export const NEW_CLUB_FANS = { core: 30000, light: 120000 } as const;
 
 /** 1試合に来る割合：コア層・ライト層 */
 export const CORE_ATTEND_RATE = 0.08;
@@ -46,22 +48,28 @@ export const VISITOR_RATE = 0.004;
 export const GOODS_FOOD_PER_FAN = 1000;
 /** ビジターの試合：応援に来た自球団のファン1人あたりのグッズ収入（円）。入場料と試合運営コストはない */
 export const AWAY_GOODS_PER_FAN = 400;
-/** 試合運営コスト：1試合（万円）。警備・スタッフ・清掃など（球場運営費は年額で別にかかる：budget.ts） */
-export const GAME_COST = 2500;
+/** 試合運営コスト：1試合の決まった額と、観客1人あたりの額（万円）。警備・スタッフ・清掃など。平均的な客入りで上限の2,500万円になり、それより多くても増えない（球場運営費は年額で別にかかる：budget.ts） */
+export const GAME_COST_BASE = 700;
+export const GAME_COST_PER_FAN = 0.075;
+export const GAME_COST_MAX = 2500;
 
 /** 勝敗によるファンの増減（1試合あたりの割合） */
-export const LIGHT_WIN = 0.003;
-export const LIGHT_LOSS = 0.0025;
-export const LIGHT_STREAK = 0.001; // 連勝・連敗1試合ごとの上乗せ（最大5試合分）
+export const LIGHT_WIN = 0.002;
+export const LIGHT_LOSS = 0.0022;
+export const LIGHT_STREAK = 0.0007; // 連勝・連敗1試合ごとの上乗せ（最大5試合分）
 export const CORE_WIN = 0.0002;
 export const CORE_LOSS = 0.0001;
 /** 年度を締めるとき：ライト層からコア層に移る割合と、コア層が自然に離れる割合 */
-export const LIGHT_TO_CORE = 0.05;
-export const CORE_DECAY = 0.03;
+export const LIGHT_TO_CORE = 0.03;
+export const CORE_DECAY = 0.05;
 
-/** 年度を締めるとき：ライト層が初期値より少なければ、差のこの割合だけ戻る（新しいシーズンへの期待。負け続けても立て直せるように） */
+/**
+ * 人気の土台：ライト層がふだん落ち着く人数（球団ごと）。年度を締めるとき、まず土台がその年の人気へこの割合だけ近づき（下限と上限あり）、
+ * 次にライト層が土台へ近づく。少なければ差のこの割合だけ戻り、多ければ超えた分のこの割合が離れる（全球団同じ）
+ */
+export const BASE_MOVE = 0.2;
+export const BASE_RANGE: [number, number] = [320000, 460000];
 export const LIGHT_RECOVERY = 0.5;
-/** 年度を締めるとき：ライト層が初期値より多ければ、超えた分のこの割合が離れる（全球団同じ。勝つほどファンと収入が増え続けて、差が開きすぎないように） */
 export const LIGHT_EXCESS_LOSS = 0.5;
 
 /** 選手の扱いでコア層が離れる（割合） */

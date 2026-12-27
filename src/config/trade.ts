@@ -17,6 +17,9 @@ export const TRADE_YOUTH: readonly [number, number][] = [[21, 0.55], [23, 0.45],
 export const TRADE_AGE: readonly [number, number][] = [[27, 1], [30, 0.92], [32, 0.75], [34, 0.55], [99, 0.35]];
 /** 金銭と価値：1億円あたりの点 */
 export const TRADE_POINTS_PER_OKU = 60;
+/** 相手が金銭を価値として数えるのは、出す選手の価値のこの割合まで（この点までは、割合によらず数える：控えの選手は金銭だけでも獲れる。大型選手には、この下限を使わない） */
+export const TRADE_CASH_SHARE = 0.25;
+export const TRADE_CASH_FREE = 40;
 /** 助っ人は在籍が短いので割り引く */
 export const TRADE_FOREIGN_FACTOR = 0.7;
 /** 選手を1人受け入れるごとに引く点（枠を使うため） */
@@ -38,17 +41,19 @@ export const TRADE_OFFER_MAX_CASH = 20000;
 
 /** 他球団の選手の能力の幅（ドラフト候補の幅に対する倍率） */
 export const RIVAL_WIDTH = 0.45;
-/** 他球団が年俸を減らすために持ちかける金銭トレード：1年の件数と、金額（年俸に対する割合。最低1,000万円） */
-export const SALE_OFFERS = 1;
-export const SALE_PRICE = 0.5;
+/** 他球団が年俸を減らすために持ちかける金銭トレード：1年に話が来る確率。金額は選手の価値どおり（最低1,000万円） */
+export const SALE_CHANCE = 0.5;
+/** 中心選手か、総合がこの値以上の選手（大型選手）は、めったに金銭で譲らない。話が来るのは、この確率だけ */
+export const STAR_OVERALL = 75;
+export const SALE_STAR_CHANCE = 0.1;
 /** 移籍した選手の、新しい球団への愛着 */
 export const TRANSFER_ATTACHMENT = 40;
 
 // ---------- 成立の見込みと、損得の目安（画面用。2026-12-27 決定） ----------
 /** 見えている能力の幅の中で、本当の力がどこにあるかを何通り試すか */
 export const FORECAST_TRIALS = 200;
-/** 相手の年俸の負担が増えるとき、資金が足りる割合の目安（全球団の平均。どの球団が苦しいかは、画面に出さない） */
-export const FORECAST_FUNDS_OK = 0.62;
+/** 相手の年俸の負担が増えるとき、資金が足りる割合の目安（全球団・数年分の平均。どの球団が苦しいかは、画面に出さない） */
+export const FORECAST_FUNDS_OK = 0.65;
 /** 「見込みがある」とみなす割合（絞り込み用） */
 export const FORECAST_HOPE = 0.3;
 /** 損得の目安の言葉：自球団がもらう価値の割合（0.5が対等）が、この値までなら */

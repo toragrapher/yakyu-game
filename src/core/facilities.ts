@@ -15,7 +15,20 @@ export const filled = (v: number) => Object.fromEntries(KEYS.map((k) => [k, v]))
 /** 自球団の運営の記録を用意する（古いセーブにも足す） */
 export function initClub(w: World): void {
   if (!w.teams.some((t) => t.id === w.userTeamId)) return;
-  w.club ??= { facilities: filled(1), facilityAcc: { days: 0, sum: filled(0) } };
+  if (!w.club) {
+    w.club = { facilities: filled(1), facilityAcc: { days: 0, sum: filled(0) } };
+    w.facilityScale = FACILITY_MAX;
+  }
+}
+
+/** 5段階だったころのセーブ：同じ効果のレベル（LvN → Lv(2N−1)）に、1回だけ読み替える（全球団） */
+export function upgradeFacilityScale(w: World): void {
+  if (!w.club || w.facilityScale === FACILITY_MAX) return;
+  for (const c of [w.club, ...Object.values(w.clubs ?? {})]) for (const k of KEYS) {
+    c.facilities[k] = c.facilities[k] * 2 - 1;
+    c.facilityAcc.sum[k] = c.facilityAcc.sum[k] * 2 - c.facilityAcc.days;
+  }
+  w.facilityScale = FACILITY_MAX;
 }
 
 export function facilityLevel(w: World, key: FacilityKey, teamId = w.userTeamId): number {

@@ -15,7 +15,8 @@ import './ui/style.css';
 import { scheduleSave } from './save/autosave';
 import { listSaves } from './save/db';
 import { registerServiceWorker } from './pwa';
-import { installBgm, showBgmButton } from './ui/bgm';
+import { bgmBase, installBgm, showBgmButton } from './ui/bgm';
+import { draftMeeting } from './core/draft';
 import { installLongPress } from './ui/longPress';
 
 const root = document.getElementById('app')!;
@@ -76,6 +77,7 @@ function refresh(): void {
   const y = window.scrollY;
   renderTopbar();
   // タイトル画面には音量の欄があるので、右上のボタンは出さない
+  bgmBase(draftMeeting(app.world) ? 'draft' : 'home');
   showBgmButton(!!app.world || app.screen !== 'home');
   if (app.screen !== 'locker') detachDnd();
   if (app.screen === 'home') renderHome(screen);

@@ -35,12 +35,16 @@ export const DRAFT_POSITION_WEIGHTS: readonly [string, number][] = [
   ['P:SP', 30], ['P:RP', 18], ['C', 8], ['1B', 4], ['2B', 6], ['3B', 5], ['SS', 8], ['OF', 21],
 ];
 
-/** スカウト：1か月の視察回数（同じ月に同じ選手は1回まで）と、能力の幅（ポイント）。視察するほど狭くなる */
+/** スカウト：1か月の視察回数（同じ月に同じ選手は1回まで）と、能力の幅（ポイント）。視察するほど、見えた能力の幅が狭くなる */
 export const SCOUT_VISITS_PER_MONTH = 3;
 export const SCOUT_BASE_WIDTH = 28;
-export const SCOUT_MIN_WIDTH = 4;
-/** 視察1回で幅が何割になるか */
-export const SCOUT_NARROW_RATE = 0.6;
+export const SCOUT_MIN_WIDTH = 8;
+/** 視察のない相手（助っ人・トレードの相手）の、いちばん狭い幅 */
+export const REPORT_MIN_WIDTH = 4;
+/** 視察1回でわかってくる能力の数（4つのうち。毎回この範囲で決まる） */
+export const SCOUT_SEEN: [number, number] = [1, 3];
+/** 視察で見えた能力の幅が、1回で何割になるか（その能力の将来性も同じだけ狭まる） */
+export const SCOUT_NARROW_RATE = 0.75;
 
 /** 指名の上限（支配下）と、育成の上限 */
 export const MAX_REGULAR_PICKS = 10;

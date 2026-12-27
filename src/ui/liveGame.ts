@@ -1,6 +1,6 @@
 // テキスト試合速報：1つずつのプレーを、文字とスコア・塁の図で流す。結果はもう決まっているので、いつ閉じてもよい
 import { app } from './app';
-import { bgmAfterGame, bgmScene } from './bgm';
+import { bgmAfterGame, bgmLive } from './bgm';
 import { showMoments } from './moment';
 import { playText, type PlayText } from '../core/sim/commentary';
 import type { GameResult, GameTeam, PlayEvent } from '../core/sim/types';
@@ -62,7 +62,7 @@ export function showLiveGame(g: LiveGame): void {
   const logEl = root.querySelector<HTMLElement>('#lv-log')!;
   const ctl = root.querySelector<HTMLElement>('#lv-ctl')!;
 
-  bgmScene('live');
+  bgmLive(true);
 
   let at = -1;
   let paused = false;
@@ -101,7 +101,7 @@ export function showLiveGame(g: LiveGame): void {
     clearTimeout(timer);
     root.remove();
     document.body.classList.remove('lv-open');
-    bgmScene('home');
+    bgmLive(false);
     // 速報の間に隠れていた演出（覚醒・引退試合など）を、閉じた後に見せる
     if (app.world) showMoments(app.world);
   };

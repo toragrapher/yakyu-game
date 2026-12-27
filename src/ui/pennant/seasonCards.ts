@@ -23,7 +23,7 @@ function goalText(w: World, g: OwnerGoal): string {
     return g.target === 1 ? 'リーグ1位になる' : g.target === a ? `Aクラス（${a}位以内）に入る` : g.target === n - 1 ? `最下位を避ける（${g.target}位以内）` : `${g.target}位以内に入る`;
   }
   if (g.kind === 'profit') return `年度末の残高を${moneyShort(g.target)}以上にする`;
-  if (g.kind === 'fans') return `ファンを${man(g.target)}に増やす`;
+  if (g.kind === 'fans') return g.target > (g.from ?? 0) ? `ファンを${man(g.target)}に増やす` : `ファンを${man(g.target)}より減らさない`;
   return `25歳以下の${g.target}人に、一軍で経験を積ませる`;
 }
 const nowText = (g: OwnerGoal, now: number) => (g.kind === 'rank' ? (now ? `${now}位` : '開幕前') : g.kind === 'profit' ? moneyShort(now) : g.kind === 'fans' ? man(now) : `${now}人`);

@@ -1,7 +1,7 @@
 // トレード：選手の価値、相手球団の判断と断る理由、成立、相手からの打診
 import { OPENING_MIN, ROSTER_LIMIT } from '../config/league';
 import {
-  RIVAL_WIDTH, SALE_OFFERS, SALE_PRICE, TRADE_ACCEPT, TRADE_AGE, TRADE_CORE_ACCEPT, TRADE_CORE_PLAYERS, TRADE_FOREIGN_FACTOR, TRADE_INJURY_LIMIT, TRADE_MAX_CASH, TRADE_MAX_PLAYERS,
+  RIVAL_WIDTH, SALE_CHANCE, SALE_STAR_CHANCE, STAR_OVERALL, TRADE_ACCEPT, TRADE_AGE, TRADE_CASH_FREE, TRADE_CASH_SHARE, TRADE_CORE_ACCEPT, TRADE_CORE_PLAYERS, TRADE_FOREIGN_FACTOR, TRADE_INJURY_LIMIT, TRADE_MAX_CASH, TRADE_MAX_PLAYERS,
   TRADE_NEED_PER_POINT, TRADE_NEED_RANGE, TRADE_OFFER_MAX_CASH, TRADE_OFFER_MONTHLY, TRADE_OFFER_OFFSEASON, TRADE_PIVOT, TRADE_POINTS_PER_OKU, TRADE_REFUSALS_PER_MONTH,
   TRADE_SCALE, TRADE_SLOT_COST, TRADE_YOUTH,
 } from '../config/trade';
@@ -107,6 +107,12 @@ export const askValue = (p: Player, need: number, year: number): number => { con
 export const outValue = (v: number) => Math.max(5, v);
 /** 球団の中心選手（出してもらうには、高い見返りがいる） */
 export const corePlayers = (w: World, teamId: number): Player[] => rosterOf(w, teamId).sort((a, b) => overall(b) - overall(a)).slice(0, TRADE_CORE_PLAYERS);
+/** 金銭では、めったに手放さない大型選手か（中心選手か、力の高い選手） */
+export const isBigName = (w: World, p: Player): boolean => overall(p) >= STAR_OVERALL || (p.teamId != null && corePlayers(w, p.teamId).includes(p));
+/** 相手が、受け取る金銭をどれだけの価値と見るか（点）。outgo は相手が出す選手の価値の合計、big は大型選手がいるか。大きな選手ほど、金銭だけでは埋まらない */
+export const cashValue = (cash: number, outgo: number, big = false): number => { const v = (cash / 10000) * TRADE_POINTS_PER_OKU; return v > 0 ? Math.min(v, Math.max(big ? 0 : TRADE_CASH_FREE, outgo * TRADE_CASH_SHARE)) : v; };
+/** 金銭だけで譲るときの額（万円）：選手の価値どおり */
+export const salePrice = (p: Player): number => Math.max(1000, Math.round(((tradeValue(p) / TRADE_POINTS_PER_OKU) * 10000) / 1000) * 1000);
 /** 離脱が長く、受け取ってもらえない選手か */
 export const tooHurt = (p: Player) => (p.injury?.days ?? 0) > TRADE_INJURY_LIMIT;
 
@@ -121,14 +127,16 @@ export function aiJudge(w: World, plan: TradePlan): string | null {
   // 年俸の増える分と金銭を払えるか（自球団と同じ条件）
   const cost = give.reduce((s, p) => s + p.salary, 0) - get.reduce((s, p) => s + p.salary, 0) - plan.cash;
   if (cost > 0 && cost > Math.max(0, availableFunds(w, plan.teamId))) return '年俸の負担が増えすぎるので、応じられません';
-  const cash = (plan.cash / 10000) * TRADE_POINTS_PER_OKU;
-  const income = give.reduce((s, p) => s + askValue(p, teamNeed(w, plan.teamId, tradeGroup(p)), nextYear(w)), 0) + cash;
   const outgo = get.reduce((s, p) => s + outValue(tradeValue(p, nextYear(w))), 0);
+  const players = give.reduce((s, p) => s + askValue(p, teamNeed(w, plan.teamId, tradeGroup(p)), nextYear(w)), 0);
+  const income = players + cashValue(plan.cash, outgo, get.some((p) => isBigName(w, p)));
   const core = corePlayers(w, plan.teamId);
   const star = get.find((p) => core.includes(p));
   const ratio = income / outgo;
   if (star && ratio < TRADE_CORE_ACCEPT) return `${fullName(star)}は球団の中心選手です。よほどの見返りがなければ出せません`;
   if (ratio >= TRADE_ACCEPT) return null;
+  // 金銭の額は足りていても、選手の分が足りない
+  if ((players + (plan.cash / 10000) * TRADE_POINTS_PER_OKU) / outgo >= TRADE_ACCEPT) return '金銭だけでは出せません。釣り合う選手を出してもらえれば考えます';
   const heavy = give.find((p) => p.salary > salaryFor(p) + 10000 && p.salary > 1.4 * salaryFor(p));
   if (heavy) return `${fullName(heavy)}の年俸が重く、釣り合いません`;
   const surplus = give.find((p) => teamNeed(w, plan.teamId, tradeGroup(p)) < 0.95);
@@ -155,7 +163,7 @@ export function tradeProblem(w: World, plan: TradePlan): string | null {
     const b = tradeBlocked(w, p);
     if (b) return `${fullName(p)}：${b}`;
   }
-  if (Math.abs(plan.cash) > TRADE_MAX_CASH) return '金銭が上限を超えています';
+  if (!plan.sale && Math.abs(plan.cash) > TRADE_MAX_CASH) return '金銭が上限を超えています';
   const thin = tooThin(w, w.userTeamId, give, get);
   if (thin) return `${thin}の人数が足りなくなります`;
   if ((!w.offseason || w.offseason.phase === 'roster') && get.length > give.length && rosterOf(w, w.userTeamId).length - give.length + get.length > ROSTER_LIMIT) return `支配下が${ROSTER_LIMIT}人を超えます`;
@@ -261,9 +269,11 @@ export function offseasonTradeOffers(w: World, rng: Rng): void {
   if (!hasUser(w)) return;
   tradeState(w).offers = [];
   for (let i = 0; i < TRADE_OFFER_OFFSEASON; i++) addOffer(w, rng);
-  // 年俸を減らしたい球団からの、金銭トレードの話（自球団に足りないポジションから）
-  const sale = byIds(w, w.offseason?.forSale ?? []).filter((p) => p.teamId != null && p.teamId !== w.userTeamId && !p.retired && !tradeBlocked(w, p) && !tooThin(w, p.teamId, [p], []))
-    .map((p) => ({ p, v: tradeValue(p) * teamNeed(w, w.userTeamId, tradeGroup(p)) })).sort((a, b) => b.v - a.v).slice(0, SALE_OFFERS);
-  for (const { p } of sale) tradeState(w).offers.push({ teamId: p.teamId!, give: [], get: [p.id], cash: Math.max(1000, Math.round((p.salary * SALE_PRICE) / 1000) * 1000), sale: true });
+  // 年俸を減らしたい球団からの、金銭トレードの話（自球団に足りないポジションから）。大型選手の話は、めったに来ない
+  const big = rng.chance(SALE_STAR_CHANCE);
+  const any = rng.chance(SALE_CHANCE);
+  const sale = byIds(w, w.offseason?.forSale ?? []).filter((p) => p.teamId != null && p.teamId !== w.userTeamId && !p.retired && !tradeBlocked(w, p) && !tooThin(w, p.teamId, [p], []) && (isBigName(w, p) ? big : any))
+    .map((p) => ({ p, v: tradeValue(p) * teamNeed(w, w.userTeamId, tradeGroup(p)) })).sort((a, b) => b.v - a.v).slice(0, 1);
+  for (const { p } of sale) tradeState(w).offers.push({ teamId: p.teamId!, give: [], get: [p.id], cash: salePrice(p), sale: true });
   if (sale.length) w.season.news.unshift({ date: todayOf(w), text: `年俸を減らしたい球団から、金銭トレードの話が${sale.length}件来ています（「補強」の「トレード」）` });
 }

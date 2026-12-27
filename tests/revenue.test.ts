@@ -12,6 +12,7 @@ import { parkProfile } from '../src/core/ballpark';
 import { Rng } from '../src/core/rng';
 import { advanceDays, createWorld } from '../src/core/season/advance';
 import type { World } from '../src/core/season/types';
+import { GAME_COST_MAX } from '../src/config/gate';
 import { transferPlayers } from '../src/core/transfer';
 
 const cfg = () => ({ teamCounts: [6, 6] as [number, number], games: 60, interleague: { mode: 'none' as const, games: 0 }, dh: [true, true] as [boolean, boolean], postseason: { teams: [3, 3] as [number, number], advantage: true } });
@@ -102,7 +103,10 @@ describe('ファンづくり', () => {
     expect(setEvent(w, 5, 'gift')).toBeNull();
     const after = computeGate(w, new Rng(1), 1, 2, days[0]);
     expect(after.attendance).toBeGreaterThan(before.attendance);
-    expect(after.cost - before.cost).toBe(Math.round(EVENTS.gift.cost / EVENT_GAMES));
+    // 催しの費用に、観客が増えた分の人手が加わる（上限まで）
+    const event = Math.round(EVENTS.gift.cost / EVENT_GAMES);
+    expect(after.cost - before.cost).toBeGreaterThanOrEqual(event);
+    expect(after.cost).toBeLessThanOrEqual(event + GAME_COST_MAX);
     expect(after.event).toBe('gift');
     expect(eventOn(w, 1, '2027-06-05')).toBeNull();
     while (Number(w.season.schedule.days[w.season.dayIndex].date.slice(5, 7)) < 5) advanceDays(w, 1);

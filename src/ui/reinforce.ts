@@ -16,7 +16,7 @@ import { bindScoutTab, renderScoutTab } from './scouting';
 import { bindMarketPhase, renderMarketPhase } from './fa';
 import { bindFreeTab, renderFreeTab } from './freeAgents';
 import { bindForeignTab, renderForeignTab } from './foreign';
-import { reportAbilities } from './report';
+import { reportAbilities, visitNote } from './report';
 import { bindTradeTab, renderTradeTab } from './trade';
 import { briefingHtml, showBriefing } from './briefing';
 import { rosterSummary } from './rosterSummary';
@@ -46,13 +46,12 @@ export function openReinforceTab(t: typeof tab): void {
 
 function candidateRow(w: World, d: DraftState, p: Player, canPick: boolean): string {
   const rep = scoutReport(d, p, widthFactor(w, p));
-  const v = d.scout[p.id]?.visits ?? 0;
   const posL = p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos];
   return `<div class="prow">
     ${faceOf(p)}<div class="grow">
       <div><b>${esc(fullName(p))}</b> <span class="muted small">${posL}｜${CAREER_LABEL[p.career]} ${p.age}歳｜${esc(p.birthPref)}${w.club?.scouts?.[regionOf(p.birthPref)] ? '（担当あり）' : ''}</span></div>
       <div class="abil">${reportAbilities(rep)}</div>
-      <div class="muted small">視察 ${v}回</div>
+      <div class="muted small">${visitNote(w, d, p.id)}</div>
     </div>
     <div style="display:flex;flex-direction:column;gap:4px">
       ${d.phase === 'scouting' ? `<button class="sub" data-visit="${p.id}" ${visitsLeftThisMonth(w) <= 0 || visitedThisMonth(w, p.id) ? 'disabled' : ''}>${visitedThisMonth(w, p.id) ? '視察済' : '視察'}</button>` : ''}
@@ -117,7 +116,7 @@ function renderDraft(el: HTMLElement, w: World, tabs: string): void {
   let status = '';
   if (d.phase === 'scouting') {
     const ready = !!w.season.postseason?.finished || !!d.firstYear;
-    status = `<p>候補を見比べ、気になる選手を<b>視察</b>すると、能力の幅が狭まります。視察は<b>1か月に${SCOUT_VISITS_PER_MONTH + extraVisits(w)}回まで</b>、同じ選手は同じ月に1回までです（今月の残り${visitsLeftThisMonth(w)}回）。</p>
+    status = `<p>候補を見比べ、気になる選手を<b>視察</b>すると、4つの能力のうち1〜3個の幅が少し狭まります（どれが見えるかは、行ってみるまでわかりません）。視察は<b>1か月に${SCOUT_VISITS_PER_MONTH + extraVisits(w)}回まで</b>、同じ選手は同じ月に1回までです（今月の残り${visitsLeftThisMonth(w)}回）。</p>
       ${ready ? '<button id="dr-begin" style="width:100%">ドラフト会議を始める（1位指名へ）</button>' : '<p class="muted small">ドラフト会議はポストシーズンの後に行います。</p>'}`;
   } else if (d.phase === 'round1') {
     const lost = mine.length === 0 && d.log.length > 0;

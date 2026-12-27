@@ -3,6 +3,7 @@ import { AD, EVENT_MONTHS, EVENTS, LOCAL, NAMING, PRICE_NAME, SHARE, TV, type Ev
 import { availableFunds } from '../core/finance';
 import { fameGoods, fameOf, fameStars } from '../core/fame';
 import { fanRows } from '../core/fanLog';
+import { INITIAL_LIGHT_FANS } from '../config/gate';
 import { fansOf, moveForecast } from '../core/gate';
 import { fanTable } from './fanCard';
 import { autoPromo, canPlanMonth, canSetLevel, eventCost, eventPower, promoOf, setEvent, setLevel } from '../core/promo';
@@ -91,8 +92,9 @@ export function renderSalesTab(w: World): string {
   return `<div class="card"><b>${nextYear(w)}年の契約とファンからの収入</b><table class="box" style="margin-top:6px">
       ${items.map((x) => `<tr><td class="tl">${esc(x.label)}</td><td class="${x.amount < 0 ? 'lose' : 'win'}" style="text-align:right">${x.amount < 0 ? '' : '+'}${moneyLabel(x.amount)}</td></tr>`).join('')}
       <tr><td class="tl"><b>合計</b></td><td style="text-align:right"><b>${moneyLabel(items.reduce((a, x) => a + x.amount, 0))}</b></td></tr></table>
-      <p class="muted small">年度を締めるときに受け取ります。ほかに、順位・ポストシーズン・スター選手の上乗せがあります。${share ? `<b>リーグ分配金</b>は、ファンの多い球団が少ない球団へ回すお金です（最大${moneyLabel(SHARE.cap)}。どの球団も同じ決まり）。` : ''}</p>
-      <p class="small">ファン：コア層 <b>${f.core.toLocaleString()}人</b>・ライト層 <b>${f.light.toLocaleString()}人</b></p></div>
+      <p class="muted small">年度を締めるときに受け取ります。ほかに、順位・ポストシーズン・スター選手の上乗せがあります。${share ? `<b>リーグ分配金</b>は、ファンの多い球団が出し合い（1球団 最大${moneyLabel(SHARE.cap)}）、少ない球団に配るお金です。どの球団も同じ決まりです。` : ''}</p>
+      <p class="small">ファン：コア層 <b>${f.core.toLocaleString()}人</b>・ライト層 <b>${f.light.toLocaleString()}人</b></p>
+      <p class="muted small">年度を締めるとき、ライト層は「人気の土台」（今は${(f.base ?? INITIAL_LIGHT_FANS).toLocaleString()}人）へ近づきます。土台は、その年の人気に合わせて少しずつ動きます。勝ち続けるほど、増えたファンが残ります。</p></div>
     ${w.season.fanLog && !w.offseason?.firstYear ? `<h2>ファンの動き（${w.season.year}年）</h2><div class="card">${fanTable(w.season.fanLog.from, [f.core, f.light], fanRows(w.season.fanLog))}${w.season.fanLog.partial ? '<p class="muted small">この年は、途中から記録しています。</p>' : ''}${w.offseason ? '' : `<p class="muted small">年度を締めるとき、ライト層からコア層へ約${moveForecast(w).toLocaleString()}人が移る見込みです。</p>`}</div>` : ''}
     ${wait.length ? `<div class="card rq-card"><b>${wait.join('と')}の契約を選べます</b><p class="small">選ばないまま開幕すると、1年だけの「おまかせ」の契約になります（額は少し下がります）。</p></div>` : ''}
     <h2 id="ot-contract">契約</h2>${contracts(w)}

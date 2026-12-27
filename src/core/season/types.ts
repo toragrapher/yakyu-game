@@ -112,6 +112,8 @@ export interface FanLog {
 export interface Fans {
   core: number;
   light: number;
+  /** 人気の土台（ライト層がふだん落ち着く人数） */
+  base?: number;
 }
 
 /** 自球団の試合結果の要約（画面表示用） */
@@ -251,6 +253,9 @@ export interface SeasonState {
 /** ドラフトの候補ごとのスカウト情報 */
 export interface ScoutInfo {
   visits: number;
+  /** 視察で見えた回数（能力ごと）と、最後の視察で見えた能力。記録がなければ、1回で全部見えていたころのセーブ */
+  seen?: Record<string, number>;
+  last?: string[];
   /** 能力ごとの「本当の値が幅のどこにあるか」（0〜1。幅を作るときに使う） */
   offsets: Record<string, number>;
 }
@@ -619,6 +624,8 @@ export interface RevenueState {
   naming?: { name: string; short: string; yearly: number; until: number };
   seat: PriceKey;
   club: PriceKey;
+  /** 球団ができて最初のシーズン（オーナーの設立支援金を受け取る年を数える） */
+  founded?: number;
 }
 
 /** 2球団の因縁（heat は0〜100、causes は新しい順） */
@@ -734,6 +741,8 @@ export interface World {
   };
   /** 自球団の運営（施設など） */
   club?: ClubState;
+  /** 施設のレベルの段数（記録がなければ、5段階だったころのセーブ） */
+  facilityScale?: number;
   /** 他球団の経営（球団ID → 記録。画面には出さない） */
   clubs?: Record<number, AiClub>;
   /** GMの立場（オーナーからの警告と解任） */

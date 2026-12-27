@@ -74,7 +74,7 @@ function forecastCard(w: World, fc: Forecaster): string {
     ${look.block ? `<p class="small lose">${esc(look.block)}</p>` : ''}${own ? `<p class="small lose">自球団の都合で、今は打診できません：${esc(own)}</p>` : ''}
     ${balanceBar(look)}
     ${look.notes.map((n) => `<div class="small">・${esc(n)}</div>`).join('')}
-    <p class="muted small">見えている能力の幅からの見積もりです。データ分析室のレベルを上げると、幅が狭まって正確になります。損得は、力・年齢・将来性・年俸と金銭で比べています。相手は、自分が少し得をしないと応じません。</p></div>`;
+    <p class="muted small">見えている能力の幅からの見積もりです。データ分析室のレベルを上げると、幅が狭まって正確になります。損得は、力・年齢・将来性・年俸と金銭で比べています。相手は、自分が少し得をしないと応じません。金銭は、もらう選手の価値の4分の1ほどまでしか見てもらえません。</p></div>`;
 }
 
 function row(w: World, p: Player, mine: boolean, fc: Forecaster, hit?: TradeForecast | null): string {

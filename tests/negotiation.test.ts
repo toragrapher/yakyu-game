@@ -44,7 +44,7 @@ describe('交渉', () => {
   it('見える希望は、本当の希望を必ず含む。知識が増えるほど幅が狭まり、わかることが増える', () => {
     const w = start();
     let last = Infinity;
-    for (const [scouts, lv] of [[0, 1], [2, 3], [4, 5]]) {
+    for (const [scouts, lv] of [[0, 1], [2, 5], [4, 9]]) {
       w.club!.scouts!.overseas = scouts;
       w.club!.facilities.data = lv;
       let width = 0;

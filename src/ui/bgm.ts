@@ -1,4 +1,4 @@
-// BGMを鳴らす部分：ふだんの曲と試合速報の曲の切り替え、音量の設定。
+// BGMを鳴らす部分：ふだん・試合速報・ドラフト会議の3曲の切り替え、音量の設定。
 // 音のファイルは使わず、端末の中で作った波をくり返し流す。音が出せない端末でも、ゲームはそのまま遊べる
 import { BGM_AFTER_GAME, BGM_DEFAULT, BGM_FADE, BGM_LEVELS, SONGS, type BgmLevel, type SongKey } from '../config/bgm';
 import { renderSong, SAMPLE_RATE } from '../core/music';
@@ -10,14 +10,15 @@ let level: BgmLevel = read(KEY) ?? BGM_DEFAULT;
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
-let scene: SongKey = 'home';
+/** 今の画面の曲（ふだんか、ドラフト会議）と、その上で試合速報を開いているか */
+let base: 'home' | 'draft' = 'home';
+let watching = false;
 let quiet = false;
+const scene = (): SongKey => (watching ? 'live' : base);
 
 interface Track { buffer: AudioBuffer | null; making: boolean; gain: GainNode | null; src: AudioBufferSourceNode | null; startedAt: number; offset: number; stopTimer: number; }
-const tracks: Record<SongKey, Track> = {
-  home: { buffer: null, making: false, gain: null, src: null, startedAt: 0, offset: 0, stopTimer: 0 },
-  live: { buffer: null, making: false, gain: null, src: null, startedAt: 0, offset: 0, stopTimer: 0 },
-};
+const track = (): Track => ({ buffer: null, making: false, gain: null, src: null, startedAt: 0, offset: 0, stopTimer: 0 });
+const tracks: Record<SongKey, Track> = { home: track(), live: track(), draft: track() };
 const volume = () => BGM_LEVELS.find(([k]) => k === level)![2];
 
 /** 曲を作る。1回に数ミリ秒ずつ進め、画面の動きを止めない */
@@ -35,11 +36,12 @@ function make(key: SongKey): void {
         const buf = ctx!.createBuffer(2, r.value.left.length, SAMPLE_RATE);
         buf.getChannelData(0).set(r.value.left);
         buf.getChannelData(1).set(r.value.right);
-        t.buffer = buf;
         t.making = false;
+        // 作っている間に会議が終わっていたら、使わない
+        if (key !== 'draft' || base === 'draft') t.buffer = buf;
         sync();
-        // もう1曲も作っておき、速報を開いたらすぐ鳴るようにする
-        if (level !== 'off') make(key === 'home' ? 'live' : 'home');
+        // 速報の曲も作っておき、開いたらすぐ鳴るようにする。ドラフトの曲は、会議のときだけ作る
+        if (level !== 'off') make(tracks.home.buffer ? 'live' : 'home');
         return;
       }
     } catch { return; }
@@ -60,8 +62,8 @@ function start(key: SongKey): void {
   clearTimeout(t.stopTimer);
   if (!t.buffer) return make(key);
   if (!t.src) {
-    // 速報は毎回頭から、ふだんの曲は前に止めた所の続きから
-    if (key === 'live') t.offset = 0;
+    // 速報とドラフトは毎回頭から、ふだんの曲は前に止めた所の続きから
+    if (key !== 'home') t.offset = 0;
     t.gain = ctx!.createGain();
     t.gain.gain.value = 0;
     t.gain.connect(master!);
@@ -73,6 +75,11 @@ function start(key: SongKey): void {
     t.startedAt = ctx!.currentTime;
   }
   fade(t.gain!, key === 'live' && quiet ? BGM_AFTER_GAME : 1);
+}
+
+/** 会議が終わったら、ドラフトの曲を捨てて端末の負担を減らす */
+function dropDraft(): void {
+  if (base !== 'draft' && !tracks.draft.src) tracks.draft.buffer = null;
 }
 
 function stop(key: SongKey): void {
@@ -88,6 +95,7 @@ function stop(key: SongKey): void {
     t.gain?.disconnect();
     t.src = null;
     t.gain = null;
+    dropDraft();
   }, BGM_FADE * 1000 + 100);
 }
 
@@ -97,8 +105,9 @@ function sync(): void {
   if (level === 'off' || document.hidden) { if (ctx.state === 'running') void ctx.suspend().catch(() => {}); return; }
   if (ctx.state !== 'running') void ctx.resume().catch(() => {});
   fade(master, volume(), 0.2);
-  stop(scene === 'home' ? 'live' : 'home');
-  start(scene);
+  const now = scene();
+  for (const k of Object.keys(tracks) as SongKey[]) if (k !== now) stop(k);
+  start(now);
 }
 
 /** 画面が押されたとき：iPhoneでは、押されるまで音を出せない */
@@ -126,10 +135,17 @@ export function installBgm(): void {
   document.addEventListener('visibilitychange', sync);
 }
 
-/** 鳴らす曲を切り替える（速報を開いた・閉じた） */
-export function bgmScene(key: SongKey): void {
-  scene = key;
+/** 試合速報を開いた・閉じた */
+export function bgmLive(on: boolean): void {
+  watching = on;
   quiet = false;
+  sync();
+}
+/** 画面を描くたびに呼ぶ：ドラフト会議の間だけ、曲を変える */
+export function bgmBase(key: 'home' | 'draft'): void {
+  if (base === key) return;
+  base = key;
+  dropDraft();
   sync();
 }
 /** 試合が終わった：速報の曲を小さくする */
@@ -198,4 +214,4 @@ export function showBgmButton(show: boolean): void {
 }
 
 /** 確認用：今の状態 */
-export const bgmState = () => ({ level, scene, quiet, state: ctx?.state ?? 'none', ready: { home: !!tracks.home.buffer, live: !!tracks.live.buffer }, playing: { home: tracks.home.gain?.gain.value ?? 0, live: tracks.live.gain?.gain.value ?? 0 } });
+export const bgmState = () => ({ level, scene: scene(), quiet, state: ctx?.state ?? 'none', ready: { home: !!tracks.home.buffer, live: !!tracks.live.buffer, draft: !!tracks.draft.buffer }, playing: { home: tracks.home.gain?.gain.value ?? 0, live: tracks.live.gain?.gain.value ?? 0, draft: tracks.draft.gain?.gain.value ?? 0 } });

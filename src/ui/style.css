@@ -357,7 +357,8 @@ button.bc-go { display: block; width: 100%; margin-top: 12px; padding: 14px 0; f
 .fac-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .fac-lv { flex: none; font-size: 12px; color: #ffd35a; }
 .fac-lv b { font-size: 26px; margin-left: 2px; }
-.fac-bar { display: flex; gap: 4px; margin: 6px 0 8px; }
+.sc-new { color: #ffd76a; font-weight: 700; }
+.fac-bar { display: flex; gap: 3px; margin: 6px 0 8px; }
 .fac-bar i { flex: 1; height: 7px; border-radius: 2px; background: rgba(255, 255, 255, .12); transform: skewX(-18deg); }
 .fac-bar i.on { background: linear-gradient(180deg, #ffe08a, #f2a900); }
 .fac-btns { margin-top: 8px; gap: 6px; }

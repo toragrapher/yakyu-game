@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { INITIAL_FUNDS, SPONSOR_BASE } from '../src/config/budget';
+import { SHARE } from '../src/config/revenue';
 import { FIRST_TEAM_SIZE, ROSTER_LIMIT } from '../src/config/league';
 import { availableFunds } from '../src/core/finance';
 import { closeYear, runOffseasonAuto } from '../src/core/offseason/offseason';
@@ -26,7 +27,7 @@ describe('他球団の経営', () => {
       expect(c.balance).toBe(INITIAL_FUNDS + Object.values(c.flow).reduce((a, b) => a + b, 0));
       expect(c.flow.game).toBeGreaterThan(200000);
       expect(c.flow.salary).toBeLessThan(-100000);
-      expect(c.flow.sponsor).toBeGreaterThanOrEqual(SPONSOR_BASE);
+      expect(c.flow.sponsor).toBeGreaterThan(SPONSOR_BASE - SHARE.cap);
     }
   });
 

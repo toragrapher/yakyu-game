@@ -9,6 +9,7 @@ import { SEATS, type SeatDef, type SeatKey } from '../config/gate';
 import { PREFECTURES } from '../config/prefectures';
 import { clubPay } from './clubs';
 import { nextYear } from './deal';
+import { fanScale } from './revenue';
 import { availableFunds, pay } from './finance';
 import type { ParkState, ParkWork, World } from './season/types';
 import { parkEffect } from './sim/game';
@@ -40,10 +41,10 @@ export function parkUpkeep(w: World, teamId: number): number {
   return (Object.keys(p.seats) as SeatKey[]).reduce((a, k) => a + (p.seats[k] ?? 0) * SEAT_WORK[k].upkeep, 0) + p.vision * VISION.upkeep + (p.roofUpkeep ?? 0);
 }
 export const ownRent = (scale: number) => Math.round((STADIUM_COST - NEW_PARK.rent) * scale);
-/** 球場運営費（自前の新球場なら、使用料の分だけ安く、席の数に比例して高い） */
+/** 球場運営費（借りている球場は、ファンが平均的な球団より少ない分だけ安い。自前の新球場なら、使用料の分だけ安く、席の数に比例して高い） */
 export function stadiumRent(w: World, teamId: number): number {
   const p = parkOf(w, teamId);
-  return p?.opened == null ? STADIUM_COST : ownRent(p.scale ?? 1);
+  return p?.opened == null ? Math.round((STADIUM_COST * Math.min(1, fanScale(w, teamId))) / 100) * 100 : ownRent(p.scale ?? 1);
 }
 
 // ---------- 改修 ----------

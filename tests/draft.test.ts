@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_REGULAR_PICKS } from '../src/config/draft';
+import { MAX_REGULAR_PICKS, SCOUT_MIN_WIDTH } from '../src/config/draft';
 import {
   beginRound1, scoutReport, scoutWidth, startDraft, todayOf, visit, visitsOpen,
 } from '../src/core/draft';
@@ -28,9 +28,41 @@ describe('ドラフト', () => {
       expect(r.pot[1]).toBeGreaterThanOrEqual(potentialOverall(p) - 0.5);
     }
     const p = d.candidates[0];
-    const before = scoutWidth(d, p.id);
+    const before = scoutReport(d, p);
     expect(visit(w, p.id)).toBeNull();
-    expect(scoutWidth(d, p.id)).toBeLessThan(before);
+    const { last, seen } = d.scout[p.id];
+    expect(last!.length).toBeGreaterThanOrEqual(1);
+    expect(last!.length).toBeLessThanOrEqual(3);
+    const wide = (r: [number, number]) => r[1] - r[0];
+    scoutReport(d, p).abilities.forEach((a, i) => {
+      if (last!.includes(a.key)) { expect(seen![a.key]).toBe(1); expect(wide(a.range)).toBeLessThanOrEqual(wide(before.abilities[i].range)); }
+      else expect(a.range).toEqual(before.abilities[i].range);
+    });
+  });
+
+  it('視察で見える能力は、数も中身も毎回違う。読み込み直しても同じで、何度見ても本当の値は幅に入る', () => {
+    const w = worldAfterSeason(2);
+    const d = startDraft(w);
+    const copy = JSON.parse(JSON.stringify(w)) as typeof w;
+    const sizes = new Set<number>();
+    for (const p of d.candidates.slice(0, 40)) {
+      for (let i = 0; i < 6; i++) { d.visitLog = {}; copy.draft!.visitLog = {}; visit(w, p.id); visit(copy, p.id); sizes.add(d.scout[p.id].last!.length); }
+      expect(copy.draft!.scout[p.id]).toEqual(d.scout[p.id]);
+      const r = scoutReport(d, p, 0.4);
+      const cur = (p.pitch ?? p.bat) as unknown as Record<string, number>;
+      for (const { key, range } of r.abilities) {
+        expect(range[0]).toBeLessThanOrEqual(cur[key] + 0.5);
+        expect(range[1]).toBeGreaterThanOrEqual(cur[key] - 0.5);
+      }
+    }
+    expect([...sizes].sort()).toEqual([1, 2, 3]);
+    expect(scoutWidth(d, d.candidates[0].id, d.scout[d.candidates[0].id].last![0], 0.4)).toBeGreaterThanOrEqual(SCOUT_MIN_WIDTH);
+    // 1回で全部が見えていたころのセーブ：それまでの回数を、全部の能力に数える
+    const q = d.candidates[50];
+    d.scout[q.id] = { visits: 2, offsets: d.scout[q.id].offsets };
+    d.visitLog = {};
+    visit(w, q.id);
+    expect(Object.values(d.scout[q.id].seen!).reduce((a, b) => a + b, 0)).toBe(8 + d.scout[q.id].last!.length);
   });
 
   it('視察は1か月に3回まで、同じ月に同じ選手は1回まで。月が変わると戻る。開幕から候補がいる', () => {
@@ -97,7 +129,7 @@ describe('ドラフト', () => {
 
   it('スカウトルームのレベルで増えた回数まで視察でき、使い切ると知らせが消える', () => {
     const w = createWorld(5, { teamCounts: [6, 6], games: 60, interleague: { mode: 'none', games: 0 }, dh: [true, true], postseason: { teams: [3, 3], advantage: true } }, 2027);
-    w.club!.facilities.scout = 5;
+    w.club!.facilities.scout = 9;
     expect(visitsOpen(w)).toBe(5);
     for (const p of w.draft!.candidates.slice(0, 5)) expect(visit(w, p.id)).toBeNull();
     expect(visitsOpen(w)).toBe(0);

@@ -4,8 +4,8 @@ import { clubPay } from './clubs';
 import { teamNeed, tradeGroup } from './trade';
 import {
   AI_EVAL_NOISE, AI_MIN_PICKS, AI_NEED_COUNT, AI_NEED_STRENGTH, AI_IKUSEI_PICKS_MAX, AI_REGULAR_PICKS, BID_CAUTION, BID_SPREAD, CANDIDATES_PER_TEAM, CAREER_MIX, DRAFT_POSITION_WEIGHTS,
-  IKUSEI_BONUS, IKUSEI_SALARY, MAX_IKUSEI_PICKS, MAX_REGULAR_PICKS, LOTTERY_EDGE, PROSPECT_QUOTA, PROSPECT_TIERS, ROOKIE_SALARY,
-  SCOUT_BASE_WIDTH, SCOUT_MIN_WIDTH, SCOUT_NARROW_RATE, SCOUT_VISITS_PER_MONTH, SIGNING_BONUS,
+  IKUSEI_BONUS, IKUSEI_SALARY, MAX_IKUSEI_PICKS, MAX_REGULAR_PICKS, LOTTERY_EDGE, PROSPECT_QUOTA, PROSPECT_TIERS, REPORT_MIN_WIDTH, ROOKIE_SALARY,
+  SCOUT_BASE_WIDTH, SCOUT_MIN_WIDTH, SCOUT_NARROW_RATE, SCOUT_SEEN, SCOUT_VISITS_PER_MONTH, SIGNING_BONUS,
 } from '../config/draft';
 import { ROSTER_TEMPLATE } from '../config/generate';
 import { generatePlayer } from './generate/player';
@@ -100,15 +100,22 @@ export function startDraft(w: World, year = w.season.year, firstYear = false): D
 
 // ---------- スカウト（能力の幅） ----------
 
-/** 能力の幅の大きさ（ポイント） */
-export function scoutWidth(d: Pick<DraftState, 'scout'>, id: number, k = 1): number {
-  const v = d.scout[id]?.visits ?? 0;
-  return Math.max(SCOUT_MIN_WIDTH, SCOUT_BASE_WIDTH * k * Math.pow(SCOUT_NARROW_RATE, v));
+/** その能力が、これまでの視察で見えた回数 */
+export function seenCount(d: Pick<DraftState, 'scout'>, id: number, key: string): number {
+  const s = d.scout[id];
+  return s?.seen ? (s.seen[key] ?? 0) : (s?.visits ?? 0);
+}
+
+/** 能力の幅の大きさ（ポイント）。視察で見えた能力だけ狭くなる */
+export function scoutWidth(d: Pick<DraftState, 'scout'>, id: number, key: string, k = 1): number {
+  const n = seenCount(d, id, key);
+  return Math.max(n ? SCOUT_MIN_WIDTH : REPORT_MIN_WIDTH, SCOUT_BASE_WIDTH * k * Math.pow(SCOUT_NARROW_RATE, n));
 }
 
 /** 本当の値を含む幅 [下, 上] */
 function rangeOf(d: Pick<DraftState, 'scout'>, p: Player, key: string, truth: number, k: number): [number, number] {
-  const wdt = scoutWidth(d, p.id, k) * (key.startsWith('cap:') ? 1.3 : 1);
+  const cap = key.startsWith('cap:');
+  const wdt = scoutWidth(d, p.id, cap ? key.slice(4) : key, k) * (cap ? 1.3 : 1);
   const u = d.scout[p.id]?.offsets[key] ?? 0.5;
   const lo = Math.max(1, Math.round(truth - u * wdt));
   const hi = Math.min(100, Math.round(truth + (1 - u) * wdt));
@@ -170,7 +177,15 @@ export function visitedThisMonth(w: World, id: number): boolean {
   return (w.draft!.visitLog[todayOf(w).slice(0, 7)] ?? []).includes(id);
 }
 
-/** 視察する（幅が狭くなる）。1か月に3回まで、同じ月に同じ選手は1回まで */
+/** 今度の視察でわかる能力：4つのうち1〜3個。選手と回数で決まり、読み込み直しても変わらない */
+function visitKeys(w: World, p: Player, n: number): string[] {
+  const rng = new Rng((w.seed ^ Math.imul(p.id, 2654435761) ^ Math.imul(w.draft!.year, 40503) ^ Math.imul(n + 1, 0x5bd1e995)) >>> 0);
+  const keys: readonly string[] = p.mainPos === 'P' ? PITCH_KEYS : BAT_KEYS;
+  const got = new Set(rng.shuffle([...keys]).slice(0, rng.int(...SCOUT_SEEN)));
+  return keys.filter((k) => got.has(k));
+}
+
+/** 視察する（見えた能力の幅が狭くなる）。1か月に3回まで、同じ月に同じ選手は1回まで */
 export function visit(w: World, id: number): string | null {
   const d = w.draft!;
   if (d.phase !== 'scouting') return 'ドラフト会議が始まったので、視察はできません';
@@ -182,9 +197,17 @@ export function visit(w: World, id: number): string | null {
   if (log.length >= max) return `今月の視察は${max}回までです`;
   if (log.includes(id)) return 'この選手は今月すでに視察しました';
   log.push(id);
-  d.scout[id].visits++;
+  const s = d.scout[id];
+  const p = d.candidates.find((x) => x.id === id)!;
+  const seen = (s.seen ??= Object.fromEntries((p.mainPos === 'P' ? PITCH_KEYS : BAT_KEYS).map((k) => [k, s.visits])));
+  s.last = visitKeys(w, p, s.visits);
+  for (const k of s.last) seen[k] = (seen[k] ?? 0) + 1;
+  s.visits++;
   return null;
 }
+
+/** ドラフト会議の途中か（1位指名を始めてから、終わるまで） */
+export const draftMeeting = (w: World | null | undefined): boolean => !!w?.draft && w.draft.phase !== 'scouting' && w.draft.phase !== 'done';
 
 // ---------- 指名 ----------
 

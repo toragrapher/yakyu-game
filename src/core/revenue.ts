@@ -3,6 +3,7 @@ import { CORE_ATTEND_RATE, INITIAL_CORE_FANS, INITIAL_LIGHT_FANS, LIGHT_ATTEND_R
 import {
   COMPANIES, FAN_CLUB, NAMING, OTHER_CONTRACTS, SEASON_SEAT, SHARE, SPONSOR_AUTO, SPONSOR_PLANS, SPONSOR_STD, TV, type PriceKey, type TvKind,
 } from '../config/revenue';
+import { FOUNDING_SUPPORT } from '../config/budget';
 import { nextYear } from './deal';
 import { noteFans } from './fanLog';
 import { fansOf } from './gate';
@@ -42,6 +43,12 @@ export const currentTv = (w: World) => live(w, w.revenue?.tv);
 export const currentSponsor = (w: World) => live(w, w.revenue?.sponsor);
 export const currentNaming = (w: World) => live(w, w.revenue?.naming);
 
+/** その年に受け取る、オーナーの設立支援金（設立から数年だけ） */
+export function foundingSupport(w: World): { year: number; amount: number } | null {
+  const n = w.revenue?.founded == null ? -1 : nextYear(w) - w.revenue.founded;
+  return FOUNDING_SUPPORT[n] ? { year: n + 1, amount: FOUNDING_SUPPORT[n] } : null;
+}
+
 /** 年度を締めるときに入る、契約とファンからの収入（成績による上乗せは rank がわかるときだけ入れる） */
 export function revenueItems(w: World, id = w.userTeamId, rank: number | null = null): { label: string; amount: number }[] {
   const user = id === w.userTeamId;
@@ -50,6 +57,7 @@ export function revenueItems(w: World, id = w.userTeamId, rank: number | null = 
   const sp = user ? currentSponsor(w) : undefined;
   const nm = user ? currentNaming(w) : undefined;
   const share = leagueShare(w, id);
+  const support = user ? foundingSupport(w) : null;
   return [
     { label: `放映権料${tv ? `（${TV[tv.kind].name}）` : ''}`, amount: tvAmount(w, tv?.kind ?? (user ? 'auto' : 'national'), id) },
     { label: `スポンサー料${sp ? `（${sp.name}）` : ''}`, amount: sp ? sp.base : round(sponsorStd(w, id) * (user ? SPONSOR_AUTO : 1)) },
@@ -58,6 +66,7 @@ export function revenueItems(w: World, id = w.userTeamId, rank: number | null = 
     { label: '年間シート', amount: seatAmount(w, id, r?.seat ?? 'mid') },
     { label: 'ファンクラブの会費', amount: clubAmount(w, id, r?.club ?? 'mid') },
     ...(user ? [] : [{ label: 'そのほかの契約', amount: OTHER_CONTRACTS }]),
+    ...(support ? [{ label: `オーナーの設立支援金（${support.year}年目）`, amount: support.amount }] : []),
     ...(share ? [{ label: share > 0 ? 'リーグ分配金（受け取り）' : 'リーグ分配金（支払い）', amount: share }] : []),
   ];
 }

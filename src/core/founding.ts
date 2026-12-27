@@ -356,7 +356,8 @@ export function finishFounding(f: Founding): World {
   };
   // その年のドラフト候補（シーズン中に視察できる）
   ensureDraftCandidates(w);
-  initFans(w, new Rng(f.seed ^ 0x5eed));
+  initFans(w, new Rng(f.seed ^ 0x5eed), true);
+  w.revenue = { seat: 'mid', club: 'mid', founded: f.year };
   initFinance(w);
   initClub(w);
   initCoaches(w);

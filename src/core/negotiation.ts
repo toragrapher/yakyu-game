@@ -79,8 +79,9 @@ export function wishOf(w: World, id: number): Wish {
 
 /** 相手の希望をどれだけ知っているか（0〜1） */
 export function knowledge(w: World, kind: TalkKind): number {
-  const data = facilityLevel(w, 'data') - 1;
-  const k = kind === 'foreign' ? (w.club?.scouts?.overseas ?? 0) * KNOW.overseasScout + data * KNOW.dataForeign : (facilityLevel(w, 'scout') - 1) * KNOW.scoutRoom + data * KNOW.dataFa;
+  // 施設は2段階ごとに1つ分（Lv9で、海外スカウト4人分ほどになる）
+  const data = (facilityLevel(w, 'data') - 1) / 2;
+  const k = kind === 'foreign' ? (w.club?.scouts?.overseas ?? 0) * KNOW.overseasScout + data * KNOW.dataForeign : ((facilityLevel(w, 'scout') - 1) / 2) * KNOW.scoutRoom + data * KNOW.dataFa;
   // 自球団の選手と、自由契約の選手（代理人が希望を公にしている）は、初めからかなりわかる
   return Math.min(1, kind === 'stay' ? Math.max(KNOW.own, k) : kind === 'free' ? Math.max(KNOW.free, k) : k);
 }

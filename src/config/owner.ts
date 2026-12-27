@@ -18,7 +18,7 @@ export const TRUST_FACTOR = { high: 1.25, normal: 1, low: 0.75 } as const;
 /** 収支の目標：開幕のときの見込み（控えめに見た収入 − 年俸と費用）に足す額（万円） */
 export const PROFIT_EXTRA = 20000;
 /** ファンの目標：開幕の人数からの増え方（ビジターも含むコア＋ライト。勝つほど増える）。予想順位の上位・中位・下位 */
-export const FAN_GROWTH = { top: 1.1, middle: 1.05, bottom: 1.02 } as const;
+export const FAN_GROWTH = { top: 1.04, middle: 1.005, bottom: 0.985 } as const;
 /** 育成の目標：この年齢以下で、一軍でこれだけ出た選手の人数 */
 export const YOUTH_AGE = 25;
 export const YOUTH_PLAY = { pa: 200, ipStarter: 60, gamesReliever: 25 } as const;

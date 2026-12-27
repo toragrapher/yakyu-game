@@ -37,11 +37,14 @@ export const songSeconds = (s: Song) => (s.bars * 4 * 60) / s.bpm;
 
 /** 音色：倍音の強さ、立ち上がり、減り方（秒）、離した後の消え方、明るさの残り方 */
 const VOICES: Record<Voice, { harm: number[]; soft: number[]; attack: number; decay: number; sustain: number; release: number; bright: number; detune: number; vibrato: number }> = {
-  epiano: { harm: [1, 0.45, 0.12, 0.2, 0.04, 0.06], soft: [1, 0.12, 0.03], attack: 0.006, decay: 1.1, sustain: 0.12, release: 0.22, bright: 0.25, detune: 0, vibrato: 0 },
+  spiccato: { harm: [1, 0.6, 0.45, 0.3, 0.2, 0.14, 0.09], soft: [1, 0.4, 0.2], attack: 0.012, decay: 0.12, sustain: 0.05, release: 0.09, bright: 0.12, detune: 0.0025, vibrato: 0 },
+  strings: { harm: [1, 0.55, 0.38, 0.26, 0.17, 0.1, 0.06], soft: [1, 0.5, 0.32, 0.2, 0.12], attack: 0.11, decay: 6, sustain: 0.85, release: 0.28, bright: 3, detune: 0.0022, vibrato: 0.0035 },
   pad: { harm: [1, 0.4, 0.22, 0.1, 0.05], soft: [1, 0.4, 0.22, 0.1, 0.05], attack: 0.35, decay: 9, sustain: 0.9, release: 0.5, bright: 9, detune: 0.0035, vibrato: 0 },
   bass: { harm: [1, 0.55, 0.28, 0.12, 0.06], soft: [1, 0.3, 0.08], attack: 0.008, decay: 0.7, sustain: 0.35, release: 0.07, bright: 0.18, detune: 0, vibrato: 0 },
   brass: { harm: [0.75, 1, 0.85, 0.6, 0.42, 0.28, 0.18, 0.1], soft: [1, 0.7, 0.4, 0.2, 0.1], attack: 0.028, decay: 1.6, sustain: 0.68, release: 0.09, bright: 0.5, detune: 0.0022, vibrato: 0.004 },
-  bell: { harm: [1, 0, 0.35, 0, 0, 0.18], soft: [1], attack: 0.004, decay: 0.7, sustain: 0, release: 0.5, bright: 0.2, detune: 0, vibrato: 0 },
+  trumpet: { harm: [0.7, 0.95, 1, 0.8, 0.62, 0.45, 0.32, 0.22, 0.14], soft: [0.9, 1, 0.75, 0.45, 0.25, 0.12], attack: 0.018, decay: 2.2, sustain: 0.78, release: 0.07, bright: 0.7, detune: 0.0035, vibrato: 0.005 },
+  marimba: { harm: [1, 0, 0, 0.4, 0, 0, 0, 0, 0.08], soft: [1], attack: 0.003, decay: 0.2, sustain: 0, release: 0.2, bright: 0.05, detune: 0, vibrato: 0 },
+  harp: { harm: [1, 0.55, 0.32, 0.2, 0.12, 0.07], soft: [1, 0.25, 0.06], attack: 0.004, decay: 0.9, sustain: 0, release: 0.9, bright: 0.25, detune: 0, vibrato: 0 },
 };
 const TABLE = 1024;
 const tables = new Map<string, Float32Array>();
@@ -165,6 +168,7 @@ export function* renderSong(song: Song): Generator<void, Rendered> {
     else if (kind === 'taiko') put(sec(0.5), (t) => (Math.sin(2 * Math.PI * (78 * t + 1.6 * (1 - Math.exp(-t * 26)))) * Math.exp(-t * 8) + noise() * Math.exp(-t * 70) * 0.3) * 0.72, -0.15);
     else if (kind === 'snare') put(sec(0.2), (t) => (hiss() * Math.exp(-t * 20) * 0.8 + Math.sin(2 * Math.PI * 190 * t) * Math.exp(-t * 26) * 0.4) * 0.5, 0.1);
     else if (kind === 'clap') put(sec(0.2), (t) => hiss() * (Math.exp(-((t % 0.011) * 260)) * (t < 0.033 ? 1 : 0) + Math.exp(-t * 22) * 0.6) * 0.55, 0.2);
+    else if (kind === 'whistle') put(sec(0.17), (t) => Math.sin(2 * Math.PI * (2350 * t + 0.9 * Math.sin(2 * Math.PI * 38 * t))) * (0.7 + 0.3 * Math.sin(2 * Math.PI * 38 * t)) * Math.min(1, (0.17 - t) * 30) * 0.13, 0.35);
     else if (kind === 'rim') put(sec(0.06), (t) => (Math.sin(2 * Math.PI * 820 * t) * 0.6 + hiss() * 0.4) * Math.exp(-t * 85) * 0.3, 0.2);
     else put(sec(0.06), (t) => hiss() * Math.exp(-t * 75) * 0.13, -0.3);
   };

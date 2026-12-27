@@ -12,7 +12,7 @@ describe('BGM', () => {
     expect(() => freqOf('H4')).toThrow();
   });
 
-  it.each(['home', 'live'] as SongKey[])('%s：どのパートも小節の数がそろい、音割れや偏りがなく、つなぎ目が途切れない', (key) => {
+  it.each(['home', 'live', 'draft'] as SongKey[])('%s：どのパートも小節の数がそろい、音割れや偏りがなく、つなぎ目が途切れない', (key) => {
     const song = SONGS[key];
     for (const p of song.parts) expect(p.notes.split('|')).toHaveLength(song.bars);
     const work = renderSong(song);

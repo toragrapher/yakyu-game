@@ -78,7 +78,7 @@ describe('球団施設', () => {
     const w = createWorld(6, cfg(), 2027);
     const p = w.players.find((x) => x.teamId === w.userTeamId && x.mainPos !== 'P' && x.age > 25)!;
     for (let i = 0; i < 99; i++) noteFacilityDay(w);
-    w.club!.facilities.batting = 5;
+    w.club!.facilities.batting = 9;
     noteFacilityDay(w);
     expect(facilityGrowth(w, p)).toBeLessThan(1.02);
     for (let i = 0; i < 1000; i++) noteFacilityDay(w);

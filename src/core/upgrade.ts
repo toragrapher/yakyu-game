@@ -5,7 +5,7 @@ import { initAiClubs } from './aiClub';
 import { initCareer } from './career';
 import { initScouts } from './scouts';
 import { refreshFame } from './fame';
-import { initClub } from './facilities';
+import { initClub, upgradeFacilityScale } from './facilities';
 import { refreshForeignPool } from './foreign';
 import { refreshInterest } from './freeAgents';
 import { refreshWishes } from './offseason/contract';
@@ -26,6 +26,7 @@ export function upgradeWorld(w: World): World {
   // 日付ができる前のセーブ：今の段階の始まりの日にする。出していたFAの条件は、出し直してもらう
   const off = w.offseason;
   if (off && !off.date && off.phase !== 'draft') off.date = phaseFrom(off, off.phase);
+  upgradeFacilityScale(w);
   initClub(w);
   initCoaches(w);
   initScouts(w);

@@ -1,6 +1,6 @@
 // 他球団の経営：資金・施設・コーチ・年俸のやりくり。自球団と同じ収入と費用で、裏で動く（画面にもお知らせにも出さない）
 import {
-  AI_BUILD_UNTIL, AI_BUILD_YEARLY, AI_COACH_EXTRA, AI_COACH_GAIN, AI_COACH_SHARE, AI_HEAD_GAIN, AI_CUT_FLOOR, AI_CUT_MAX, AI_CUT_STEPS, AI_KEEP_AGE, AI_KEEP_ALWAYS, AI_KEEP_OVERALL, AI_DOWNGRADE_AT, AI_FOCUS_AGE, AI_PICKUP_GAIN, AI_SPEND_DOWN, POLICIES, type PolicyKey,
+  AI_BUILD_UNTIL, AI_BUILD_YEARLY, AI_COACH_EXTRA, AI_COACH_GAIN, AI_COACH_SHARE, AI_HEAD_GAIN, AI_CUT_FLOOR, AI_CUT_MAX, AI_CUT_STEPS, AI_KEEP_AGE, AI_KEEP_ALWAYS, AI_KEEP_OVERALL, AI_DOWNGRADE_AT, AI_FOCUS_AGE, AI_PICKUP_DEBT, AI_PICKUP_GAIN, AI_SPEND_DOWN, POLICIES, type PolicyKey,
 } from '../config/aiClub';
 import { INITIAL_FUNDS } from '../config/budget';
 import { GOAL_BONUS_EXPECTED } from '../config/owner';
@@ -19,7 +19,7 @@ import { Rng } from './rng';
 import { salaryFor } from './salary';
 import { startPlan } from './scouts';
 import type { AiClub, World } from './season/types';
-import { TOP, tradeGroup } from './trade';
+import { isBigName, salePrice, TOP, tradeGroup } from './trade';
 import { headWorth } from './tactics';
 import { makeCoach } from './training';
 import { rosterOf, transferPlayers } from './transfer';
@@ -73,11 +73,11 @@ export function payrollRoom(w: World, id: number, c: AiClub): number {
 export const worthKeeping = (p: Player): boolean => overall(p) >= AI_KEEP_ALWAYS || (overall(p) >= AI_KEEP_OVERALL && p.age < AI_KEEP_AGE);
 
 /** 年俸を引き受けられて、その選手が主力になれる球団（いちばん助かる球団。自球団は含めない） */
-function buyerFor(w: World, p: Player): number | null {
+function buyerFor(w: World, p: Player, gain = AI_PICKUP_GAIN): number | null {
   const g = tradeGroup(p);
   return entries(w).filter(([id, c]) => id !== p.teamId && rosterOf(w, id).length < ROSTER_LIMIT && p.salary <= Math.min(availableFunds(w, id), payrollRoom(w, id, c)))
     .map(([id]) => ({ id, gain: overall(p) - (rosterOf(w, id).filter((x) => tradeGroup(x) === g).map(overall).sort((a, b) => b - a)[TOP[g] - 1] ?? 0) }))
-    .filter((x) => x.gain >= AI_PICKUP_GAIN).sort((a, b) => b.gain - a.gain)[0]?.id ?? null;
+    .filter((x) => x.gain >= gain).sort((a, b) => b.gain - a.gain)[0]?.id ?? null;
 }
 
 /**
@@ -105,12 +105,19 @@ export function aiCutPayroll(w: World, teamId: number): void {
     if (!worst) return;
     const p = worst.p;
     settled.add(p.id);
-    if (worthKeeping(p)) {
-      const to = p.foreign || roster.length <= AI_CUT_FLOOR ? null : buyerFor(w, p);
+    // 残高が赤字の球団は、まだ力があっても助っ人から手放し、引き取り手も広く探す
+    const debt = c.balance < 0;
+    if (worthKeeping(p) && !(debt && p.foreign)) {
+      // 中心選手や大型選手は、金銭では手放さない
+      const to = p.foreign || isBigName(w, p) || roster.length <= AI_CUT_FLOOR ? null : buyerFor(w, p, debt ? AI_PICKUP_DEBT : AI_PICKUP_GAIN);
       if (to != null) {
         const short = (id: number) => w.teams.find((t) => t.id === id)!.shortName;
         const date = w.offseason?.date ?? `${w.season.year}-12-01`;
+        // 金額は選手の価値どおり。払いきれなければ、払える分まで
+        const price = Math.max(0, Math.min(salePrice(p), Math.floor((availableFunds(w, to) - p.salary) / 1000) * 1000));
         transferPlayers(w, [{ player: p, to }], date, '金銭トレード');
+        clubPay(w, to, 'market', -price);
+        clubPay(w, teamId, 'market', price);
         w.season.news.unshift({ date, text: `【トレード】${short(teamId)}の${fullName(p)}が、金銭トレードで${short(to)}へ移りました` });
       } else {
         p.salary = Math.min(p.salary, Math.max(salaryFor(p), minOffer(p.salary)));
@@ -145,7 +152,7 @@ export function aiInvest(w: World, rng: Rng): void {
       pool.splice(pool.indexOf(next), 1);
     }
     const like = POLICIES[c.policy];
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 80; i++) {
       const key = FACILITIES.map((f) => f.key).filter((k) => c.facilities[k] < FACILITY_MAX).sort((a, b) => c.facilities[a] - (like.facility[a] ?? 0) - (c.facilities[b] - (like.facility[b] ?? 0)))[0];
       if (!key) break;
       const lv = c.facilities[key];
@@ -154,7 +161,7 @@ export function aiInvest(w: World, rng: Rng): void {
       c.facilities[key] = lv + 1;
     }
     aiPark(w, id, like.reserve, (add, light) => estimateParkGain(w, id, add, light));
-    for (let i = 0; i < 4 && availableFunds(w, id) < AI_DOWNGRADE_AT; i++) {
+    for (let i = 0; i < 8 && availableFunds(w, id) < AI_DOWNGRADE_AT; i++) {
       const key = FACILITIES.map((f) => f.key).filter((k) => c.facilities[k] > 1).sort((a, b) => c.facilities[b] - (like.facility[b] ?? 0) - (c.facilities[a] - (like.facility[a] ?? 0)))[0];
       if (!key) break;
       c.facilities[key]--;

@@ -6,7 +6,7 @@ export type TvKind = 'national' | 'local' | 'net' | 'auto';
 /** 放映権：年数、決まった額、ファンの多さに応じた額、毎月増えるライト層（人） */
 export const TV: Record<TvKind, { name: string; note: string; years: number; base: number; perFans: number; light: number }> = {
   national: { name: '全国放送の局', note: '決まった額を長く受け取れる', years: 3, base: 50000, perFans: 0, light: 0 },
-  local: { name: '地元の局', note: '額は少ないが、毎日流れるのでライト層が増える', years: 1, base: 43000, perFans: 0, light: 1200 },
+  local: { name: '地元の局', note: '額は少ないが、毎日流れるのでライト層が増える', years: 1, base: 43000, perFans: 0, light: 700 },
   net: { name: 'ネット配信', note: 'ファンが多い球団ほど額が増える', years: 2, base: 28000, perFans: 21000, light: 0 },
   auto: { name: 'リーグにおまかせ', note: '選ばなかった年の契約', years: 1, base: 48000, perFans: 0, light: 0 },
 };
@@ -38,17 +38,17 @@ export const FAN_CLUB = { std: 15000, income: { low: 0.78, mid: 1, high: 1.22 },
 export const OTHER_CONTRACTS = 2000;
 
 /** リーグ分配金：ファンの多さがリーグ平均から100%離れるごとの額と、上限 */
-export const SHARE = { rate: 100000, cap: 50000 } as const;
+export const SHARE = { rate: 230000, cap: 50000 } as const;
 
 // ---------- イベント試合 ----------
 export type EventKey = 'uniform' | 'fireworks' | 'family' | 'gift' | 'local';
 /** 1回で週末のホームゲーム3試合に行う。cost は3試合の合計、crowd はライト層の来場、goods は売上、light・core は1試合ごとに増えるファン（人）、best は効果が上がる月 */
 export const EVENTS: Record<EventKey, { name: string; note: string; cost: number; crowd: number; goods: number; light: number; core: number; best: readonly number[] }> = {
-  uniform: { name: '限定ユニフォーム', note: 'グッズがよく売れる', cost: 5500, crowd: 0.25, goods: 0.35, light: 500, core: 0, best: [6, 9] },
-  fireworks: { name: '花火ナイター', note: '大勢が集まる。夏に強い', cost: 4500, crowd: 0.35, goods: 0.05, light: 400, core: 0, best: [7, 8] },
-  family: { name: '家族の日', note: '新しいファンが増える', cost: 3000, crowd: 0.18, goods: 0.05, light: 1100, core: 0, best: [5, 8] },
-  gift: { name: '来場プレゼント', note: '来場とファンが、ほどよく増える', cost: 3500, crowd: 0.26, goods: 0, light: 600, core: 0, best: [4, 6] },
-  local: { name: '地元の日', note: 'コア層が増える', cost: 1800, crowd: 0.08, goods: 0.05, light: 200, core: 110, best: [4, 9] },
+  uniform: { name: '限定ユニフォーム', note: 'グッズがよく売れる', cost: 5500, crowd: 0.25, goods: 0.35, light: 300, core: 0, best: [6, 9] },
+  fireworks: { name: '花火ナイター', note: '大勢が集まる。夏に強い', cost: 4500, crowd: 0.35, goods: 0.05, light: 250, core: 0, best: [7, 8] },
+  family: { name: '家族の日', note: '新しいファンが増える', cost: 3000, crowd: 0.18, goods: 0.05, light: 650, core: 0, best: [5, 8] },
+  gift: { name: '来場プレゼント', note: '来場とファンが、ほどよく増える', cost: 3500, crowd: 0.26, goods: 0, light: 350, core: 0, best: [4, 6] },
+  local: { name: '地元の日', note: 'コア層が増える', cost: 1800, crowd: 0.08, goods: 0.05, light: 120, core: 65, best: [4, 9] },
 };
 export const EVENT_MONTHS = [4, 5, 6, 7, 8, 9] as const;
 export const EVENT_GAMES = 3;
@@ -58,8 +58,8 @@ export const EVENT_REPEAT = 0.7;
 export const EVENT_MANY = { from: 4, rate: 0.85 } as const;
 
 /** 広告（毎月増えるライト層）と、地域とのつながり（毎月増えるコア層）：段階ごとの年間の費用と人数 */
-export const AD = { cost: [0, 10000, 20000, 32000], light: [0, 2000, 3400, 4400] } as const;
-export const LOCAL = { cost: [0, 6000, 12000, 19000], core: [0, 160, 270, 350] } as const;
+export const AD = { cost: [0, 10000, 20000, 32000], light: [0, 1200, 2000, 2600] } as const;
+export const LOCAL = { cost: [0, 6000, 12000, 19000], core: [0, 100, 160, 210] } as const;
 export const PROMO_MAX = 3;
 
 // ---------- 選手の人気 ----------

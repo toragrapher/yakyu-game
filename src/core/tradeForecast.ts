@@ -1,7 +1,7 @@
 // トレードの見込み：相手が応じる割合と、どちらに有利か。候補を球団をまたいで探すときの絞り込みもここで行う。
 // 相手の選手の本当の力は使わず、画面に見えている能力の幅だけから見積もる（隠れた力がわからないように）
 import {
-  BALANCE_WORDS, FORECAST_FUNDS_OK, FORECAST_HOPE, FORECAST_TRIALS, NEED_NOTE, TRADE_ACCEPT, TRADE_CASH_STEP, TRADE_CORE_ACCEPT, TRADE_MAX_CASH, TRADE_MAX_PLAYERS, TRADE_POINTS_PER_OKU,
+  BALANCE_WORDS, FORECAST_FUNDS_OK, FORECAST_HOPE, FORECAST_TRIALS, NEED_NOTE, STAR_OVERALL, TRADE_ACCEPT, TRADE_CASH_SHARE, TRADE_CASH_STEP, TRADE_CORE_ACCEPT, TRADE_MAX_CASH, TRADE_MAX_PLAYERS, TRADE_POINTS_PER_OKU,
 } from '../config/trade';
 import { compareSeen } from './candidateSort';
 import { nextYear } from './deal';
@@ -11,7 +11,7 @@ import { overall, potentialOverall, rankOf } from './ratings';
 import { Rng } from './rng';
 import type { World } from './season/types';
 import {
-  askValue, corePlayers, outValue, rivalReport, teamNeed, tooHurt, tooThin, tradeBlocked, tradeClosedWith, TRADE_GROUP_LABEL, tradeGroup, tradeProblem, tradeValue, valueAt, type TradeGroup, type TradePlan,
+  askValue, cashValue, corePlayers, outValue, rivalReport, teamNeed, tooHurt, tooThin, tradeBlocked, tradeClosedWith, TRADE_GROUP_LABEL, tradeGroup, tradeProblem, tradeValue, valueAt, type TradeGroup, type TradePlan,
 } from './trade';
 import { rosterOf } from './transfer';
 import type { Player, Rank } from './types';
@@ -78,15 +78,21 @@ export class Forecaster {
     const cash = (plan.cash / 10000) * TRADE_POINTS_PER_OKU;
 
     // 相手が応じるか：相手の見る価値の比が、求める比に届くか
-    const income = give.reduce((s, p) => s + askValue(p, this.need(plan.teamId, tradeGroup(p)), this.year), 0) + cash;
+    const players = give.reduce((s, p) => s + askValue(p, this.need(plan.teamId, tradeGroup(p)), this.year), 0);
     const star = get.find((p) => this.core(plan.teamId).has(p.id));
     const want = star ? TRADE_CORE_ACCEPT : TRADE_ACCEPT;
+    // 大型選手かどうかも、見えている幅の真ん中で考える
+    const big = !!star || get.some((p) => mid(this.report(p).now) >= STAR_OVERALL);
     let ok = 0;
+    let capped = 0;
     const shares: number[] = [];
     const mine = give.map((p) => tradeValue(p, this.year));
     for (const trial of TRIALS) {
       const theirs = get.map((p, i) => this.seen(p, ...trial[i % TRADE_MAX_PLAYERS]));
-      if (income / theirs.reduce((s, v) => s + outValue(v), 0) >= want) ok++;
+      const outgo = theirs.reduce((s, v) => s + outValue(v), 0);
+      const counted = cashValue(plan.cash, outgo, big);
+      if ((players + counted) / outgo >= want) ok++;
+      if (counted < cash) capped++;
       // 損得：重荷になる選手（価値がマイナス）は、反対側に足す
       const plus = (list: number[]) => list.reduce((s, v) => s + Math.max(0, v), 0);
       const minus = (list: number[]) => list.reduce((s, v) => s + Math.max(0, -v), 0);
@@ -110,6 +116,7 @@ export class Forecaster {
 
     const notes: string[] = [];
     if (!plan.sale) {
+      if (capped > TRIALS.length / 2) notes.push(`金銭は、もらう選手の価値の${Math.round(TRADE_CASH_SHARE * 100)}%ほどまでしか見てもらえません。残りは、出す選手で釣り合わせる必要があります`);
       if (star) notes.push(`${fullName(star)}は相手の中心選手なので、高い見返りを求められます`);
       for (const g of new Set(give.map(tradeGroup))) {
         const n = this.need(plan.teamId, g);
