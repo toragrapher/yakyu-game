@@ -15,13 +15,14 @@ import { endSkip, startSkip } from '../core/skipSummary';
 import { app } from './app';
 import { esc } from './common';
 import { moneyLabel, moneyShort } from './money';
-import { moneyInput, readMoney } from './moneyInput';
+import { moneyStepper, readMoney } from './moneyInput';
 import { faceOf } from './face';
 import { playerLink } from './playerPage';
 import { joinedTeam, marksHtml, resultBadge } from './talkResult';
 import { termsText } from './terms';
 import { runMarketShow, takeMarketEvents } from './marketShow';
-import { MIN_SALARY_IKUSEI } from '../config/budget';
+import { MIN_SALARY_IKUSEI, MIN_SALARY_ROSTER } from '../config/budget';
+import { FOREIGN_MAX_SALARY } from '../config/foreign';
 import { INCENTIVES, type IncentiveKind } from '../config/relations';
 import { incentiveKinds, needOf, seasonPart } from '../core/incentive';
 import { showSkipSummary } from './skipSummary';
@@ -31,7 +32,10 @@ const drafts = new Map<number, Terms>();
 let openId: number | null = null;
 let draftsFor: World | null = null;
 
-const mid = ([a, b]: [number, number]) => Math.round((a + b) / 2 / 100) * 100;
+/** 希望の幅の真ん中。きりのよい額にし、出せる下限より低くしない */
+const startSalary = (w: World, id: number, [a, b]: [number, number]) => { const v = (a + b) / 2; const s = v < 3000 ? 10 : 100; return Math.max(minTerm(w, id), Math.round(v / s) * s); };
+/** その相手に出せる、いちばん低い年俸 */
+const minTerm = (w: World, id: number) => (target(w, id)?.kind === 'foreign' ? 100 : MIN_SALARY_ROSTER);
 const range = ([a, b]: [number, number]) => (a === b ? moneyShort(a) : `${moneyShort(a)}〜${moneyShort(b)}`);
 
 /** 今の入力（なければ、わかっている希望の真ん中から始める） */
@@ -41,7 +45,7 @@ export function draftOf(w: World, id: number): Terms {
   if (!d) {
     const v = wishView(w, id);
     const old = talkOf(w, id)?.terms;
-    d = old ? { ...old, ...(old.incentive ? { incentive: { ...old.incentive } } : {}) } : { salary: mid(v.salary), years: v.years ?? 1, bonus: 0, firstTeam: v.firstTeam ?? false };
+    d = old ? { ...old, ...(old.incentive ? { incentive: { ...old.incentive } } : {}) } : { salary: startSalary(w, id, v.salary), years: v.years ?? 1, bonus: 0, firstTeam: v.firstTeam ?? false };
     drafts.set(id, d);
   }
   return d;
@@ -78,13 +82,13 @@ export function termsInputs(w: World, id: number, withSalary = true): string {
   const kind = free ? `<label>契約 <select data-ng-i="${id}"><option value="" ${d.ikusei ? '' : 'selected'}>支配下</option><option value="1" ${d.ikusei ? 'selected' : ''}>育成</option></select></label>` : '';
   if (d.ikusei) return `<div class="ng-in">${kind}<span class="small">年俸${moneyLabel(MIN_SALARY_IKUSEI)}。受けるかどうかは、選手しだいです。</span></div>`;
   return `<div class="ng-in">${kind}
-    ${withSalary ? `<label>年俸 ${moneyInput(`data-ng-s="${id}"`, d.salary, '6.5em')}万円</label>` : ''}
+    ${withSalary ? `<div class="ng-pay"><span>年俸</span>${moneyStepper(`data-ng-s="${id}"`, d.salary, minTerm(w, id), FOREIGN_MAX_SALARY * 2)}</div>` : ''}
     <label>年数 <select data-ng-y="${id}">${Array.from({ length: DEAL_MAX_YEARS }, (_, i) => `<option value="${i + 1}" ${d.years === i + 1 ? 'selected' : ''}>${i + 1}年</option>`).join('')}</select></label>
     ${withSalary ? bonusHtml(w, id) : ''}
     <label><input type="checkbox" data-ng-f="${id}" ${d.firstTeam ? 'checked' : ''}> 一軍確約</label>
     <label>出来高 <select data-ng-k="${id}"><option value="">なし</option>${incentiveKinds(target(w, id)!.p).map((k) => `<option value="${k}" ${d.incentive?.kind === k ? 'selected' : ''}>${INCENTIVES[k].label}</option>`).join('')}</select></label>
     ${d.incentive && seasonPart(w) < 1 && d.incentive.kind !== 'title' ? `<span class="small muted">途中の入団なので、今年は${needOf(d.incentive.kind, seasonPart(w))}${INCENTIVES[d.incentive.kind].unit}で達成です。</span>` : ''}
-    ${d.incentive ? `<label>達成したら ${moneyInput(`data-ng-m="${id}"`, d.incentive.amount, '6em')}万円</label>` : ''}</div>`;
+    ${d.incentive ? `<div class="ng-pay"><span>達成したら</span>${moneyStepper(`data-ng-m="${id}"`, d.incentive.amount, 20, FOREIGN_MAX_SALARY)}</div>` : ''}</div>`;
 }
 
 /** 見込み（知識が高いときだけ） */

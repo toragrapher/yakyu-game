@@ -8,15 +8,15 @@ export const CONTRACT = {
   /** セーブ・ホールドポイント（半分）1つごと */
   reliefWeight: 0.006,
   perfMin: 0.7,
-  perfMax: 1.6,
+  perfMax: 1.4,
   /** 一軍の出場が少ない選手の倍率 */
   noPlayFactor: 0.85,
   minPa: 100,
   minIp: 20,
-  /** 希望額は今の年俸の何倍の範囲か */
+  /** 希望額は、今の年俸の何倍までか：下は一律。上は、今の年俸（万円）が高いほど小さい（間の額は、前後からなめらかに求める）。wishMaxAdd は、それに足せる額（万円） */
   wishMinRatio: 0.7,
-  wishMaxRatio: 2.5,
-  wishMaxAdd: 1000,
+  wishMaxRatio: [[1000, 2.1], [3000, 1.8], [6000, 1.6], [10000, 1.45], [20000, 1.35], [40000, 1.25]] as readonly (readonly [number, number])[],
+  wishMaxAdd: 400,
   /** 一軍の出番の割合（0〜1）：この打席・試合、投球回・登板で満額。出番が少ないほど、昇給を求めにくく、断りにくい */
   fullPa: 300,
   fullGames: 120,

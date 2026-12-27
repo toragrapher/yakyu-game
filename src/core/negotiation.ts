@@ -117,6 +117,8 @@ export function wishView(w: World, id: number): WishView {
     return [Math.floor((v * (1 - 2 * width * at)) / 100) * 100, Math.ceil((v * (1 + 2 * width * (1 - at))) / 100) * 100];
   };
   const salary = range(wish.salary);
+  // 支配下の下限より低い額は、希望の幅にも出さない
+  if (target(w, id)!.kind !== 'foreign') salary[0] = Math.max(MIN_SALARY_ROSTER, salary[0]);
   const mid = k >= KNOW_MID;
   const high = k >= KNOW_HIGH;
   return { salary, years: mid ? wish.years : null, priority: mid ? wish.priority : null, firstTeam: high ? wish.firstTeam : null, outlook: high };

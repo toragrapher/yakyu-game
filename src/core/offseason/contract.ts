@@ -40,13 +40,23 @@ export function usage(w: World, p: Player): number {
   return clamp(Math.max(s.bat.pa / CONTRACT.fullPa, s.bat.g / CONTRACT.fullGames), 0, 1);
 }
 
+/** 1年で上がる幅の上限（倍）：今の年俸が高い選手ほど小さい */
+export function maxRaise(salary: number): number {
+  const t = CONTRACT.wishMaxRatio;
+  const i = t.findIndex(([v]) => salary <= v);
+  if (i <= 0) return i < 0 ? t[t.length - 1][1] : t[0][1];
+  const [a, x] = t[i - 1];
+  const [b, y] = t[i];
+  return x + ((y - x) * Math.log(salary / a)) / Math.log(b / a);
+}
+
 /** 希望額（万円）：能力と在籍年数の相場 × その年の成績。今の年俸から大きく離れない。一軍の出番が少ないほど昇給の幅は小さく、出ていなければ今の年俸まで */
 export function computeWish(w: World, p: Player, faRight = false): number {
   if (p.contract === 'ikusei') return MIN_SALARY_IKUSEI;
   const u = usage(w, p);
   const market = salaryFor(p) * performance(w, p) * (faRight ? FA_WISH_PREMIUM : 1);
   const lo = p.salary * CONTRACT.wishMinRatio;
-  const hi = p.salary * (1 + (CONTRACT.wishMaxRatio - 1) * u) + CONTRACT.wishMaxAdd * u;
+  const hi = p.salary * (1 + (maxRaise(p.salary) - 1) * u) + CONTRACT.wishMaxAdd * u;
   return round10(clamp(market, Math.max(MIN_SALARY_ROSTER, lo), Math.min(MAX_SALARY, hi)));
 }
 

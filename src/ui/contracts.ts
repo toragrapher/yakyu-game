@@ -12,7 +12,7 @@ import { FAN_PENALTY, SEATS, type SeatKey } from '../config/gate';
 import { canChangePrices, defaultPrices, fansOf } from '../core/gate';
 import { overall, potentialOverall } from '../core/ratings';
 import { avg, era, holdPoints, ops, rate3 } from '../core/season/stats';
-import type { PlayerSeason, World } from '../core/season/types';
+import type { ContractTalk, PlayerSeason, World } from '../core/season/types';
 import type { Player } from '../core/types';
 import { app } from './app';
 import { abilityLine, esc, rankBadge } from './common';
@@ -23,7 +23,7 @@ import { seatsOf } from '../core/ballpark';
 import { bindSupport, supportCard } from './support';
 import { promoteIkusei } from '../core/ikusei';
 import { pendingIncentives } from '../core/incentive';
-import { bindMoneyInputs, moneyInput, readMoney } from './moneyInput';
+import { bindMoneyInputs, moneyInput, moneyStepper, readMoney } from './moneyInput';
 import { waitingTalks } from '../core/negotiation';
 import { bindOffBar, bindTerms, deadlineNotice, draftOf, offBar, outlookHtml, termsInputs, updateOutlook, wishHtml } from './negotiation';
 import { moneyLabel, moneyShort } from './money';
@@ -34,6 +34,14 @@ const offers = new Map<number, number>();
 /** 一括提示：希望額から下げる割合と、FA権を持つ選手も含めるか */
 let bulkCut = 0;
 let bulkFa = false;
+
+/** 提示できる上限（万円）と、提示額が希望・今の年俸に対してどのくらいか */
+const MAX_OFFER = 200000;
+function offerNote(c: ContractTalk, v: number): string {
+  const up = Math.round((v / c.current - 1) * 100);
+  const low = v < minOffer(c.current) ? `　<span class="lose">限度は${moneyLabel(minOffer(c.current))}まで</span>` : '';
+  return `希望の<b>${Math.round((v / c.wish) * 100)}%</b>・今より<b>${up > 0 ? '+' : up < 0 ? '−' : '±'}${Math.abs(up)}%</b>${low}`;
+}
 
 /** 一括提示の欄 */
 function bulkCard(w: World): string {
@@ -190,7 +198,8 @@ export function renderContractTab(w: World): string {
             <div class="small muted">${w.season.year}年 ${seasonLine(w, p)}${farmLine(w, p)}</div>
             <div class="small">今 ${moneyLabel(c.current)} → 希望 <b>${moneyLabel(c.wish)}</b>${usage(w, p) < 0.1 ? ' <span class="muted">一軍の出番が少ない</span>' : ''}</div></div>
           ${c.status === 'pending' ? `<div class="row" style="width:100%;gap:4px;margin-top:4px">
-            ${moneyInput(`data-offer="${p.id}"`, val)}万円
+            ${moneyStepper(`data-offer="${p.id}"`, val, minOffer(c.current), MAX_OFFER)}
+            <div class="small ct-note" data-offer-note="${p.id}">${offerNote(c, val)}</div>
             <button class="sub" data-adj="${p.id}" data-rate="-0.1">-10%</button>
             <button class="sub" data-adj="${p.id}" data-rate="0">希望額</button>
             <button data-send="${p.id}">提示</button>${off.faInfo?.[p.id] ? `<button class="sub" data-fa-let="${p.id}">宣言を認める</button>` : ''}
@@ -232,14 +241,17 @@ export function bindContractTab(el: HTMLElement, w: World): void {
   bindMoneyInputs(el);
   bindTerms(el, w);
   bindOffBar(el, w);
-  on('[data-offer]', 'input', (x) => { const id = Number(x.dataset.offer); offers.set(id, readMoney((x as HTMLInputElement).value)); updateOutlook(el, w, id); });
+  on('[data-offer]', 'input', (x) => { const id = Number(x.dataset.offer); const v = readMoney((x as HTMLInputElement).value); offers.set(id, v); updateOutlook(el, w, id); const note = el.querySelector(`[data-offer-note="${id}"]`); if (note) note.innerHTML = offerNote(w.offseason!.contracts[id], v); });
   on('[data-adj]', 'click', (b) => {
     const id = Number(b.dataset.adj);
     const c = w.offseason!.contracts[id];
     const rate = Number(b.dataset.rate);
     const cur = offers.get(id) ?? c.wish;
-    offers.set(id, rate === 0 ? c.wish : Math.max(minOffer(c.current), Math.round((cur * (1 + rate)) / 10) * 10));
-    app.refresh();
+    const v = rate === 0 ? c.wish : Math.max(minOffer(c.current), Math.round((cur * (1 + rate)) / 10) * 10);
+    // 画面全体は描き直さず、欄の数字だけを変える
+    const input = el.querySelector<HTMLInputElement>(`[data-offer="${id}"]`)!;
+    input.value = v.toLocaleString('ja-JP');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
   });
   on('[data-send]', 'click', (b) => {
     const id = Number(b.dataset.send);
