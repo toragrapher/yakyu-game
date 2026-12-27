@@ -789,3 +789,21 @@ body.has-bgm .lv:not(.pp-over):not(.bf-over):not(.sk-over):not(.mo-over) .lv-in 
 .tr-cash { flex-wrap: nowrap; justify-content: space-between; margin-top: 6px; }
 .tr-cash b { flex: 1; text-align: center; }
 .tr-cash button { flex: none; padding: 10px 12px; white-space: nowrap; }
+
+/* 3年後の戦力図 */
+.ol-head, .ol-slot { display: grid; grid-template-columns: 34px repeat(3, minmax(0, 1fr)); gap: 4px; }
+.ol-head { font-size: 12px; margin-top: 8px; text-align: center; color: var(--muted); }
+.ol-slot { padding: 6px 0; border-top: 1px solid var(--line); }
+.ol-label { font-size: 12px; font-weight: 800; align-self: center; }
+.ol-bad .ol-label { color: #ff7a7a; }
+.ol-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ol-p { display: flex; gap: 4px; align-items: center; min-width: 0; font-size: 11px; background: rgba(255, 255, 255, .04); padding: 2px 3px; }
+.ol-n { min-width: 0; flex: 1; }
+.ol-n b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ol-n small { color: var(--muted); font-size: 10px; }
+.ol-new, .ol-old, .ol-fa { font-style: normal; font-size: 9px; font-weight: 800; margin-left: 3px; padding: 0 3px; border-radius: 3px; color: #0a1226; }
+.ol-new { background: #4fd67a; }
+.ol-old { background: #b8c0d4; }
+.ol-fa { background: var(--gold); }
+.ol-none { font-size: 11px; color: #ff7a7a; padding: 2px 3px; }
+.ol-worry { margin: 8px 0; padding: 6px 10px; font-size: 13px; border-left: 4px solid #ff7a7a; background: rgba(255, 122, 122, .1); }

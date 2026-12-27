@@ -7,6 +7,7 @@ import { overall, potentialOverall } from '../core/ratings';
 import type { World } from '../core/season/types';
 import type { Player } from '../core/types';
 import { app } from './app';
+import { outlookCard } from './outlook';
 import { abilityLine, esc, posShort, rankBadge } from './common';
 
 type Level = 'all' | 'first' | 'farm';
@@ -104,6 +105,7 @@ export function renderAnalysis(el: HTMLElement): void {
       ${rows.map((r) => { const d = Math.round(r.mine * 10) / 10 - Math.round(r.average * 10) / 10; return `<tr><td class="tl">${r.label}</td><td><b>${r.mine.toFixed(1)}</b></td><td>${r.average.toFixed(1)}</td><td class="${d >= 0 ? 'up' : 'down'}">${sign(d)}</td><td>${r.rank}位<span class="muted small">/${r.teams}</span></td></tr>`; }).join('')}</table>
       <p class="muted small">巧打・長打・走塁・守備は総合の高い野手9人、先発は6人、救援は7人の平均です。図の内側と外側の点は、差が見やすいように自動で変わります。</p>
     </div>
+    <h2>3年後の戦力図</h2>${outlookCard(w)}
     <h2>年齢と総合</h2>
     ${seg('lv', level, [['all', '全員'], ['first', '一軍'], ['farm', '二軍']])}
     ${seg('ps', pos, [['all', '全員'], ['P', '投手'], ['C', '捕手'], ['IF', '内野'], ['OF', '外野']])}
