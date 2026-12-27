@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { careerOf, careerRanking, checkFeats, decideHall, estimatePast, nominateHall, pitchOf, RECORD_KINDS } from '../src/core/career';
+import { careerOf, careerRanking, checkFeats, clubsOf, decideHall, estimatePast, nominateHall, pitchOf, RECORD_KINDS } from '../src/core/career';
 import { fullName } from '../src/core/labels';
 import { ensureNumbers, freeNumbers, setNumber } from '../src/core/numbers';
 import { closeYear, runOffseasonAuto } from '../src/core/offseason/offseason';
@@ -9,6 +9,7 @@ import { runPostseason } from '../src/core/season/postseason';
 import type { World } from '../src/core/season/types';
 import { emptyBat, emptyPitch, emptySeason } from '../src/core/season/stats';
 import type { GameResult } from '../src/core/sim/types';
+import type { Player } from '../src/core/types';
 import { transferPlayers } from '../src/core/transfer';
 import { upgradeWorld } from '../src/core/upgrade';
 import { makeBackup, readBackup, restoreBackup } from '../src/save/backup';
@@ -173,5 +174,13 @@ describe('セーブの控え', () => {
     expect(() => readBackup(JSON.stringify({ ...f, version: 99 }))).toThrow('新しい版');
     expect(() => readBackup(JSON.stringify({ ...f, world: { ...f.world, players: [] } }))).toThrow('足りません');
     expect(() => readBackup(JSON.stringify({ ...f, world: { ...f.world, season: { ...f.world.season, stats: undefined } } }))).toThrow('足りません');
+  });
+
+  it('所属した球団を古い順に出す。最後が前の所属で、記録のない選手は空', () => {
+    const p = (x: Partial<Player>) => ({ draftTeamId: null, ...x }) as Player;
+    expect(clubsOf(p({}))).toEqual([]);
+    expect(clubsOf(p({ draftTeamId: 3, noTeam: 3 }))).toEqual([3]);
+    expect(clubsOf(p({ draftTeamId: 3, noTeam: 5, moves: [{ y: 2027, t: 3, how: '1位で入団' }, { y: 2029, t: 7, how: 'トレード' }, { y: 2030, t: 7, how: '覚醒' }, { y: 2031, t: 5, how: 'FA' }] }))).toEqual([3, 7, 5]);
+    expect(clubsOf(p({ draftTeamId: null, noTeam: 1, years: [{ y: 2027, t: 4 }, { y: 2028, t: 4 }], moves: [{ y: 2029, t: 1, how: 'トレード' }] }))).toEqual([4, 1]);
   });
 });

@@ -13,7 +13,8 @@ import { rivalReport } from '../core/trade';
 import { emergencyFill, lastCall, openingCounts, openingShortfall, suggestFree, tryoutCandidates, tryoutSigned } from '../core/tryout';
 import type { Player } from '../core/types';
 import { app } from './app';
-import { esc } from './common';
+import { clubsOf } from '../core/career';
+import { esc, teamChip } from './common';
 import { faceOf } from './face';
 import { moneyLabel } from './money';
 import { bindMoneyInputs } from './moneyInput';
@@ -40,6 +41,13 @@ const mid = ([a, b]: [number, number]) => (a + b) / 2;
 const inTalk = (w: World, p: Player) => { const s = talkOf(w, p.id)?.status; return s === 'waiting' || s === 'counter'; };
 /** まとめて条件を出せる選手か */
 const pickable = (w: World, p: Player) => { const s = talkOf(w, p.id)?.status; return s == null || s === 'counter'; };
+
+/** 前の所属球団と、それまでに所属した球団（古い順） */
+function clubLine(w: World, p: Player): string {
+  const chips = clubsOf(p).map((id) => w.teams.find((t) => t.id === id)).filter((t) => !!t).map((t) => teamChip(t));
+  if (!chips.length) return '<div class="small muted">前の所属：独立リーグなど</div>';
+  return `<div class="small fr-clubs"><span class="muted">前の所属</span> ${chips.at(-1)}${chips.length > 1 ? `<span class="muted">これまで</span> ${chips.join('<span class="muted">→</span>')}` : ''}</div>`;
+}
 
 export function renderFreeTab(w: World): string {
   if (chosenFor !== w) { chosen.clear(); chosenFor = w; }
@@ -78,6 +86,7 @@ export function renderFreeTab(w: World): string {
       const ch = freeIkuseiChance(w, p);
       return `<div class="prow ng-row">${last ? '' : `<input type="checkbox" class="tr-pick" data-fr-pick="${p.id}" aria-label="${esc(fullName(p))}を選ぶ" ${chosen.has(p.id) ? 'checked' : ''} ${can ? '' : 'disabled'}>`}${faceOf(p)}<div class="grow">
         <div><b>${esc(fullName(p))}</b> <span class="muted small">${posOf(p)}｜${p.age}歳｜${returneeOf(w, p.id) ? '復帰の目安の年俸' : '今年の年俸'}${moneyLabel(lastSalary(w, p))}</span></div>${returneeOf(w, p.id) ? `<div>${returneeMark(w, p)}</div>` : ''}
+        ${clubLine(w, p)}
         <div class="abil">${reportAbilities(rep)}</div>
         <div><span class="fit ${n ? 'bad' : 'good'}">${n ? `${n}球団が関心` : 'ほかの球団の関心なし'}</span>${fitHtml(w, p)}${ch >= 0.5 ? '<span class="fit">育成でも受けそう</span>' : ''}</div>
         ${talkHtml(w, p.id, last)}</div></div>`;

@@ -32,7 +32,7 @@ export function injure(w: World, rng: Rng, p: Player, date: string): void {
   }
   if (p.teamId !== w.userTeamId) return;
   const change = describeChange(p, before);
-  if (change) w.season.news.unshift({ date, text: `${change.text}（故障の影響）`, kind: 'down' });
+  if (change?.big) w.season.news.unshift({ date, text: `${change.text}（故障の影響）`, kind: 'down' });
   w.season.news.unshift({ date, text: `【故障】${fullName(p)}が${p.injury.name}で離脱しました（復帰まで約${days}日）` });
 }
 

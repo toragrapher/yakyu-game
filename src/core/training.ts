@@ -9,7 +9,7 @@ import { HEAD_CANDIDATES, STYLES } from '../config/tactics';
 import { PEAK_AGES } from '../config/generate';
 import { DECLINE_MONTHLY_SHARE, SEASON_MONTH_CHANGES } from '../config/growth';
 import { abilitiesOf } from './abilities';
-import { reportAbilityChanges, snapshotAbilities } from './abilityNews';
+import { describeChange, reportAbilityChanges, snapshotAbilities } from './abilityNews';
 import { clubOf } from './clubs';
 import { declinePerYear } from './ageing';
 import { facilityGrowth } from './facilities';
@@ -182,7 +182,9 @@ export function monthlyTraining(w: World, rng: Rng, date: string): void {
       if (mine) gains.push({ playerId: p.id, key: k });
     }
   }
-  if (c) c.lastMonth = { month, gains };
+  // 「先月伸びた選手」にも、総合かランクが上がった選手だけを出す
+  const shown = new Set(w.players.filter((p) => { const b = before.get(p.id); return b && describeChange(p, b)?.big; }).map((p) => p.id));
+  if (c) c.lastMonth = { month, gains: gains.filter((g) => shown.has(g.playerId)) };
   reportAbilityChanges(w, before, date, `${month}月`);
 }
 

@@ -29,6 +29,8 @@ body {
   background-attachment: fixed;
   -webkit-tap-highlight-color: transparent;
 }
+/* 画面を切り替える演出で、ページが横に広がって揺れないようにする */
+#app { overflow-x: hidden; overflow-x: clip; }
 #app { max-width: 600px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 24px); }
 h1 { font-size: 22px; font-weight: 900; font-style: italic; letter-spacing: .02em; margin: 4px 0 14px; padding-bottom: 6px;
   background: linear-gradient(90deg, var(--accent), transparent) bottom left / 70% 3px no-repeat; }
@@ -821,3 +823,5 @@ body.has-bgm .lv:not(.pp-over):not(.bf-over):not(.sk-over):not(.mo-over) .lv-in 
 .ab-mark { display: inline-block; font-size: 11px; font-weight: 800; padding: 0 6px; border-radius: 3px; color: #0a1226; background: #b48cff; white-space: nowrap; }
 .mo-abroad { background: radial-gradient(circle at 50% 38%, #4a2f86, #140c2c 60%, #05080f); }
 .mo-abroad .mo-title { font-size: 32px; }
+
+.fr-clubs { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; margin: 2px 0; }

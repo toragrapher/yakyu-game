@@ -7,6 +7,7 @@ import { declinePerYear } from '../src/core/ageing';
 import { closeYear } from '../src/core/offseason/offseason';
 import { advanceDays, createWorld } from '../src/core/season/advance';
 import { runPostseason } from '../src/core/season/postseason';
+import { overall, rankOf } from '../src/core/ratings';
 import { Rng } from '../src/core/rng';
 import { monthlyTraining } from '../src/core/training';
 import { playDraft } from './helpers';
@@ -28,17 +29,25 @@ describe('能力の変化とニュース', () => {
     expect(sum(peak)).toBe(p0);
   });
 
-  it('変わった自球団の選手が全員、1人1行で出る。まとめの人数とも合う', () => {
+  it('総合が上下したか、能力のランクが変わった選手だけが、1人1行で出る。小さな変化は人数だけ', () => {
     const w = createWorld(4, cfg(), 2027);
     const before = snapshotAbilities(w);
     monthlyTraining(w, new Rng(2), '2027-05-01');
-    const changed = w.players.filter((p) => before.has(p.id) && describeChange(p, before.get(p.id)!));
+    const changed = w.players.flatMap((p) => { const b = before.get(p.id); const c = b && describeChange(p, b); return c ? [{ p, b, c }] : []; });
+    for (const { p, b, c } of changed) {
+      const rank = Object.entries(abilitiesOf(p)).some(([k, v]) => rankOf(v) !== rankOf(b.ab[k]));
+      expect(c.big).toBe(rank || Math.round(overall(p)) !== Math.round(b.ovr));
+    }
+    const big = changed.filter((x) => x.c.big);
     const rows = w.season.news.filter((n) => n.kind === 'up' || n.kind === 'down');
-    expect(changed.length).toBeGreaterThan(3);
-    expect(rows.length).toBe(changed.length);
+    expect(big.length).toBeGreaterThan(1);
+    expect(big.length).toBeLessThan(changed.length);
+    expect(rows.map((r) => r.text).sort()).toEqual(big.map((x) => x.c.text).sort());
     expect(w.season.news[0].kind).toBe('ability');
-    expect(w.season.news[0].text).toContain(`4月の成長 ${rows.filter((r) => r.kind === 'up').length}人・衰え ${rows.filter((r) => r.kind === 'down').length}人`);
-    for (const r of rows) expect(r.text).toMatch(/^.+：.+\d+→\d+.*、総合\d+/);
+    expect(w.season.news[0].text).toContain(`4月の成長 ${rows.filter((r) => r.kind === 'up').length}人・衰え ${rows.filter((r) => r.kind === 'down').length}人（ほかに小さな変化 ${changed.length - big.length}人）`);
+    // 「先月伸びた選手」にも、同じ選手だけを出す
+    const shown = new Set(big.map((x) => x.p.id));
+    for (const g of w.club!.lastMonth!.gains) expect(shown.has(g.playerId)).toBe(true);
   });
 
   it('シーズン中に月が替わる回数は設定と同じ。年度末の変化もニュースに出る', () => {

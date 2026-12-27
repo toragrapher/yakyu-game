@@ -89,7 +89,7 @@ export function endSkip(w: World, s: SkipStart): SkipSummary {
   const changed = w.players.flatMap((p) => {
     const b = p.teamId === w.userTeamId ? s.abilities.get(p.id) : undefined;
     const c = b && describeChange(p, b);
-    return c ? [{ ...c, size: Math.abs(overall(p) - b.ovr) }] : [];
+    return b && c?.big ? [{ ...c, size: Math.abs(overall(p) - b.ovr) }] : [];
   }).sort((a, b) => b.size - a.size);
   const injury = (t: string) => t.startsWith('【故障】') || t.includes('から復帰しました') || t.includes('の離脱で、');
   const move = (t: string) => /を一軍に登録し、/.test(t);

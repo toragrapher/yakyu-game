@@ -137,6 +137,13 @@ export function noteMove(w: World, p: Player, team: number, how: string): void {
   (p.moves ??= []).push({ y: w.season.year, t: team, how });
 }
 
+/** これまでに所属した球団（古い順。続けて同じ球団なら1つにまとめる）。最後が、今か直前の球団。記録がなければ空 */
+export function clubsOf(p: Player): number[] {
+  const first = p.moves?.[0]?.y ?? Infinity;
+  const list = [p.draftTeamId, ...(p.years ?? []).filter((y) => y.y < first).map((y) => y.t), ...(p.moves ?? []).map((m) => m.t), p.noTeam];
+  return list.filter((t): t is number => t != null).filter((t, i, a) => t !== a[i - 1]);
+}
+
 // ---- 試合の後：節目と1試合の記録 ----
 
 const total = (p: Player, kind: 'bat' | 'pitch', i: number) => {

@@ -53,8 +53,8 @@ export function renderTrainingTab(w: World): string {
   for (const g of last?.gains ?? []) byPlayer.set(g.playerId, [...(byPlayer.get(g.playerId) ?? []), ABILITY_NAME[g.key]]);
   const lastHtml = last
     ? [...byPlayer].map(([id, keys]) => ({ p: byId(id), keys })).filter((x) => x.p).sort((a, b) => b.keys.length - a.keys.length || overall(b.p!) - overall(a.p!)).slice(0, 12)
-      .map((x) => `<div>${esc(fullName(x.p!))} <span class="muted">${posShort(x.p!)} ${x.p!.age}歳</span>　<span class="win">${x.keys.map((k) => `${k}↑`).join(' ')}</span></div>`).join('') || '<p class="muted">伸びた選手はいません。</p>'
-    : '<p class="muted">シーズン中、月が替わるたびに、伸びた選手をここに出します。</p>';
+      .map((x) => `<div>${esc(fullName(x.p!))} <span class="muted">${posShort(x.p!)} ${x.p!.age}歳</span>　<span class="win">${x.keys.map((k) => `${k}↑`).join(' ')}</span></div>`).join('') || '<p class="muted">総合か能力のランクが上がった選手はいません。</p>'
+    : '<p class="muted">シーズン中、月が替わるたびに、総合か能力のランクが上がった選手をここに出します。</p>';
 
   return `<div class="card">
       <p class="small">コーチの<b>育成力</b>が高いほど、担当する能力が伸びやすくなります。得意な分野は、さらに伸びます。<b>ヘッドコーチ</b>は選手を伸ばす代わりに、得意な方針と「ロッカー」→「方針」の采配が合うと、試合で選手の力を引き出します。コーチを替えられるのは<b>ストーブリーグの間だけ</b>です。</p>
