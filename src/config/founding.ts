@@ -42,8 +42,8 @@ export const TRYOUT_MIN_CATCHERS = 6;
 /** ポジションごとに、1球団の基本人数より何人まで多く獲れるか */
 export const SLOT_SLACK = 3;
 
-/** おまかせ：能力をリーグ平均にどれだけ近づけるか（1＝平均と同じ戦力） */
-export const OMAKASE_PARITY = 1.0;
+/** おまかせ：主力の力を、ほかの球団の平均よりどれだけ下にするか（総合のポイント。すぐに優勝できないように） */
+export const OMAKASE_GAP = 3;
 
 /** 新球団の略称の最大文字数 */
 export const SHORT_NAME_MAX = 4;

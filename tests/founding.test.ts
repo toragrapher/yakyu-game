@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { INITIAL_MEMBERS, ROOKIE_MAX, ROOKIE_RIVAL_MAX, ROOKIE_RIVALS_PER_PICK } from '../src/config/founding';
 import { ROSTER_LIMIT } from '../src/config/league';
 import { autoPick, canPick, chooseMethod, finishFounding, isRookieCandidate, pick, startFounding, unpick, type NewTeamInput } from '../src/core/founding';
+import { overall } from '../src/core/ratings';
 import { advanceDays } from '../src/core/season/advance';
 import type { LeagueConfig } from '../src/core/types';
 import { completeFirstYear } from './helpers';
@@ -75,6 +76,20 @@ describe('球団設立', () => {
     chooseMethod(f, 'omakase');
     expect(f.players.length).toBeLessThan(before);
     expect(f.players.filter((p) => p.teamId === f.userTeamId).length).toBe(0);
+  });
+
+  it('おまかせ：主力の力は、ほかの球団の平均より少し下になる', () => {
+    const gaps = [1, 2, 3].map((seed) => {
+      const f = startFounding(seed, 2027, cfg(6, 6), 0, team);
+      chooseMethod(f, 'omakase');
+      const w = finishFounding(f);
+      const top = (id: number) => w.players.filter((p) => p.teamId === id && !p.retired).map(overall).sort((a, b) => b - a).slice(0, 20).reduce((a, b) => a + b, 0) / 20;
+      const others = w.teams.filter((t) => t.id !== w.userTeamId).map((t) => top(t.id));
+      return top(w.userTeamId) - others.reduce((a, b) => a + b, 0) / others.length;
+    });
+    const mean = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+    expect(mean).toBeLessThan(-1);
+    expect(mean).toBeGreaterThan(-6);
   });
 
   it('トライアウト：新人を獲るたびに他球団も獲り、同じ選手は獲れない。新人は取り消せないが、自由契約は取り消せる', () => {

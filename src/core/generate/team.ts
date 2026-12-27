@@ -109,9 +109,9 @@ const clampAbility = (v: number) => Math.max(ABILITY_MIN, Math.min(ABILITY_MAX, 
 
 /**
  * 一軍の平均能力（野手・投手別）をリーグ平均に近づけ、球団どうしの戦力差を縮める。
- * onlyTeamId を指定すると、その球団だけを「ほかの球団の平均」に近づける。
+ * onlyTeamId を指定すると、その球団だけを「ほかの球団の平均」に近づける。gap は、目標を平均よりどれだけ下にするか。
  */
-export function equalizeTeams(teams: Team[], players: Player[], parity: number, onlyTeamId?: number): void {
+export function equalizeTeams(teams: Team[], players: Player[], parity: number, onlyTeamId?: number, gap = 0): void {
   if (parity <= 0) return;
   const strength = new Map<number, { bat: number; pit: number }>();
   for (const t of teams) {
@@ -122,8 +122,8 @@ export function equalizeTeams(teams: Team[], players: Player[], parity: number, 
     strength.set(t.id, { bat, pit });
   }
   const vals = [...strength.entries()].filter(([id]) => onlyTeamId == null || id !== onlyTeamId).map(([, v]) => v);
-  const meanBat = vals.reduce((s, v) => s + v.bat, 0) / vals.length;
-  const meanPit = vals.reduce((s, v) => s + v.pit, 0) / vals.length;
+  const meanBat = vals.reduce((s, v) => s + v.bat, 0) / vals.length - gap;
+  const meanPit = vals.reduce((s, v) => s + v.pit, 0) / vals.length - gap;
   for (const p of players) {
     if (onlyTeamId != null && p.teamId !== onlyTeamId) continue;
     const st = p.teamId != null ? strength.get(p.teamId) : undefined;

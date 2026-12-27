@@ -4,7 +4,7 @@ import { initCareer } from './career';
 import { initAiClubs } from './aiClub';
 import { initScouts } from './scouts';
 import {
-  EXPANSION_MAX_PER_TEAM, EXPANSION_PROTECT, FILLER_CAP_SHIFT, INITIAL_MEMBERS, JOINT_TRYOUT_POOL, OMAKASE_PARITY, ROOKIE_AGE,
+  EXPANSION_MAX_PER_TEAM, EXPANSION_PROTECT, FILLER_CAP_SHIFT, INITIAL_MEMBERS, JOINT_TRYOUT_POOL, OMAKASE_GAP, ROOKIE_AGE,
   ROOKIE_CAP_SHIFT, ROOKIE_MAX, ROOKIE_POOL, ROOKIE_RIVAL_MAX, ROOKIE_RIVAL_NOISE, ROOKIE_RIVALS_PER_PICK, SLOT_SLACK, TRYOUT_AGE, TRYOUT_CAP_SHIFT, TRYOUT_POOL,
 } from '../config/founding';
 import { ROSTER_LIMIT } from '../config/league';
@@ -319,9 +319,9 @@ export function finishFounding(f: Founding): World {
   let jointPool: number[] = [];
   withRng(f, (rng, names) => {
     if (f.method === 'omakase') {
-      // 基本人数を作って戦力をリーグ平均にそろえ、ポジションの比率を保って評価の高い30人だけを残す
+      // 基本人数を作って戦力をリーグ平均より少し下にそろえ、ポジションの比率を保って評価の高い30人だけを残す
       fillRoster(f, rng, names, user.id, 0, false);
-      equalizeTeams(f.teams, f.players, OMAKASE_PARITY, user.id);
+      equalizeTeams(f.teams, f.players, 1, user.id, OMAKASE_GAP);
       const keep = new Set(chooseBalanced(f.players.filter((p) => p.teamId === user.id), INITIAL_MEMBERS).map((p) => p.id));
       f.players = f.players.filter((p) => p.teamId !== user.id || keep.has(p.id));
     } else if (f.method === 'expansion') {
