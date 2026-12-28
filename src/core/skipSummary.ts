@@ -93,7 +93,7 @@ export function endSkip(w: World, s: SkipStart): SkipSummary {
     return b && c?.big ? [{ ...c, size: Math.abs(overall(p) - b.ovr) }] : [];
   }).sort((a, b) => b.size - a.size);
   const injury = (t: string) => t.startsWith('【故障】') || t.includes('から復帰しました') || t.includes('の離脱で、');
-  const move = (t: string) => /を一軍に登録し、/.test(t);
+  const move = (t: string) => /を一軍に登録し、|、一軍に戻しました/.test(t);
   return {
     from: s.date, to: todayOf(w),
     record: { w: st.w - s.record.w, l: st.l - s.record.l, t: st.t - s.record.t },

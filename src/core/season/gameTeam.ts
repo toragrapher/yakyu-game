@@ -6,7 +6,7 @@ import { fitOf, headOf } from '../tactics';
 import { buildGameTeam } from '../sim/lineup';
 import type { GameTeam } from '../sim/types';
 import type { Player, Team } from '../types';
-import { prioritySet } from '../priority';
+import { playBonus } from '../priority';
 import { relieverAvailable } from './firstTeam';
 import { pitchingPlan } from './pitchingPlan';
 import { lineupPlan } from './lineupPlan';
@@ -75,7 +75,7 @@ export function makeGameTeam(w: World, team: Team, level: LevelKey, dh: boolean)
   }
 
   // 野手：一軍で打順の設定があれば使う（抜けた選手の枠だけを、控えから埋める）
-  const prefer = level === 'first' ? prioritySet(w, team.id) : undefined;
+  const prefer = level === 'first' ? playBonus(w, team.id) : undefined;
   const lineup = level === 'first' ? lineupPlan(settings?.lineup, fielders, prefer) ?? undefined : undefined;
   let usable = fielders;
   if (!lineup) {

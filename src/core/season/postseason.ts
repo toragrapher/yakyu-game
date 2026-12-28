@@ -3,7 +3,7 @@ import { rivalSeries } from '../rivalry';
 import { payMonthlySalary } from '../finance';
 import { LEAGUE_NAMES } from '../../config/league';
 import {
-  BRACKETS, CHAMPIONSHIP, CHAMPIONSHIP_HOME_PATTERN, DAYS_BEFORE_POSTSEASON, DAYS_BETWEEN_STAGES, EARLY_STAGE,
+  BRACKETS, CHAMPIONSHIP, DAYS_BEFORE_POSTSEASON, DAYS_BETWEEN_STAGES, EARLY_STAGE,
   FINAL_STAGE_ADVANTAGE, FINAL_STAGE_PLAIN, POSTSEASON_NAMES, ROUNDS, type SeedRef,
 } from '../../config/postseason';
 import { fullName } from '../labels';
@@ -20,6 +20,7 @@ import { hasDivisions, qualifiers } from './divisions';
 import { makeGameTeam } from './gameTeam';
 import { standingsTable, winPct } from './standings';
 import type { PostseasonState, Series, World } from './types';
+import { seriesHome } from './week';
 
 /** 優勝決定シリーズで、決着がつかないときに打ち切る試合数 */
 const CHAMPIONSHIP_HARD_LIMIT = 12;
@@ -154,6 +155,21 @@ export interface PostDayOutcome {
   userGame: { result: GameResult; away: GameTeam; home: GameTeam; seriesName: string } | null;
 }
 
+/** ポストシーズンで、次に試合のある日（なければ null） */
+export function nextPostDate(w: World): string | null {
+  const starts = (activeSeries(w) as SeriesWithStart[]).map((x) => x.startDate).sort();
+  if (!starts.length) return null;
+  const tomorrow = addDays(w.season.postseason!.date, 1);
+  return starts[0] > tomorrow ? starts[0] : tomorrow;
+}
+
+/** そのシリーズの、次の試合の日 */
+export function nextGameDate(w: World, sr: Series): string {
+  const tomorrow = addDays(w.season.postseason!.date, 1);
+  const start = (sr as SeriesWithStart).startDate;
+  return start > tomorrow ? start : tomorrow;
+}
+
 /** ポストシーズンを1日進める（その日に試合のあるシリーズを1試合ずつ行う） */
 export function advancePostseasonDay(w: World): PostDayOutcome | null {
   const ps = w.season.postseason;
@@ -164,8 +180,7 @@ export function advancePostseasonDay(w: World): PostDayOutcome | null {
   rng.state = w.rngState;
 
   // 次に試合のある日まで進める
-  const nextStart = active.map((x) => x.startDate).sort()[0];
-  const date = nextStart > addDays(ps.date, 1) ? nextStart : addDays(ps.date, 1);
+  const date = nextPostDate(w)!;
   passDays(w, rng, daysBetween(ps.date, date), date);
   payMonthlySalary(w, date);
   for (const id of ps.seeds.flat()) coverInjuries(w, id, date);
@@ -177,7 +192,7 @@ export function advancePostseasonDay(w: World): PostDayOutcome | null {
   for (const sr of active) {
     if (sr.startDate > date) continue;
     const gameNo = sr.games.length;
-    const homeIdx = sr.key === 'C' ? (CHAMPIONSHIP_HOME_PATTERN[gameNo] ?? 0) : sr.round ? (ROUNDS[sr.round].home[gameNo] ?? 0) : 0;
+    const homeIdx = seriesHome(sr, gameNo);
     const home = teamById.get(sr.teams[homeIdx])!;
     const away = teamById.get(sr.teams[1 - homeIdx])!;
     const dh = w.config.dh[sr.key === 'C' ? home.league : sr.key === 'L0' ? 0 : 1];

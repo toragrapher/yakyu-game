@@ -12,7 +12,8 @@ import type { GameMoney, GateResult, World } from '../../core/season/types';
 import { fullName } from '../../core/labels';
 import { TICKER_DAYS, TIRED_NOTICE } from '../../config/season';
 import { teamSchedule } from '../../core/schedule/schedule';
-import type { LeagueConfig, Player } from '../../core/types';
+import type { LeagueConfig, Player, Team } from '../../core/types';
+import { POSTSEASON_NAMES } from '../../config/postseason';
 import { app, DEV_MODE } from '../app';
 import { esc, teamChip } from '../common';
 import { renderGameResult } from '../gameView';
@@ -23,7 +24,8 @@ import { bindOffBar, deadlineNotice, offBar } from '../negotiation';
 import { showLiveGame } from '../liveGame';
 import { resetWizard } from '../founding/wizard';
 import { logoSvg } from '../logo';
-import { activeSeries, advancePostseasonDay, startPostseason } from '../../core/season/postseason';
+import { activeSeries, advancePostseasonDay, nextGameDate, nextPostDate, startPostseason } from '../../core/season/postseason';
+import { postWeek, seriesHome, weekAhead, type WeekDay } from '../../core/season/week';
 import { renderPostseason } from './postseasonView';
 import { CAMP_RANKS, CAMP_SITES } from '../../config/camp';
 import { SEATS } from '../../config/gate';
@@ -302,8 +304,8 @@ function pitcherLine(w: World, p: Player | null): string {
   return `${esc(fullName(p))}${rec}`;
 }
 
-/** ポストシーズンを進める（1日、または最後まで） */
-function runPost(mode: 'day' | 'end'): void {
+/** ポストシーズンを進める（1日、今のシリーズの終わりまで、または最後まで） */
+function runPost(mode: 'day' | 'series' | 'end'): void {
   const w = app.world!;
   if (app.busy) return;
   if (!settleLocker()) return;
@@ -321,10 +323,14 @@ function runPost(mode: 'day' | 'end'): void {
   }
   app.busy = true;
   const start = startSkip(w);
+  // 自球団のシリーズが終わるまで（なければ、ほかの球団のシリーズが1つ終わるまで）
+  const now = activeSeries(w);
+  const goal = now.filter((x) => x.teams.includes(w.userTeamId));
+  const over = () => w.season.postseason!.finished || (mode === 'series' && (goal.length ? goal : now).some((x) => x.winnerId != null));
   const tick = () => {
     const until = performance.now() + 30;
-    while (performance.now() < until && !w.season.postseason!.finished) if (!step()) break;
-    if (w.season.postseason!.finished) app.busy = false;
+    while (performance.now() < until && !over()) if (!step()) break;
+    if (over()) app.busy = false;
     app.refresh();
     if (app.busy) setTimeout(tick, 0);
     else showSkipSummary(endSkip(w, start));
@@ -474,15 +480,29 @@ function postseasonPanel(w: World, myRank: number): string {
     return head + offseasonPanel(w);
   }
   const mine = activeSeries(w).find((x) => x.teams.includes(me));
-  const info = mine
-    ? `<p><b>${esc(mine.name)}</b>　第${mine.games.length + 1}戦 vs ${esc(w.teams.find((t) => t.id === (mine.teams[0] === me ? mine.teams[1] : mine.teams[0]))!.name)}（レギュラーシーズン ${rankOfTeam(w, 'first', mine.teams[0] === me ? mine.teams[1] : mine.teams[0])}位）</p>`
-    : '<p class="muted">自球団の試合はありません。ほかの球団の試合を進めます。</p>';
-  return `${info}
+  const day = nextPostDate(w)!;
+  let head: string;
+  if (mine) {
+    const at = mine.teams.indexOf(me) as 0 | 1;
+    const no = mine.games.length;
+    const date = nextGameDate(w, mine);
+    const wins = (t: Team) => { const i = mine.teams.indexOf(t.id); return `<span class="bc-rank2"><b>${mine.wins[i]}勝</b></span><span class="bc-rec">${i === 0 && mine.advantage ? `うち${mine.advantage}勝は先行分` : `シーズン${rankOfTeam(w, 'first', t.id)}位`}</span>`; };
+    head = `<div class="ps-head">${esc(mine.name)}<span class="muted small">先に${mine.winsNeeded}勝で勝ち抜け</span></div>
+      ${matchCard(w, { date, opp: w.teams.find((t) => t.id === mine.teams[1 - at])!, home: seriesHome(mine, no) === at, tag: `第${no + 1}戦`, line: wins })}
+      ${weekStrip(w, postWeek(w, mine))}
+      ${day < date ? `<p class="muted small">自球団の試合は${dateLabel(date)}からです。${dateLabel(day)}は、ほかの球団の試合だけがあります。</p>` : ''}`;
+  } else {
+    const left = activeSeries(w).map((x) => `${esc(seriesShort(x.name))}：${x.teams.map((id) => esc(w.teams.find((t) => t.id === id)!.shortName)).join(' 対 ')}（${x.wins.join('-')}）`);
+    const alive = ps.seeds.flat().includes(me) && !ps.series.some((x) => x.winnerId != null && x.teams.includes(me) && x.winnerId !== me);
+    head = `<div class="bc-strip"><span>次の試合</span><b>${dateLabel(day)}</b></div>
+      <p class="small">${alive ? '自球団は、次の対戦相手が決まるのを待っています。' : '自球団の試合は、もうありません。'}ほかの球団の試合を進めます。</p>
+      <p class="small">${left.join('<br>')}</p>`;
+  }
+  const off = app.busy ? 'disabled' : '';
+  return `${head}
     ${app.busy ? '<p class="muted">進めています…</p>' : ''}
-    <div class="btns" style="grid-template-columns:1fr 1fr">
-      <button data-ps="day" ${app.busy ? 'disabled' : ''}>1日進む</button>
-      <button data-ps="end" ${app.busy ? 'disabled' : ''}>最後まで</button>
-    </div>`;
+    <button class="bc-go" data-ps="day" ${off}>▶ 1日進む</button>
+    <div class="bc-go2"><button class="sub" data-ps="series" ${off}>シリーズ終了まで</button><button class="sub" data-ps="end" ${off}>最後まで</button></div>`;
 }
 
 /** 解任の画面：在任中の成績を見せて、タイトルへ戻る */
@@ -540,6 +560,82 @@ function newsCard(w: World): string {
     ${list.length > newsShown ? `<button class="sub" id="news-more" style="width:100%">もっと見る（残り${list.length - newsShown}件）</button>` : ''}</details>`;
 }
 
+/** 次の試合のカード（レギュラーシーズンとポストシーズンで同じ形） */
+function matchCard(w: World, m: { date: string; opp: Team; home: boolean; tag: string; line: (t: Team) => string }): string {
+  const me = w.teams.find((t) => t.id === w.userTeamId)!;
+  const homeTeam = m.home ? me : m.opp;
+  const side = (t: Team, isHome: boolean, right = false) => `
+      <div class="bc-side ${right ? 'right' : ''}" style="--tc:${t.colorMain}">
+        ${logoSvg(t.logo, 46)}<b>${esc(t.shortName)}</b><span>${isHome ? 'ホーム' : 'ビジター'}</span>${m.line(t)}
+      </div>`;
+  const sp = (t: Team) => `<div class="bc-sp"><span class="bc-dot" style="background:${t.colorMain}"></span>${esc(t.shortName)}　${pitcherLine(w, probableStarter(w, t.id, m.date))}</div>`;
+  return `
+      <div class="bc-strip"><span>次の試合</span><b>${dateLabel(m.date)}</b>${m.tag ? `<span class="bc-tag">${esc(m.tag)}</span>` : ''}</div>
+      <div class="bc-vs">${side(me, m.home)}<div class="bc-mid">対</div>${side(m.opp, !m.home, true)}</div>
+      ${rivalLine(w, m.opp.id)}
+      <div class="bc-stadium">${esc(homeTeam.stadium.name)}<div class="small">${parkShort(w, homeTeam)}</div></div>
+      <div class="bc-starters">
+        <div><span class="bc-k">予告先発</span></div>
+        ${sp(me)}${sp(m.opp)}
+      </div>`;
+}
+
+/** これから1週間の日程（試合のない日は移動日） */
+function weekStrip(w: World, days: WeekDay[]): string {
+  if (!days.length) return '';
+  return `<div class="wk">${days.map((d) => {
+    const [md, wd] = dateLabel(d.date).replace(')', '').split('(');
+    const t = d.opponent != null ? w.teams.find((x) => x.id === d.opponent)! : null;
+    return `<div class="wk-d ${d.kind} ${d.maybe ? 'maybe' : ''}"><span class="wk-k">${md}<br>${wd}</span>${t ? `<b style="--tc:${t.colorMain}">${esc(t.shortName)}</b><span class="wk-ha ${d.home ? 'home' : ''}">${d.no ? `第${d.no}戦` : d.home ? 'ホーム' : 'ビジター'}</span>` : `<span class="wk-off">${d.kind === 'allstar' ? 'オール<br>スター' : '移動日'}</span>`}</div>`;
+  }).join('')}</div>`;
+}
+
+interface ScoreInfo { date: string; home: boolean; opponentId: number; runsFor: number; runsAgainst: number; result: 'W' | 'L' | 'T'; win: string | null; loss: string | null; save: string | null; summary: string[]; tag?: string; more: string; }
+/** 直近の試合のカード（レギュラーシーズンとポストシーズンで同じ形） */
+function scoreCard(w: World, g: ScoreInfo): string {
+  const me = w.teams.find((t) => t.id === w.userTeamId)!;
+  const oppT = w.teams.find((t) => t.id === g.opponentId)!;
+  const [awayT, homeT] = g.home ? [oppT, me] : [me, oppT];
+  const [awayRuns, homeRuns] = g.home ? [g.runsAgainst, g.runsFor] : [g.runsFor, g.runsAgainst];
+  const lg = app.lastGame;
+  const row = (t: Team, runs: number, other: number) => `
+      <div class="bc-srow ${runs > other ? 'lead' : ''}" style="--tc:${t.colorMain}">
+        <span class="bc-sname">${esc(t.shortName)}</span><span class="bc-sruns">${runs}</span>
+      </div>`;
+  const res = g.result === 'W' ? '<span class="bc-res win">勝</span>' : g.result === 'L' ? '<span class="bc-res lose">敗</span>' : '<span class="bc-res">分</span>';
+  return `
+    <div class="card bc-last">
+      <div class="bc-strip"><span>直近の試合</span><b>${dateLabel(g.date)}</b>${haChip(g.home)}${g.tag ? `<span class="bc-tag">${esc(g.tag)}</span>` : ''}</div>
+      <div class="bc-score">
+        <div class="bc-rows">${row(awayT, awayRuns, homeRuns)}${row(homeT, homeRuns, awayRuns)}</div>
+        ${res}
+      </div>
+      <div class="muted small" style="margin-top:4px">${esc(homeT.stadium.name)}${g.home ? '' : '（相手の本拠地）'}　${[g.win ? `勝 ${esc(g.win)}` : '', g.loss ? `負 ${esc(g.loss)}` : '', g.save ? `S ${esc(g.save)}` : ''].filter(Boolean).join('　')}</div>
+      ${g.summary.map((t) => `<div class="bc-telop ${g.result === 'W' ? 'good' : g.result === 'L' ? 'bad' : ''}">${esc(t)}</div>`).join('')}
+      ${g.more}
+      ${lg && !!lg.label === !!w.season.postseason && lg.result.awayId + lg.result.homeId === me.id + g.opponentId ? `<details><summary class="small">スコアと成績を見る</summary>${renderGameResult(lg.result, lg.away, lg.home, me.id)}</details>` : ''}
+    </div>`;
+}
+
+/** シリーズの短い名前（リーグ名とプレーオフの部分を除く） */
+const seriesShort = (name: string) => name.replace(/^.+リーグ /, '').replace(`${POSTSEASON_NAMES.league} `, '');
+
+/** ポストシーズンでの、自球団の直近の試合 */
+function postLastCard(w: World): string {
+  const me = w.userTeamId;
+  const all = w.season.postseason!.series.filter((x) => x.teams.includes(me)).flatMap((x) => x.games.map((g, i) => ({ g, tag: `${seriesShort(x.name)} 第${i + 1}戦` })));
+  const last = all.sort((a, b) => a.g.date.localeCompare(b.g.date)).at(-1);
+  if (!last) return '';
+  const { g } = last;
+  const home = g.homeId === me;
+  const money = w.season.gameMoney?.at(-1);
+  return scoreCard(w, {
+    date: g.date, home, opponentId: home ? g.awayId : g.homeId, runsFor: g.score[home ? 1 : 0], runsAgainst: g.score[home ? 0 : 1],
+    result: g.winnerId == null ? 'T' : g.winnerId === me ? 'W' : 'L', win: g.win, loss: g.loss, save: g.save, summary: g.summary, tag: last.tag,
+    more: money?.post && money.date === g.date ? moneyBox(money) : '',
+  });
+}
+
 export function renderHome(el: HTMLElement): void {
   const w = app.world;
   if (!w) return renderStart(el);
@@ -557,7 +653,7 @@ export function renderHome(el: HTMLElement): void {
   // 地区制の年は、地区の順位を出す
   const local = shownRank(w, me.id);
   const table = local.rows;
-  const pennant = raceView(w, table, local.label ? '地区優勝' : '1位決定');
+  const pennant = raceView(w, table, local.label ? '地区優勝' : '優勝');
   const myRow = local.rank - 1;
   // ワイルドカード争いの位置（地区の首位なら出さない）
   const race = hasDivisions(w) && st.w + st.l > 0 ? wildRace(w, me.league) : [];
@@ -571,58 +667,22 @@ export function renderHome(el: HTMLElement): void {
   const cold = first.filter((p) => p.condition === 1);
   const tired = first.filter((p) => p.fatigue >= TIRED_NOTICE);
   const hurt = w.players.filter((p) => p.teamId === me.id && !p.retired && p.injury).sort((a, b) => a.injury!.days - b.injury!.days);
-  const lg = app.lastGame;
   const lastLog = logs[0];
 
   // 次の試合（中継の対戦カード）
-  let matchup = '';
-  if (next && opp) {
-    const homeTeam = next.home ? me : opp;
-    const mineP = probableStarter(w, me.id, next.date);
-    const oppP = probableStarter(w, opp.id, next.date);
-    const side = (t: typeof me, isHome: boolean, right = false) => `
-      <div class="bc-side ${right ? 'right' : ''}" style="--tc:${t.colorMain}">
-        ${logoSvg(t.logo, 46)}<b>${esc(t.shortName)}</b><span>${isHome ? 'ホーム' : 'ビジター'}</span>${rankLine(w, t.id, !!next.interleague)}
-      </div>`;
-    matchup = `
-      <div class="bc-strip"><span>次の試合</span><b>${dateLabel(next.date)}</b>${next.interleague ? '<span class="bc-tag">交流戦</span>' : ''}</div>
-      <div class="bc-vs">${side(me, next.home)}<div class="bc-mid">対</div>${side(opp, !next.home, true)}</div>
-      ${rivalLine(w, opp.id)}
-      <div class="bc-stadium">${esc(homeTeam.stadium.name)}<div class="small">${parkShort(w, homeTeam)}</div></div>
-      <div class="bc-starters">
-        <div><span class="bc-k">予告先発</span></div>
-        <div class="bc-sp"><span class="bc-dot" style="background:${me.colorMain}"></span>${esc(me.shortName)}　${pitcherLine(w, mineP)}</div>
-        <div class="bc-sp"><span class="bc-dot" style="background:${opp.colorMain}"></span>${esc(opp.shortName)}　${pitcherLine(w, oppP)}</div>
-      </div>`;
-  }
+  const matchup = next && opp ? matchCard(w, { date: next.date, opp, home: next.home, tag: next.interleague ? '交流戦' : '', line: (t) => rankLine(w, t.id, !!next.interleague) }) + weekStrip(w, weekAhead(w)) : '';
 
   // 直近の試合（中継のスコア表示）
   let lastCard = '';
-  if (lastLog && !w.season.postseason) {
-    const oppT = w.teams.find((t) => t.id === lastLog.opponentId)!;
-    const awayT = lastLog.home ? oppT : me;
-    const homeT = lastLog.home ? me : oppT;
-    const awayRuns = lastLog.home ? lastLog.runsAgainst : lastLog.runsFor;
-    const homeRuns = lastLog.home ? lastLog.runsFor : lastLog.runsAgainst;
-    const row = (t: typeof me, runs: number, other: number) => `
-      <div class="bc-srow ${runs > other ? 'lead' : ''}" style="--tc:${t.colorMain}">
-        <span class="bc-sname">${esc(t.shortName)}</span><span class="bc-sruns">${runs}</span>
-      </div>`;
-    const res = lastLog.result === 'W' ? '<span class="bc-res win">勝</span>' : lastLog.result === 'L' ? '<span class="bc-res lose">敗</span>' : '<span class="bc-res">分</span>';
-    lastCard = `
-    <div class="card bc-last">
-      <div class="bc-strip"><span>直近の試合</span><b>${dateLabel(lastLog.date)}</b>${haChip(lastLog.home)}</div>
-      <div class="bc-score">
-        <div class="bc-rows">${row(awayT, awayRuns, homeRuns)}${row(homeT, homeRuns, awayRuns)}</div>
-        ${res}
-      </div>
-      <div class="muted small" style="margin-top:4px">${esc(homeT.stadium.name)}${lastLog.home ? '' : '（相手の本拠地）'}　${[lastLog.win ? `勝 ${esc(lastLog.win)}` : '', lastLog.loss ? `負 ${esc(lastLog.loss)}` : '', lastLog.save ? `S ${esc(lastLog.save)}` : ''].filter(Boolean).join('　')}</div>
-      ${lastLog.summary.map((t) => `<div class="bc-telop ${lastLog.result === 'W' ? 'good' : lastLog.result === 'L' ? 'bad' : ''}">${esc(t)}</div>`).join('')}
-      ${featLines(lastLog.feats)}
+  if (w.season.postseason) lastCard = w.offseason ? '' : postLastCard(w);
+  else if (lastLog) {
+    lastCard = scoreCard(w, {
+      date: lastLog.date, home: lastLog.home, opponentId: lastLog.opponentId, runsFor: lastLog.runsFor, runsAgainst: lastLog.runsAgainst, result: lastLog.result,
+      win: lastLog.win, loss: lastLog.loss, save: lastLog.save, summary: lastLog.summary,
+      more: `${featLines(lastLog.feats)}
       ${lastLog.fanDelta != null ? `<div class="small" style="margin-top:6px">ファン <b class="${lastLog.fanDelta >= 0 ? 'win' : 'lose'}">${lastLog.fanDelta >= 0 ? '+' : ''}${lastLog.fanDelta.toLocaleString()}人</b></div>` : ''}
-      ${lastLog.gate ? gateBox(lastLog.gate) : lastLog.money ? awayBox(lastLog.money) : ''}
-      ${lg && lg.result.awayId + lg.result.homeId === me.id + lastLog.opponentId ? `<details><summary class="small">スコアと成績を見る</summary>${renderGameResult(lg.result, lg.away, lg.home, me.id)}</details>` : ''}
-    </div>`;
+      ${lastLog.gate ? gateBox(lastLog.gate) : lastLog.money ? awayBox(lastLog.money) : ''}`,
+    });
   }
 
   // 流れる帯は、この3日間の出来事だけ。1人ずつの能力の変化は出さない（人数のまとめだけ）
@@ -631,10 +691,10 @@ export function renderHome(el: HTMLElement): void {
   const news = w.season.news.filter((n) => n.kind !== 'up' && n.kind !== 'down' && recent(n.date)).slice(0, 8);
   el.innerHTML = `
     <div class="bc-title" style="--tc:${me.colorMain};--ts:${me.colorSub}">
-      <div class="bc-top"><span class="bc-tag">${w.season.year}年</span><span>${w.offseason?.firstYear ? '開幕前' : w.season.finished ? 'レギュラーシーズン終了' : dateLabel(date)}</span></div>
+      <div class="bc-top"><span class="bc-tag">${w.season.year}年</span><span>${w.offseason?.firstYear ? '開幕前' : w.season.postseason && !w.offseason ? (w.season.postseason.finished ? 'ポストシーズン終了' : `ポストシーズン　${dateLabel(nextPostDate(w) ?? w.season.postseason.date)}`) : w.season.finished ? 'レギュラーシーズン終了' : `${dateLabel(date)}${next && next.date > date ? '　移動日' : ''}`}</span></div>
       <div class="bc-team">${logoSvg(me.logo, 54)}<div class="bc-name">${esc(me.name)}</div></div>
       <div class="bc-stats">
-        <div class="bc-stat"><span class="bc-k">${local.label || LEAGUE_NAMES[me.league]}</span><span class="bc-v">${myRow + 1}<small>位</small></span><span class="bc-s">${myRow === 0 ? (table[1] ? `2位と${table[1].gb.toFixed(1)}差` : '') : `首位と${gb.toFixed(1)}差`}</span></div>
+        <div class="bc-stat"><span class="bc-k">${local.label || LEAGUE_NAMES[me.league]}</span><span class="bc-v">${myRow + 1}<small>位</small></span><span class="bc-s">${pennant.won(me.id) ? `<b class="win">${local.label ? '地区優勝' : '優勝'}決定</b>` : myRow === 0 ? (table[1] ? `2位と${table[1].gb.toFixed(1)}差` : '') : `首位と${gb.toFixed(1)}差`}</span></div>
         <div class="bc-stat"><span class="bc-k">勝敗</span><span class="bc-v">${st.w}-${st.l}${st.t ? `<small>(${st.t})</small>` : ''}</span><span class="bc-s">勝率${pct}</span></div>
         <div class="bc-stat"><span class="bc-k">${sk ? (sk.kind === 'W' ? '連勝' : '連敗') : '連勝・連敗'}</span><span class="bc-v ${sk?.kind === 'W' ? 'hot' : ''}">${sk ? sk.count : 'なし'}</span><span class="bc-s">二軍${rankOfTeam(w, 'farm', me.id)}位</span></div>
       </div>
@@ -666,8 +726,6 @@ export function renderHome(el: HTMLElement): void {
       <div class="row"><label>自球団（仮） <select id="pick-team">${w.teams.map((t) => `<option value="${t.id}" ${t.id === w.userTeamId ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label></div>
       <p class="muted small">開幕前だけ変えられます。</p>
     </div>` : ''}
-
-    ${w.season.postseason && lg?.label ? `<h2>直近の試合（${esc(lg.label.replace(/^.+リーグ /, ''))}）</h2>${renderGameResult(lg.result, lg.away, lg.home, me.id)}${w.season.gameMoney?.at(-1)?.post ? `<div class="card">${moneyBox(w.season.gameMoney.at(-1)!)}</div>` : ''}` : ''}
 
     ${lastCard}
     ${omenCard(w)}${nearCard(w)}
@@ -740,7 +798,7 @@ export function renderHome(el: HTMLElement): void {
     app.refresh();
   });
   el.querySelector('#ps-start')?.addEventListener('click', () => { startPostseason(w); app.refresh(); });
-  el.querySelectorAll<HTMLButtonElement>('[data-ps]').forEach((b) => b.addEventListener('click', () => runPost(b.dataset.ps as 'day' | 'end')));
+  el.querySelectorAll<HTMLButtonElement>('[data-ps]').forEach((b) => b.addEventListener('click', () => runPost(b.dataset.ps as 'day' | 'series' | 'end')));
   el.querySelector('#pick-team')?.addEventListener('change', (e) => {
     const id = Number((e.target as HTMLSelectElement).value);
     for (const t of w.teams) t.isUser = t.id === id;

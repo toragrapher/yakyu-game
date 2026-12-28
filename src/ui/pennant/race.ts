@@ -9,11 +9,13 @@ export interface RaceView {
   left: (teamId: number) => number;
   /** 「差」の欄の中身（マジックが出ている球団は、差の代わりにマジック） */
   gap: (r: StandingRow, i: number) => string;
+  /** 優勝が決まった球団か */
+  won: (teamId: number) => boolean;
   /** 表の下の説明（マジックが出ていなければ空） */
   note: string;
 }
 
-/** title は、1位が決まったときの言い方（1位決定・地区優勝） */
+/** title は、1位が決まったときの言い方（優勝・地区優勝） */
 export function raceView(w: World, rows: StandingRow[], title: string): RaceView {
   const info = raceInfo(w, rows);
   const at = (id: number): RaceInfo => info.get(id)!;
@@ -24,10 +26,11 @@ export function raceView(w: World, rows: StandingRow[], title: string): RaceView
     left: (id) => at(id).left,
     gap: (r, i) => {
       const x = at(r.teamId).magic;
-      if (x === 0) return '<span class="magic done">決定</span>';
+      if (x === 0) return '<span class="magic done">優勝</span>';
       if (x !== null) return `<span class="magic">M${x}</span>`;
       return i === 0 ? '-' : r.gb.toFixed(1);
     },
-    note: !lit ? '' : `<p class="magic-note small">${m === 0 ? `<b>${name}</b>の<b>${title}</b>` : `<b>マジック${m}</b>：${name}は、あと${m}勝で${title}。追う球団が負けても減ります`}</p>`,
+    won: (id) => at(id).magic === 0,
+    note: !lit ? '' : `<p class="magic-note small">${m === 0 ? `<b>${name}</b>の<b>${title}</b>が決まりました` : `<b>マジック${m}</b>：${name}は、あと${m}勝で${title}。追う球団が負けても減ります`}</p>`,
   };
 }

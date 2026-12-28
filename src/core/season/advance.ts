@@ -48,6 +48,7 @@ import { addDays, daysBetween, monthOf } from './dates';
 import { selectFirstTeam } from './firstTeam';
 import { makeGameTeam } from './gameTeam';
 import { reviewRoster } from './roster';
+import { afterRace } from './youth';
 import { addBat, addPitch, emptySeason } from './stats';
 import type { GameLog, GameMoney, GateResult, LevelKey, SeasonState, Standing, TeamSettings, World } from './types';
 
@@ -389,6 +390,7 @@ export function advanceDay(w: World, keepResult = false): DayOutcome | null {
   const nextDay = s.schedule.days[s.dayIndex]?.date;
   if (nextDay) payMonthlySalary(w, nextDay);
   if (s.dayIndex >= s.schedule.days.length) s.finished = true;
+  afterRace(w, day.date);
   w.rngState = rng.state;
   return { date: day.date, userGame, ...(allstar.length ? { allstar } : {}) };
 }

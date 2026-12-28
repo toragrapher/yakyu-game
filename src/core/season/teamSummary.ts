@@ -30,7 +30,7 @@ export function probableStarter(w: World, teamId: number, gameDate: string): Pla
   const players = levelPlayers(w, teamId, 'first');
   const rot = rotationOf(w, teamId, 'first', players);
   if (rot.length === 0) return null;
-  const prev = w.season.dayIndex > 0 ? w.season.schedule.days[w.season.dayIndex - 1].date : gameDate;
+  const prev = w.season.postseason?.date ?? (w.season.dayIndex > 0 ? w.season.schedule.days[w.season.dayIndex - 1].date : gameDate);
   const gap = Math.max(0, daysBetween(prev, gameDate));
   const ready = (p: Player) => Math.max(0, p.fatigue - FATIGUE.pitcherRecoveryPerDay * gap) <= FATIGUE.starterReadyAt;
   const start = w.season.rotationIdx[`${teamId}:first`] ?? 0;

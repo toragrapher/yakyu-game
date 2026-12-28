@@ -1,7 +1,6 @@
 // 一軍の先発・勝ちパターン・抑えの顔ぶれ。手で決めた枠と人数を守り、空いた枠（故障・降格・移籍）は自動で埋める
 import { ROTATION_MIN, ROTATION_SIZE, SETUP_MIN, SETUP_SIZE } from '../../config/league';
-import { PRIORITY_PLAY } from '../../config/priority';
-import { prioritySet } from '../priority';
+import { playBonus } from '../priority';
 import { pitcherOverall } from '../ratings';
 import { roleDrop } from '../sim/lineup';
 import type { PitcherRole, Player } from '../types';
@@ -18,7 +17,7 @@ export interface PitchingPlan { rotation: Player[]; setup: Player[]; closer: Pla
 export function pitchingPlan(w: World, teamId: number, players: Player[], set?: PitchingSetting | null, avoid?: Set<number>): PitchingPlan {
   const pitchers = players.filter((p) => p.pitch);
   const byId = new Map(pitchers.map((p) => [p.id, p]));
-  const pri = prioritySet(w, teamId);
+  const pri = playBonus(w, teamId);
   const used = new Set<number>();
   const keep = (id: number | null | undefined) => {
     const p = id != null && !used.has(id) ? byId.get(id) : undefined;
@@ -31,7 +30,7 @@ export function pitchingPlan(w: World, teamId: number, players: Player[], set?: 
 
   /** 残りの投手から、いちばんよい1人（tier が小さいほど先。同じなら力の順） */
   const take = (role: PitcherRole, tier: (p: Player) => number | null) => {
-    const value = (p: Player) => pitcherOverall(p.pitch!, role === 'SP' ? 'SP' : p.role ?? 'RP') - roleDrop(p, role) + (pri.has(p.id) ? PRIORITY_PLAY : 0);
+    const value = (p: Player) => pitcherOverall(p.pitch!, role === 'SP' ? 'SP' : p.role ?? 'RP') - roleDrop(p, role) + (pri.get(p.id) ?? 0);
     const best = pitchers
       .filter((p) => !used.has(p.id) && tier(p) != null)
       .map((p) => ({ p, t: tier(p)! + (avoid?.has(p.id) ? 10 : 0), v: value(p) }))

@@ -1,7 +1,7 @@
 // 打順・守備・投手陣の自動編成（AIと、ユーザーの初期設定に使う）
 import { FIT, ROLE_FIT } from '../../config/balance';
 import { SETUP_SIZE } from '../../config/league';
-import { PRIORITY_PLAY } from '../../config/priority';
+import type { PlayBonus } from '../priority';
 import { pitcherOverall } from '../ratings';
 import type { FieldPos, PitcherRole, Player, Tactics, Team } from '../types';
 import type { GameTeam, LineupSlot } from './types';
@@ -87,7 +87,7 @@ function plan(n: number): { full: number; masks: number[]; steps: number[][] } {
  * 野手の中から守備位置を決める。8つの位置（dh なら指名打者も）の組み合わせを全部比べて、合計がいちばんよいものを選ぶ。
  * prefer は、優先して使う選手。本職かサブで守れる選手を優先し、どうしても足りないときだけ、ほかの位置の選手を回す
  */
-export function assignDefense(fielders: Player[], dh = false, prefer?: Set<number>): { player: Player; pos: FieldPos | 'DH' }[] {
+export function assignDefense(fielders: Player[], dh = false, prefer?: PlayBonus): { player: Player; pos: FieldPos | 'DH' }[] {
   const slots: (FieldPos | 'DH')[] = dh && fielders.length > FILL_ORDER.length ? [...FILL_ORDER, 'DH'] : FILL_ORDER;
   const { full, masks, steps } = plan(slots.length);
   // best[mask] ＝ mask の位置を埋めたときの、いちばんよい合計
@@ -96,7 +96,7 @@ export function assignDefense(fielders: Player[], dh = false, prefer?: Set<numbe
   const choice: Int8Array[] = [];
   for (const p of fielders) {
     const pick = new Int8Array(full + 1).fill(-1);
-    const score = slots.map((pos) => (pos === 'DH' ? offense(p) : valueAt(p, pos) - misfit(p, pos)) + (prefer?.has(p.id) ? PRIORITY_PLAY : 0));
+    const score = slots.map((pos) => (pos === 'DH' ? offense(p) : valueAt(p, pos) - misfit(p, pos)) + (prefer?.get(p.id) ?? 0));
     // 大きい mask から見れば、同じ選手を2回使うことがない
     for (let k = masks.length - 1; k >= 0; k--) {
       const mask = masks[k];
@@ -128,12 +128,12 @@ export function assignDefense(fielders: Player[], dh = false, prefer?: Set<numbe
 }
 
 /** 空いている枠を、残りの選手の中でその位置にいちばん合う選手で埋める（難しい守備位置から）。足りなければ null */
-export function fillSlots(slots: { player: Player | null; pos: LineupSlot['pos'] }[], pool: Player[], prefer?: Set<number>): { player: Player; pos: LineupSlot['pos'] }[] | null {
+export function fillSlots(slots: { player: Player | null; pos: LineupSlot['pos'] }[], pool: Player[], prefer?: PlayBonus): { player: Player; pos: LineupSlot['pos'] }[] | null {
   const used = new Set(slots.flatMap((s) => (s.player ? [s.player.id] : [])));
   const out = slots.map((s) => ({ ...s }));
   const hard = (pos: LineupSlot['pos']) => { const i = FILL_ORDER.indexOf(pos as FieldPos); return i < 0 ? 99 : i; };
   for (const s of out.filter((x) => !x.player).sort((a, b) => hard(a.pos) - hard(b.pos))) {
-    const score = (p: Player) => (s.pos === 'DH' ? offense(p) : valueAt(p, s.pos as FieldPos) - misfit(p, s.pos as FieldPos)) + (prefer?.has(p.id) ? PRIORITY_PLAY : 0);
+    const score = (p: Player) => (s.pos === 'DH' ? offense(p) : valueAt(p, s.pos as FieldPos) - misfit(p, s.pos as FieldPos)) + (prefer?.get(p.id) ?? 0);
     const best = pool.filter((p) => !used.has(p.id)).sort((a, b) => score(b) - score(a))[0];
     if (!best) return null;
     s.player = best;
@@ -157,7 +157,7 @@ export interface BuildOptions {
   /** 勝ちパターンの人数（決めていなければ2人） */
   setupSize?: number;
   /** 優先して使う選手（自動で組むとき） */
-  prefer?: Set<number>;
+  prefer?: PlayBonus;
 }
 
 /** 選手一覧から1試合の編成を自動で作る */

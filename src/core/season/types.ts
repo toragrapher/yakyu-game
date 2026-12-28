@@ -57,6 +57,17 @@ export interface TeamSettings {
   autoRoster: boolean;
   /** 優先して使う選手（core/priority.ts） */
   priority?: number[];
+  /** 順位が決まった後に、若手に経験を積ませるか（なければ、積ませる） */
+  youth?: boolean;
+}
+
+/** 順位が決まった後の若手起用の記録（球団ごと） */
+export interface YouthPlan {
+  why: 'champion' | 'out';
+  /** 入れ替えた組：[上げた若手, 二軍に落とした選手] */
+  pairs: [number, number][];
+  /** 試合で優先して使う選手（若手と、タイトルを争う選手） */
+  play: number[];
 }
 
 /** ホームゲーム1試合の観客と収支（お金は万円） */
@@ -228,6 +239,8 @@ export interface SeasonState {
   monthly?: MonthlyAward[];
   monthBase?: Record<number, { b: number[]; p: number[] }>;
   finished: boolean;
+  /** 1位が決まった球団（リーグや地区ごと）と、若手起用の記録 */
+  race?: { champions: Record<string, number>; youth: Record<number, YouthPlan> };
   /** ポストシーズン（レギュラーシーズン後に始める） */
   postseason: PostseasonState | null;
   /** ホームゲームの観客と収支の合計（球団ごと） */

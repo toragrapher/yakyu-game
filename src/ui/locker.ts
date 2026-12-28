@@ -242,6 +242,7 @@ export function renderLocker(el: HTMLElement): void {
         <button class="sub" id="lk-auto">${tab === 'fielders' ? '打順を自動に' : '投手を自動に'}</button>
       </div>
       <label class="small" style="display:block;margin-top:6px"><input type="checkbox" id="auto-roster" ${st.autoRoster ? 'checked' : ''}> 一軍・二軍の入れ替えを自動で行う（週1回）</label>
+      ${st.autoRoster ? `<label class="small" style="display:block;margin-top:6px"><input type="checkbox" id="auto-youth" ${st.youth === false ? '' : 'checked'}> 優勝が決まった後や、Aクラスの見込みがなくなった後は、若手を試す</label>` : ''}
     </div>
     ${detail}
     <p class="muted small">長押しして持ち上げ、入れ替えたい選手や枠の上で離します。押して選んでから、相手を押しても入れ替わります。<b>長押しして動かさずに離すと、選手のページが開きます。</b>守備位置や番号が<span class="mis-so">黄</span>なら不慣れ、<span class="mis-ng">赤</span>なら不向きで、その試合の能力が下がります。${tab === 'pitchers' ? `先発は${ROTATION_MIN}〜${ROTATION_SIZE}人、セットアッパーは${SETUP_MIN}〜${SETUP_SIZE}人で組めます。これより少ないと、確定したときに自動で埋まります。けがや降格で抜けた枠も自動で埋まります。` : ''}<span class="pri">優</span>は、優先して使う選手です。</p>${order.html}` : ''}
@@ -256,6 +257,7 @@ export function renderLocker(el: HTMLElement): void {
   el.querySelector('#off')?.addEventListener('change', (e) => { st.tactics.offense = (e.target as HTMLSelectElement).value as OffenseTactic; after(); });
   el.querySelector('#pit')?.addEventListener('change', (e) => { st.tactics.pitching = (e.target as HTMLSelectElement).value as PitchingTactic; after(); });
   el.querySelector('#auto-roster')?.addEventListener('change', (e) => { st.autoRoster = (e.target as HTMLInputElement).checked; after(); });
+  el.querySelector('#auto-youth')?.addEventListener('change', (e) => { if ((e.target as HTMLInputElement).checked) delete st.youth; else st.youth = false; after(); });
   el.querySelectorAll<HTMLSelectElement>('[data-pos]').forEach((s) => s.addEventListener('change', () => { setLineupPos(L, Number(s.dataset.pos), s.value as LineupPos); after(); }));
   el.querySelector('#lk-commit')?.addEventListener('click', () => {
     if (!confirmPromises(w, L)) return;

@@ -86,13 +86,13 @@ export function demote(w: World, p: Player, date: string): void {
 export const noteForeignGap = (w: World, teamId: number): void => { (w.season.foreignGap ??= {})[teamId] = true; };
 
 /** 入れ替えの区分：先発投手・中継ぎ（抑え含む）・野手 */
-function moveGroup(p: Player): 'SP' | 'RP' | 'F' {
+export function moveGroup(p: Player): 'SP' | 'RP' | 'F' {
   if (p.mainPos !== 'P') return 'F';
   return p.role === 'SP' ? 'SP' : 'RP';
 }
 
 /** 今は一軍に上げられない選手か（育成・故障中・落としてから日が浅い） */
-const notReady = (w: World, p: Player, date: string) => p.contract !== 'roster' || !!p.injury || !!(w.season.recallAfter[p.id] && date < w.season.recallAfter[p.id]);
+export const notReady = (w: World, p: Player, date: string) => p.contract !== 'roster' || !!p.injury || !!(w.season.recallAfter[p.id] && date < w.season.recallAfter[p.id]);
 
 /** 一軍へ上げる選手の代わりに落とす選手：同じ区分で、評価のいちばん低い選手（一軍確約の選手は落とさない。守備位置の人数と助っ人の枠も守る） */
 function weakestFor(w: World, teamId: number, up: Player, only: (p: Player) => boolean = () => true): Player | undefined {
@@ -181,6 +181,8 @@ export function reviewRoster(w: World, teamId: number, date: string): { up: Play
     ids.add(up.id);
     moves.push({ up, down });
   }
+  // 順位が決まって若手を試している球団は、力の順の入れ替えをしない（youth.ts）
+  if (w.season.race?.youth[teamId]) return moves;
   for (const g of ['SP', 'RP', 'F'] as const) {
     const firsts = all.filter((p) => ids.has(p.id) && moveGroup(p) === g && !promised(p)).sort((a, b) => moveValue(w, a) - moveValue(w, b));
     const farms = all

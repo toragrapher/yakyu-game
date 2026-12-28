@@ -1,7 +1,7 @@
 // ロッカールーム：一軍・二軍の入れ替えと、打順・投手の役割を「仮」に動かし、確定でまとめて反映する
 import { FIRST_TEAM_SIZE, FOREIGN_FIRST_TEAM_LIMIT, ROTATION_SIZE, SETUP_SIZE } from '../config/league';
 import { breakPromise, promised } from './deal';
-import { prioritySet } from './priority';
+import { playBonus } from './priority';
 import { lineupProblem } from './season/lineupCheck';
 import { lineupPlan } from './season/lineupPlan';
 import { pitchingPlan, type PitchingSetting } from './season/pitchingPlan';
@@ -54,7 +54,7 @@ function autoLineup(w: World, teamId: number, first: number[]): LockerState['lin
   // 試合と同じ並びで渡す（同じ力の選手がいるとき、画面と試合で打順が変わらないように）
   const reg = new Set(first);
   const players = w.players.filter((p) => reg.has(p.id));
-  const gt = buildGameTeam(team, players, { dh: true, prefer: prioritySet(w, teamId) });
+  const gt = buildGameTeam(team, players, { dh: true, prefer: playBonus(w, teamId) });
   return gt.lineup.map((s) => ({ playerId: s.player.id, pos: s.pos }));
 }
 
@@ -77,7 +77,7 @@ export function openLocker(w: World, teamId = w.userTeamId): LockerState {
   // 手で決めた打順は、抜けた選手の枠だけを控えから埋めて出す
   const all = w.players.filter((p) => first.includes(p.id) && !isP(p));
   const fit = all.filter((p) => !p.injury);
-  const plan = lineupPlan(st.lineup, fit.length >= 9 ? fit : all, prioritySet(w, teamId));
+  const plan = lineupPlan(st.lineup, fit.length >= 9 ? fit : all, playBonus(w, teamId));
   const lineup = plan ? plan.map((x) => ({ playerId: x.player.id, pos: x.pos })) : autoLineup(w, teamId, first);
   return {
     teamId,

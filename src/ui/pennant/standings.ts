@@ -11,7 +11,7 @@ import { raceView } from './race';
 let level: LevelKey = 'first';
 
 const pctText = (v: number) => v.toFixed(3).replace(/^0/, '');
-function table(w: World, rows: StandingRow[], title = '1位決定'): string {
+function table(w: World, rows: StandingRow[], title = '優勝'): string {
   const race = raceView(w, rows, title);
   return `<div class="card scroll"><table class="box">
       <tr><th></th><th class="tl">球団</th><th>勝</th><th>敗</th><th>分</th><th>差</th><th>残</th><th>勝率</th><th>試合</th><th>得点</th><th>失点</th></tr>

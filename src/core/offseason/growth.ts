@@ -32,7 +32,9 @@ export function playFactor(w: World, p: Player): number {
 
 /** 活躍（0.85〜1.2）。打者は OPS、投手は防御率。出場が少なければ1に近づける */
 export function perfFactor(w: World, p: Player): number {
-  const f = w.season.stats.first[p.id] ?? w.season.stats.farm[p.id];
+  const first = w.season.stats.first[p.id];
+  // 一軍での出場が少なければ、二軍の成績で見る（最後に少しだけ一軍に上がって、二軍での活躍が消えないように）
+  const f = first && (p.mainPos === 'P' ? first.pitch.outs >= 30 : first.bat.pa >= 50) ? first : w.season.stats.farm[p.id] ?? first;
   if (!f) return 1;
   if (p.mainPos === 'P') {
     const ip = f.pitch.outs / 3;
