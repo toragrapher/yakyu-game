@@ -5,6 +5,7 @@ import { addDays, dateLabel, daysBetween } from '../../core/season/dates';
 import { levelPlayers } from '../../core/season/gameTeam';
 import { hasDivisions, qualifiers, shownRank, wildRace } from '../../core/season/divisions';
 import { rankOfTeam } from '../../core/season/standings';
+import { raceView } from './race';
 import { era } from '../../core/season/stats';
 import { firstTeamLogs, probableStarter, streak, teamLeaders } from '../../core/season/teamSummary';
 import type { GameMoney, GateResult, World } from '../../core/season/types';
@@ -556,6 +557,7 @@ export function renderHome(el: HTMLElement): void {
   // 地区制の年は、地区の順位を出す
   const local = shownRank(w, me.id);
   const table = local.rows;
+  const pennant = raceView(w, table, local.label ? '地区優勝' : '1位決定');
   const myRow = local.rank - 1;
   // ワイルドカード争いの位置（地区の首位なら出さない）
   const race = hasDivisions(w) && st.w + st.l > 0 ? wildRace(w, me.league) : [];
@@ -671,12 +673,12 @@ export function renderHome(el: HTMLElement): void {
     ${omenCard(w)}${nearCard(w)}
 
     ${fold('standings', `${LEAGUE_NAMES[me.league]}${local.label ? ` ${local.label}` : ''} 順位`, `<table class="box">
-      <tr><th></th><th class="tl">球団</th><th>勝</th><th>敗</th><th>分</th><th>差</th></tr>
+      <tr><th></th><th class="tl">球団</th><th>勝</th><th>敗</th><th>分</th><th>差</th><th>残</th></tr>
       ${table.map((r, i) => {
         const t = w.teams.find((x) => x.id === r.teamId)!;
-        return `<tr class="${t.id === me.id ? 'mine' : ''}"><td class="bc-rank">${i + 1}</td><td class="tl"><span class="bc-bar" style="background:${t.colorMain}"></span>${esc(t.name)}</td><td>${r.w}</td><td>${r.l}</td><td>${r.t}</td><td>${i === 0 ? '-' : r.gb.toFixed(1)}</td></tr>`;
+        return `<tr class="${t.id === me.id ? 'mine' : ''}"><td class="bc-rank">${i + 1}</td><td class="tl"><span class="bc-bar" style="background:${t.colorMain}"></span>${esc(t.name)}</td><td>${r.w}</td><td>${r.l}</td><td>${r.t}</td><td>${pennant.gap(r, i)}</td><td>${pennant.left(r.teamId)}</td></tr>`;
       }).join('')}
-    </table>`, { open: true, cls: 'bc-standings', note: `${myRow + 1}位` })}
+    </table>${pennant.note}`, { open: true, cls: 'bc-standings', note: `${myRow + 1}位` })}
 
     ${leaders.length ? fold('leaders', 'チームの成績上位', `<div class="tiles">${leaders.map((l) => `<div class="tile"><div class="tile-k">${l.label}</div><div class="tile-v">${l.value}</div><div class="small">${playerLink(l.player)}</div></div>`).join('')}</div>`) : ''}
 

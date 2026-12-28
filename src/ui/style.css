@@ -329,6 +329,10 @@ button.bc-go { display: block; width: 100%; margin-top: 12px; padding: 14px 0; f
 
 /* 順位表 */
 .bc-standings { padding: 4px; }
+/* マジック（「差」の欄に出す） */
+.magic { display: inline-block; padding: 1px 5px; font-weight: 900; font-style: italic; color: #1a1200; background: var(--gold); white-space: nowrap; }
+.magic.done { font-style: normal; font-size: 11px; }
+.magic-note { margin: 0; padding: 4px 6px 6px; position: sticky; left: 0; }
 .bc-rank { font-weight: 900; font-style: italic; font-size: 15px; color: var(--gold); width: 22px; }
 .bc-bar { display: inline-block; width: 5px; height: 14px; margin-right: 6px; vertical-align: -2px; transform: skewX(-12deg); }
 .tile { border-radius: 0; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%); background: linear-gradient(160deg, var(--card2), var(--card)); border: none; border-top: 2px solid var(--accent); }

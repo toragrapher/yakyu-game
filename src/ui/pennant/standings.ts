@@ -6,18 +6,20 @@ import type { LevelKey, World } from '../../core/season/types';
 import { app } from '../app';
 import { rivalSection } from '../festival';
 import { esc, teamChip } from '../common';
+import { raceView } from './race';
 
 let level: LevelKey = 'first';
 
 const pctText = (v: number) => v.toFixed(3).replace(/^0/, '');
-function table(w: World, rows: StandingRow[]): string {
+function table(w: World, rows: StandingRow[], title = '1位決定'): string {
+  const race = raceView(w, rows, title);
   return `<div class="card scroll"><table class="box">
-      <tr><th></th><th class="tl">球団</th><th>試合</th><th>勝</th><th>敗</th><th>分</th><th>勝率</th><th>差</th><th>得点</th><th>失点</th></tr>
+      <tr><th></th><th class="tl">球団</th><th>勝</th><th>敗</th><th>分</th><th>差</th><th>残</th><th>勝率</th><th>試合</th><th>得点</th><th>失点</th></tr>
       ${rows.map((r, i) => {
         const t = w.teams.find((x) => x.id === r.teamId)!;
-        return `<tr class="${t.id === w.userTeamId ? 'mine' : ''}"><td>${i + 1}</td><td class="tl">${teamChip(t)} ${esc(t.name)}</td><td>${r.games}</td><td>${r.w}</td><td>${r.l}</td><td>${r.t}</td><td>${pctText(r.pct)}</td><td>${i === 0 ? '-' : r.gb.toFixed(1)}</td><td>${r.rs}</td><td>${r.ra}</td></tr>`;
+        return `<tr class="${t.id === w.userTeamId ? 'mine' : ''}"><td>${i + 1}</td><td class="tl">${teamChip(t)} ${esc(t.name)}</td><td>${r.w}</td><td>${r.l}</td><td>${r.t}</td><td>${race.gap(r, i)}</td><td>${race.left(r.teamId)}</td><td>${pctText(r.pct)}</td><td>${r.games}</td><td>${r.rs}</td><td>${r.ra}</td></tr>`;
       }).join('')}
-    </table></div>`;
+    </table>${race.note}</div>`;
 }
 
 /** ワイルドカード争い（地区の首位を除いた順位。線より上が進出圏） */
@@ -47,7 +49,7 @@ export function renderStandings(el: HTMLElement): void {
   const split = hasDivisions(w) && level === 'first';
   const tables = ([0, 1] as const).map((lg) => {
     if (!split) return `<h2>${LEAGUE_NAMES[lg]}</h2>${table(w, standingsTable(w, level, lg))}`;
-    return `<h2>${LEAGUE_NAMES[lg]}</h2>${divisionTables(w, level, lg).map((d) => `${d.name ? `<h3 class="wc-title">${d.name}</h3>` : ''}${table(w, d.rows)}`).join('')}${wildCard(w, lg)}`;
+    return `<h2>${LEAGUE_NAMES[lg]}</h2>${divisionTables(w, level, lg).map((d) => `${d.name ? `<h3 class="wc-title">${d.name}</h3>` : ''}${table(w, d.rows, d.name ? '地区優勝' : undefined)}`).join('')}${wildCard(w, lg)}`;
   }).join('');
   el.innerHTML = `
     <h1>順位表</h1>
