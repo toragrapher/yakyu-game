@@ -334,7 +334,9 @@ export function beginRound1(w: World): void {
   const d = w.draft!;
   if (!d.firstYear && !w.season.postseason?.finished) throw new Error('ドラフト会議はポストシーズンの後です');
   d.phase = 'round1';
-  d.round1Pending = w.teams.map((t) => t.id);
+  // 順番は会議の初めに決める（1位の発表とくじの順にも使う）
+  d.order = withRng(w, (rng) => weakOrder(w, rng, w.teams.map((t) => t.id)));
+  d.round1Pending = d.order.slice();
 }
 
 /**
@@ -382,6 +384,8 @@ function round1Iteration(w: World, rng: Rng, userPickId: number | null): void {
   const user = w.userTeamId;
   const wants = new Map<number, number[]>(); // 選手 → 入札した球団
   const bids: { teamId: number; playerId: number }[] = [];
+  // 入札は、2位の指名順に並べる（再入札も同じ）
+  if (d.order.length) d.round1Pending.sort((x, y) => d.order.indexOf(x) - d.order.indexOf(y));
   for (const t of d.round1Pending) {
     const id = t === user ? userPickId! : aiBid(w, rng, t, d.round1Pending.length - 1)?.id;
     if (id == null) continue;
@@ -398,7 +402,7 @@ function round1Iteration(w: World, rng: Rng, userPickId: number | null): void {
       continue;
     }
     // くじ：競合した球団の数だけ封筒を並べ、当たりは1枚。弱い球団から先に選び、早いほど少し当たりやすい
-    const lot = { playerId: id, teams: weakOrder(w, rng, teams), winning: -1, choices: {} as Record<number, number> } as DraftLottery;
+    const lot = { playerId: id, teams: d.order.length ? d.order.filter((t) => teams.includes(t)) : weakOrder(w, rng, teams), winning: -1, choices: {} as Record<number, number> } as DraftLottery;
     const odds = lotteryOdds(lot.teams.length);
     lot.winnerId = rng.weighted(lot.teams.map((t, i) => [t, odds[i]] as const));
     if (teams.includes(user)) {
@@ -498,7 +502,8 @@ export function takeDraftEvents(w: World): DraftEvent[] {
 function beginRegular(w: World): void {
   const d = w.draft!;
   d.phase = 'regular';
-  d.order = withRng(w, (rng) => weakOrder(w, rng, w.teams.map((t) => t.id)));
+  // 前の版で1位指名の途中だったセーブには、まだ順番がない
+  if (!d.order.length) d.order = withRng(w, (rng) => weakOrder(w, rng, w.teams.map((t) => t.id)));
   d.round = 2;
   d.turn = 0;
   d.passed = [];

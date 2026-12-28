@@ -53,6 +53,11 @@ class Stage {
     // 球団が多くて画面に入りきらないときは、今の枠まで動かす
     if (!this.skipped) x.scrollIntoView({ block: 'nearest' });
   }
+  /** 球団名の横の印だけを変える */
+  note(teamId: number, text: string): void {
+    const x = this.el.querySelector(`[data-db="${teamId}"] .db-team em`);
+    if (x) x.textContent = text;
+  }
   /** 待つ（とばすを押したら、すぐ進む） */
   async pause(ms: number): Promise<void> {
     if (this.skipped) return;
@@ -74,16 +79,22 @@ async function showBids(w: World, ev: Extract<DraftEvent, { kind: 'bids' }>, con
   const count = new Map<number, number>();
   for (const b of ev.bids) count.set(b.playerId, (count.get(b.playerId) ?? 0) + 1);
   const bidding = new Set(ev.bids.map((b) => b.teamId));
-  const cells = new Map<number, BoardCell>(boardTeams(w, w.draft!).map((id) => [id, confirmed.has(id) ? { state: 'done', playerId: confirmed.get(id) } : bidding.has(id) ? { state: 'empty' } : { state: 'end', word: '見送り' }]));
+  const first: BoardRound = { round: 1, ikusei: false };
+  const order = boardTeams(w, w.draft!, first);
+  const cells = new Map<number, BoardCell>(order.map((id) => [id, confirmed.has(id) ? { state: 'done', playerId: confirmed.get(id) } : bidding.has(id) ? { state: 'empty' } : { state: 'end', word: '見送り' }]));
   const st = new Stage(w);
-  st.board({ round: 1, ikusei: false }, cells, confirmed.size ? '1位（再入札）' : '1位');
+  st.board(first, cells, confirmed.size ? '1位（再入札）' : '1位');
   await st.pause(500);
-  // 自球団を最後に発表して盛り上げる
-  for (const b of [...ev.bids.filter((x) => x.teamId !== w.userTeamId), ...ev.bids.filter((x) => x.teamId === w.userTeamId)]) {
+  // ボードの並びの順（2位の指名順）に発表する
+  const shown = new Map<number, number[]>();
+  for (const b of ev.bids.slice().sort((x, y) => order.indexOf(x.teamId) - order.indexOf(y.teamId))) {
     st.set(b.teamId, { state: 'now' });
     await st.pause(b.teamId === w.userTeamId ? 900 : 300);
-    const n = count.get(b.playerId)!;
-    st.set(b.teamId, { state: 'done', playerId: b.playerId, ...(n > 1 ? { note: `競合 ${n}球団` } : {}) });
+    st.set(b.teamId, { state: 'done', playerId: b.playerId });
+    // 競合の数は、発表が重なるたびに増やす（まだ発表していない球団の入札は、先に見せない）
+    const same = [...(shown.get(b.playerId) ?? []), b.teamId];
+    shown.set(b.playerId, same);
+    if (same.length > 1) for (const id of same) st.note(id, `競合 ${same.length}球団`);
     await st.pause(350);
   }
   await st.finish([...count.values()].some((n) => n > 1) ? '抽選へ' : '次へ');

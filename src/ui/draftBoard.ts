@@ -25,19 +25,22 @@ export function cellBody(w: World, c: BoardCell): string {
   return `<div class="db-name">${esc(fullName(p))}</div><div class="db-sub"><span>${esc(p.birthPref)} ${CAREER[p.career]}</span><b class="${cls}">${label}</b></div>`;
 }
 
-/** 枠の並び（どの巡でも、球団の場所は変わらない） */
-export const boardTeams = (w: World, d: DraftState): number[] => (d.order.length ? d.order : w.teams.map((t) => t.id));
+/** 枠の並び：その巡で指名する順（左上から右へ）。同時に入札する1位は、2位の指名順 */
+export function boardTeams(w: World, d: DraftState, r: BoardRound): number[] {
+  if (!d.order.length) return w.teams.map((t) => t.id);
+  return !r.ikusei && r.round === 1 ? d.order : sequence({ phase: r.ikusei ? 'ikusei' : 'regular', round: r.round, order: d.order });
+}
 
 /** その巡の指名の順番（1位は同時に入札するので、なし） */
-export function turnOf(d: DraftState, r: BoardRound): Map<number, number> {
+export function turnOf(w: World, d: DraftState, r: BoardRound): Map<number, number> {
   if (!r.ikusei && r.round === 1) return new Map();
-  return new Map(sequence({ phase: r.ikusei ? 'ikusei' : 'regular', round: r.round, order: d.order }).map((id, i) => [id, i + 1]));
+  return new Map(boardTeams(w, d, r).map((id, i) => [id, i + 1]));
 }
 
 export function boardHtml(w: World, r: BoardRound, cells: Map<number, BoardCell>, title = roundName(r)): string {
   const d = w.draft!;
-  const ids = boardTeams(w, d);
-  const turn = turnOf(d, r);
+  const ids = boardTeams(w, d, r);
+  const turn = turnOf(w, d, r);
   return `<div class="db" data-cols="${ids.length > 16 ? 3 : 2}"><div class="db-title"><span>${d.year}</span> ドラフト会議 <b>${title}</b></div>
     <div class="db-grid">${ids.map((id) => {
       const t = w.teams.find((x) => x.id === id)!;
@@ -50,7 +53,7 @@ export function boardHtml(w: World, r: BoardRound, cells: Map<number, BoardCell>
 export function resultCells(w: World, r: BoardRound): Map<number, BoardCell> {
   const d = w.draft!;
   const over = (r.ikusei ? 'ikusei' : 'regular') !== d.phase;
-  return new Map(boardTeams(w, d).map((id): [number, BoardCell] => {
+  return new Map(boardTeams(w, d, r).map((id): [number, BoardCell] => {
     const x = d.picks.find((k) => k.teamId === id && k.ikusei === r.ikusei && k.round === r.round);
     if (x) return [id, { state: 'done', playerId: x.playerId }];
     if (!r.ikusei && r.round === 1) return [id, d.round1Pending.includes(id) && d.phase === 'round1' ? { state: 'empty' } : { state: 'end', word: '見送り' }];

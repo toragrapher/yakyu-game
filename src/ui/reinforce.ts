@@ -177,7 +177,7 @@ function renderDraft(el: HTMLElement, w: World, tabs: string): void {
   const at = rounds.find((x) => roundName(x) === boardAt) ?? rounds.at(-1)!;
   const board = d.phase === 'scouting' ? '' : fold(d.phase === 'done' ? 'boardDone' : 'boardNow', '指名ボード', `<label class="sort-bar small"><span>見る巡</span><select id="dr-round">${rounds.map((x) => `<option ${x === at ? 'selected' : ''}>${roundName(x)}</option>`).join('')}</select></label>
     ${boardHtml(w, at, resultCells(w, at))}
-    ${d.phase === 'round1' ? '' : `<p class="muted small">右上の数字は、その巡で指名する順番です。${d.firstYear ? '最初の年は新球団が最初で、ほかはくじで決めました。' : `2位は下位の球団から、両リーグ交互に指名します（今年は${LEAGUE_NAMES[priorityLeague(d)]}が先）。`}巡ごとに、順番が逆になります。</p>`}`, { open: d.phase === 'done', note: `${roundName(at)}・全球団の指名` })
+    ${d.phase === 'round1' ? '' : `<p class="muted small">左上から右へ、指名する順に並んでいます（数字が順番。1位は全球団が同時に入札するので、2位の順で並べています）。${d.firstYear ? '最初の年は新球団が最初で、ほかはくじで決めました。' : `2位は下位の球団から、両リーグ交互に指名します（今年は${LEAGUE_NAMES[priorityLeague(d)]}が先）。`}巡ごとに、順番が逆になります。</p>`}`, { open: d.phase === 'done', note: `${roundName(at)}・全球団の指名` })
     + `${d.log.length ? fold('draftLog', '指名の経過', `<div class="small">${d.log.map((l) => `<div>${esc(l)}</div>`).join('')}</div>`, { note: `${d.log.length}件` }) : ''}`;
   el.innerHTML = `
     ${tabs}

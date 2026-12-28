@@ -4,6 +4,7 @@ import { runPostseason } from '../src/core/season/postseason';
 import { advanceDays, createWorld } from '../src/core/season/advance';
 import { standingsTable } from '../src/core/season/standings';
 import type { World } from '../src/core/season/types';
+import { boardHtml, boardTeams, resultCells } from '../src/ui/draftBoard';
 import { playDraft } from './helpers';
 
 const world = (seed: number, counts: [number, number], year = 2027): World => {
@@ -50,5 +51,29 @@ describe('ドラフトの順番', () => {
     expect(shown).toEqual(w.draft!.picks.filter((x) => x.ikusei || x.round > 1).map((x) => [x.teamId, x.playerId, x.ikusei, x.round]));
     expect(evs.some((e) => e.playerId == null)).toBe(true);
     expect(takeDraftEvents(w)).toHaveLength(0);
+  });
+
+  it('指名ボードの枠は、どの巡でも指名した順に並ぶ。1位は2位の順で、入札とくじもその順', () => {
+    for (const first of [false, true]) {
+      const w = first ? createWorld(4, { teamCounts: [6, 6], games: 40, interleague: { mode: 'none', games: 0 }, dh: [true, true], postseason: { teams: [2, 2], advantage: true } }, 2027, 1, true) : world(4, [6, 6]);
+      playDraft(w, 5, 2);
+      const d = w.draft!;
+      const evs = takeDraftEvents(w);
+      for (const r of [2, 3, 4, 5].map((round) => ({ round, ikusei: false })).concat([1, 2].map((round) => ({ round, ikusei: true })))) {
+        const at = boardTeams(w, d, r);
+        expect(new Set(at).size).toBe(12);
+        const picked = evs.filter((e) => e.kind === 'pick' && e.round === r.round && e.ikusei === r.ikusei).map((e) => (e.kind === 'pick' ? e.teamId : 0));
+        expect(picked).toEqual(at.filter((id) => picked.includes(id)));
+        const shown = [...boardHtml(w, r, resultCells(w, r)).matchAll(/data-db="(\d+)"[\s\S]*?<i>(\d+)<\/i>/g)].map((m) => [Number(m[1]), Number(m[2])]);
+        expect(shown).toEqual(at.map((id, i) => [id, i + 1]));
+      }
+      const top = boardTeams(w, d, { round: 1, ikusei: false });
+      expect(top).toEqual(d.order);
+      if (first) expect(top[0]).toBe(w.userTeamId);
+      for (const e of evs) if (e.kind === 'bids' || e.kind === 'lottery') {
+        const ids = e.kind === 'bids' ? e.bids.map((b) => b.teamId) : e.teams;
+        expect(ids).toEqual(top.filter((id) => ids.includes(id)));
+      }
+    }
   });
 });
