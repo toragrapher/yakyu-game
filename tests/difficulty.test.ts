@@ -96,16 +96,17 @@ describe('金銭トレード', () => {
     expect(why.some((x) => x?.includes('金銭だけでは'))).toBe(true);
   });
 
-  it('主力を金銭だけで譲る話は、めったに来ない。来るのは控えで、力に見合った額になる', () => {
+  // 300回を一度に行うと、公開のときの遅い機械で時間切れになるので、同じ世界の続きとして100回ずつに分ける
+  describe('主力を金銭だけで譲る話は、めったに来ない。来るのは控えで、力に見合った額になる', () => {
     const w = createWorld(6, cfg(), 2027);
     const others = w.teams.filter((t) => t.id !== w.userTeamId);
     const list = others.flatMap((t) => rosterOf(w, t.id)).filter((p) => !p.foreign && overall(p) >= 60);
     w.offseason = { year: 2027, phase: 'roster', contracts: {}, forSale: list.map((p) => p.id) } as unknown as World['offseason'];
-    for (const p of corePlayers(w, 2)) expect(isBigName(w, p)).toBe(true);
     const rng = new Rng(8);
     let any = 0;
     let big = 0;
-    for (let i = 0; i < 300; i++) {
+    it('主力は目玉の選手として扱う', () => { for (const p of corePlayers(w, 2)) expect(isBigName(w, p)).toBe(true); });
+    for (const part of [1, 2, 3]) it(`金銭は力に見合った額（100回ずつ・${part}/3）`, () => { for (let i = 0; i < 100; i++) {
       offseasonTradeOffers(w, rng);
       const o = w.trade!.offers.find((x) => x.sale);
       if (!o) continue;
@@ -114,10 +115,12 @@ describe('金銭トレード', () => {
       expect(o.cash).toBe(salePrice(p));
       if (isKeyPlayer(w, p)) big++;
       if (overall(p) >= STAR_OVERALL + 5) expect(o.cash).toBeGreaterThan(20000);
-    }
-    expect(any).toBeGreaterThan(45);
-    expect(any).toBeLessThan(110);
-    expect(big).toBeLessThan(16);
+    } });
+    it('300回のうち、話が来る回数と、主力が出る回数', () => {
+      expect(any).toBeGreaterThan(45);
+      expect(any).toBeLessThan(110);
+      expect(big).toBeLessThan(16);
+    });
   });
 });
 
