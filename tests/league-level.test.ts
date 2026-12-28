@@ -46,11 +46,12 @@ describe('リーグの水準', () => {
     const [a, b] = [world(2), world(2)];
     raise(b, 7);
     // 前の年の水準のまま（補正が足りない）なら、本塁打と盗塁が大きく増える
-    const [base, raw] = [play(a), play(b)];
+    // 試合が少ないと、盗塁の数は偶然だけで5%ほど動く
+    const [base, raw] = [play(a, 3000), play(b, 3000)];
     expect(raw.hr).toBeGreaterThan(base.hr * 1.15);
     expect(raw.sb).toBeGreaterThan(base.sb * 1.15);
     setLeagueLevel(b);
-    const now = play(b);
+    const now = play(b, 3000);
     for (const k of ['runs', 'hr', 'sb'] as const) expect(Math.abs(now[k] / base[k] - 1)).toBeLessThan(0.04);
   });
 

@@ -1,7 +1,8 @@
 // 補強の「自由契約交渉」：候補の一覧、1人ずつの交渉、まとめて条件を出す
 import { BULK_CUTS } from '../config/freeAgents';
 import { OPENING_MIN, ROSTER_LIMIT } from '../config/league';
-import { compareSeen } from '../core/candidateSort';
+import { seenSort, then, type Cmp } from '../core/playerSort';
+import { abilityItems, sorter } from './sortBar';
 import { availableFunds } from '../core/finance';
 import { freeIkuseiChance, interest, lastSalary } from '../core/freeAgents';
 import { fullName, POS_LABEL, ROLE_LABEL } from '../core/labels';
@@ -26,7 +27,6 @@ import { reportAbilities } from './report';
 
 type Filter = 'all' | 'P' | 'C' | 'IF' | 'OF' | 'talk' | 'abroad';
 let filter: Filter = 'all';
-let sort: 'now' | 'cheap' | 'quiet' | 'age' = 'now';
 let shown = 30;
 let cut = 0;
 let ikusei = false;
@@ -55,7 +55,13 @@ export function renderFreeTab(w: World): string {
   if (filter === 'abroad' && !all.some((p) => returneeOf(w, p.id))) filter = 'all';
   for (const id of [...chosen]) if (!all.some((p) => p.id === id && pickable(w, p))) chosen.delete(id);
   const rows = all.filter((p) => filter === 'all' || (filter === 'talk' ? inTalk(w, p) : filter === 'abroad' ? !!returneeOf(w, p.id) : groupOf(p) === filter)).map((p) => ({ p, rep: rivalReport(w, p), wish: mid(wishView(w, p.id).salary), n: interest(w, p) }));
-  rows.sort((a, b) => (sort === 'cheap' ? a.wish - b.wish : sort === 'quiet' ? a.n - b.n : sort === 'age' ? a.p.age - b.p.age : 0) || compareSeen(a.rep, b.rep));
+  type Row = (typeof rows)[number];
+  const by = (f: Cmp<Row>) => then<Row>(f, seenSort.now);
+  const order = sorter<Row>('free', [
+    ['now', '即戦力の高い順', seenSort.now], ['pot', '将来性の高い順', seenSort.pot], ['cheap', '希望額の安い順', by((a, b) => a.wish - b.wish)], ['quiet', 'ほかの球団の関心が少ない順', by((a, b) => a.n - b.n)], ['hot', 'ほかの球団の関心が多い順', by((a, b) => b.n - a.n)],
+    ['last', '今年の年俸の高い順（実績）', by((a, b) => lastSalary(w, b.p) - lastSalary(w, a.p))], ['young', '若い順', by(seenSort.young)], ['pos', 'ポジション順', by(seenSort.pos)],
+    ...abilityItems<Row>((k) => by(seenSort.ability(k)), filter === 'P' ? 'P' : filter === 'C' || filter === 'IF' || filter === 'OF' ? 'F' : 'all'),
+  ]);
   const back = all.some((p) => returneeOf(w, p.id));
   const counts = openingCounts(w);
   const short = openingShortfall(w).length > 0;
@@ -79,9 +85,8 @@ export function renderFreeTab(w: World): string {
       <p class="small">年俸の合計 <b>${moneyLabel(total)}</b>（1年契約・契約金なし）</p>
       <div class="row"><button id="fr-bulk" ${chosen.size ? '' : 'disabled'}>この条件を出す</button><button class="sub" id="fr-clear" ${chosen.size ? '' : 'disabled'}>選び直す</button></div></div>`}
     ${seg('filter', filter, [['all', '全員'], ['P', '投'], ['C', '捕'], ['IF', '内'], ['OF', '外'], ['talk', '交渉'], ...(back ? [['abroad', '海外'] as [Filter, string]] : [])])}
-    ${seg('sort', sort, [['now', '能力順'], ['cheap', '安い順'], ['quiet', '関心少なめ'], ['age', '若い順']])}
-    <p class="muted small">能力順は「即」のランク、安い順は希望額で並べます。同じ選手どうしは、能力の高い順です。</p>
-    <div class="card">${rows.slice(0, shown).map(({ p, n, rep }) => {
+    ${order.html}
+    <div class="card">${order.sort(rows).slice(0, shown).map(({ p, n, rep }) => {
       const can = !last && pickable(w, p);
       const ch = freeIkuseiChance(w, p);
       return `<div class="prow ng-row">${last ? '' : `<input type="checkbox" class="tr-pick" data-fr-pick="${p.id}" aria-label="${esc(fullName(p))}を選ぶ" ${chosen.has(p.id) ? 'checked' : ''} ${can ? '' : 'disabled'}>`}${faceOf(p)}<div class="grow">
@@ -104,7 +109,6 @@ export function bindFreeTab(el: HTMLElement, w: World): void {
   on('[data-fr-filter]', 'click', (b) => { filter = b.dataset.frFilter as Filter; shown = 30; });
   // 「この選手たちを見る」を押したら、一覧まで動かす
   el.querySelector('.ab-card [data-fr-filter]')?.addEventListener('click', () => document.querySelector('.ab-mark')?.closest('.card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-  on('[data-fr-sort]', 'click', (b) => { sort = b.dataset.frSort as typeof sort; shown = 30; });
   on('[data-fr-pick]', 'change', (b) => { const id = Number(b.dataset.frPick); if (!chosen.delete(id)) chosen.add(id); });
   on('#fr-more', 'click', () => { shown += 30; });
   on('#fr-clear', 'click', () => chosen.clear());

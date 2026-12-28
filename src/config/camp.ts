@@ -40,3 +40,15 @@ export const CAMP_ALL_FACTOR = 0.5;
 export const CAMP_AGE_FACTOR: readonly [number, number][] = [
   [23, 1.2], [27, 1.0], [31, 0.7], [99, 0.4],
 ];
+
+/** キャンプ中のけが：1人あたりの確率、下がる能力の数と幅、開幕に出遅れる日数。けがをした選手は、キャンプで伸びない */
+export const CAMP_HURT = { chance: 0.012, keys: 2, drop: [2, 4] as [number, number], days: [10, 40] as [number, number] } as const;
+/** 調整の失敗：1人あたりの確率と、1つの能力が下がる幅。出遅れはしない */
+export const CAMP_SLUMP = { chance: 0.018, drop: [2, 4] as [number, number] } as const;
+/** 教育リーグの疲れが残った選手の、けがと調整の失敗の起きやすさの倍率 */
+export const CAMP_TIRED_RISK = 2;
+/** けがと調整の失敗の理由 */
+export const CAMP_REASONS = {
+  hurt: { bat: ['走り込みで太ももを痛め', '守備練習で足首をひねり', '打ち込みで手首を痛め'], pitch: ['投げ込みで肩を痛め', '投げ込みでひじを痛め', '走り込みで腰を痛め'] },
+  slump: { bat: ['打撃フォームを崩し', '体を絞りすぎ', '調整に失敗し'], pitch: ['投球フォームを崩し', '体を絞りすぎ', '調整に失敗し'] },
+} as const;

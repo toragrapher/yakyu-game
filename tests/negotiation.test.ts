@@ -1,3 +1,4 @@
+import { answerAbroad, openAsks } from '../src/core/overseas';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { PROMISE_FINE } from '../src/config/deal';
 import { buyout, dealLeft, setDeal } from '../src/core/deal';
@@ -18,6 +19,7 @@ import { playDraft } from './helpers';
 const cfg = () => ({ teamCounts: [6, 6] as [number, number], games: null, interleague: { mode: 'period' as const, games: 18 }, dh: [true, true] as [boolean, boolean], postseason: { teams: [3, 3] as [number, number], advantage: true } });
 const mineOf = (w: World) => w.players.filter((p) => p.teamId === w.userTeamId && !p.retired);
 const agreeAll = (w: World) => {
+  for (const a of openAsks(w)) answerAbroad(w, a.playerId, 'refuse');
   for (const c of Object.values(w.offseason!.contracts)) for (let i = 0; i < 6 && c.status === 'pending'; i++) if ('error' in makeOffer(w, c.playerId, c.wish)) makeOffer(w, c.playerId, c.current);
 };
 

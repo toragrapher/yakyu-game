@@ -1,5 +1,6 @@
 // 打順・守備・投手陣の自動編成（AIと、ユーザーの初期設定に使う）
 import { FIT, ROLE_FIT } from '../../config/balance';
+import { PRIORITY_PLAY } from '../../config/priority';
 import { pitcherOverall } from '../ratings';
 import type { FieldPos, PitcherRole, Player, Tactics, Team } from '../types';
 import type { GameTeam, LineupSlot } from './types';
@@ -83,9 +84,9 @@ function plan(n: number): { full: number; masks: number[]; steps: number[][] } {
 
 /**
  * 野手の中から守備位置を決める。8つの位置（dh なら指名打者も）の組み合わせを全部比べて、合計がいちばんよいものを選ぶ。
- * 本職かサブで守れる選手を優先し、どうしても足りないときだけ、ほかの位置の選手を回す
+ * prefer は、優先して使う選手。本職かサブで守れる選手を優先し、どうしても足りないときだけ、ほかの位置の選手を回す
  */
-export function assignDefense(fielders: Player[], dh = false): { player: Player; pos: FieldPos | 'DH' }[] {
+export function assignDefense(fielders: Player[], dh = false, prefer?: Set<number>): { player: Player; pos: FieldPos | 'DH' }[] {
   const slots: (FieldPos | 'DH')[] = dh && fielders.length > FILL_ORDER.length ? [...FILL_ORDER, 'DH'] : FILL_ORDER;
   const { full, masks, steps } = plan(slots.length);
   // best[mask] ＝ mask の位置を埋めたときの、いちばんよい合計
@@ -94,7 +95,7 @@ export function assignDefense(fielders: Player[], dh = false): { player: Player;
   const choice: Int8Array[] = [];
   for (const p of fielders) {
     const pick = new Int8Array(full + 1).fill(-1);
-    const score = slots.map((pos) => (pos === 'DH' ? offense(p) : valueAt(p, pos) - misfit(p, pos)));
+    const score = slots.map((pos) => (pos === 'DH' ? offense(p) : valueAt(p, pos) - misfit(p, pos)) + (prefer?.has(p.id) ? PRIORITY_PLAY : 0));
     // 大きい mask から見れば、同じ選手を2回使うことがない
     for (let k = masks.length - 1; k >= 0; k--) {
       const mask = masks[k];
@@ -135,8 +136,10 @@ export interface BuildOptions {
   lineup?: { player: Player; pos: LineupSlot['pos'] }[];
   /** 抑えの指定 */
   closer?: Player | null;
-  /** 勝ちパターン（7回・8回）の指定 */
+  /** 勝ちパターン（7回・8回）の指定。足りなければ自動で補う */
   setup?: Player[];
+  /** 優先して使う選手（自動で組むとき） */
+  prefer?: Set<number>;
 }
 
 /** 選手一覧から1試合の編成を自動で作る */
@@ -156,7 +159,7 @@ export function buildGameTeam(team: Team, players: Player[], opts: BuildOptions)
     }
     for (const s of lineup) used.add(s.player.id);
   } else {
-    const hitters: { player: Player; pos: LineupSlot['pos'] }[] = assignDefense(fielders, opts.dh);
+    const hitters: { player: Player; pos: LineupSlot['pos'] }[] = assignDefense(fielders, opts.dh, opts.prefer);
     for (const h of hitters) used.add(h.player.id);
     if (!opts.dh) hitters.push({ player: starter, pos: 'P' });
     lineup = battingOrder(hitters);
@@ -165,13 +168,13 @@ export function buildGameTeam(team: Team, players: Player[], opts: BuildOptions)
 
   const relievers = pitchers.filter((p) => p.id !== starter.id && p.role !== 'SP').sort((a, b) => pOverall(b) - pOverall(a));
   const inPen = (p: Player | null | undefined) => !!p && pitchers.includes(p) && p.id !== starter.id;
-  const closer = opts.closer !== undefined && inPen(opts.closer) ? opts.closer! : (relievers.find((p) => p.role === 'CL') ?? relievers.slice().sort((a, b) => pOverall(b) - roleDrop(b, 'CL') - (pOverall(a) - roleDrop(a, 'CL')))[0] ?? null);
+  const closer = opts.closer !== undefined && inPen(opts.closer) ? opts.closer! : (relievers.find((p) => p.role === 'CL') ?? relievers.slice().sort((a, b) => pOverall(b) - roleDrop(b, 'CL') - (pOverall(a) - roleDrop(a, 'CL')))[0] ?? starters.find((p) => p.id !== starter.id) ?? null);
   const rest = relievers.filter((p) => p !== closer);
   const setupPick = (opts.setup ?? []).filter((p) => inPen(p) && p !== closer);
-  const setup = setupPick.length > 0 ? setupPick.slice(0, 2) : rest.slice(0, 2);
+  // 先発以外の先発投手は、中継ぎが足りないときだけ勝ちパターンに入れる
+  const otherStarters = starters.filter((p) => p.id !== starter.id && p !== closer);
+  const setup = [...setupPick, ...[...rest, ...otherStarters].filter((p) => !setupPick.includes(p))].slice(0, 2);
   const bullpen = rest.filter((p) => !setup.includes(p));
-  // 先発以外の先発投手も、ロングリリーフとして最後に置く
-  const otherStarters = starters.filter((p) => p.id !== starter.id);
   return {
     team,
     lineup,
@@ -179,7 +182,8 @@ export function buildGameTeam(team: Team, players: Player[], opts: BuildOptions)
     starter,
     setup,
     closer,
-    bullpen: [...bullpen, ...otherStarters],
+    // 先発以外の先発投手も、ロングリリーフとして最後に置く
+    bullpen: [...bullpen, ...otherStarters.filter((p) => !setup.includes(p))],
     tactics: opts.tactics ?? { offense: 'normal', pitching: 'normal' },
   };
 }

@@ -1,4 +1,4 @@
-// ロッカールーム：野手・投手の一軍（左）と二軍（右）を並べ、長押しで動かすか、押して選んで入れ替える。
+// ロッカールーム（方針とチーム分析のタブもある）：野手・投手の一軍（左）と二軍（右）を並べ、長押しで動かすか、押して選んで入れ替える。
 // 入れ替えは仮の状態で、「確定」を押すまで反映しない。「リセット」で最後に確定した状態に戻す。
 import { faceOf } from './face';
 import { PROMISE_FINE } from '../config/deal';
@@ -7,13 +7,15 @@ import type { World } from '../core/season/types';
 import { moneyLabel } from './money';
 import { FIRST_TEAM_SIZE } from '../config/league';
 import { todayOf } from '../core/draft';
-import { fullName, POS_LABEL, ROLE_LABEL } from '../core/labels';
+import { fullName, POS_LABEL, ROLE_LABEL, shortName } from '../core/labels';
 import {
   brokenPromises,
   benchOf, commitLocker, farmOf, lockerProblem, openLocker, reliefOf, resetToAuto, setLineupPos, swapSlots,
   type LockerState, type Slot,
 } from '../core/locker';
+import { ownSort } from '../core/playerSort';
 import { overall, potentialOverall } from '../core/ratings';
+import { abilityItems, sorter } from './sortBar';
 import { avg, era, holdPoints, ipLabel, ops, rate3 } from '../core/season/stats';
 import type { LineupPos } from '../core/sim/types';
 import type { OffenseTactic, PitchingTactic, Player } from '../core/types';
@@ -24,16 +26,20 @@ import { OFFENSE_NAME, PITCHING_NAME } from '../config/tactics';
 import { fitMark, headCard } from './headCoach';
 import { fitAt, roleFit } from '../core/sim/lineup';
 import { promoteClosed } from '../core/ikusei';
+import { renderAnalysis } from './analysis';
 import { app } from './app';
+import { bindPriority, priorityBox, priorityMark } from './priorityBox';
 import { bindPromote, promoteBox } from './promoteBox';
 import { abilityLine, conditionIcon, esc, fatigueBar, rankBadge } from './common';
 import { attachDnd } from './dnd';
 import { rosterSummary } from './rosterSummary';
 
-let tab: 'fielders' | 'pitchers' | 'tactics' = 'fielders';
+let tab: 'fielders' | 'pitchers' | 'tactics' | 'analysis' = 'fielders';
 /** 押して選んだ場所（もう一つ押すと入れ替え） */
 let selected: string | null = null;
 let message = '';
+/** 自球団の選手（同じ姓を見分けるため。描くたびに入れ直す） */
+let mates: Player[] = [];
 
 const OFFENSE = Object.entries(OFFENSE_NAME) as [OffenseTactic, string][];
 const PITCHING = Object.entries(PITCHING_NAME) as [PitchingTactic, string][];
@@ -90,17 +96,21 @@ function miniAbilities(p: Player): string {
 
 /**
  * 小さなカード（1人1行）。名前の横に年齢と将来性（ランクのみ）。
- * 打順・ローテなどの番号が付く狭いカードは、年齢を2行目に回して名前を見えるようにする
+ * 打順・ローテなどの番号が付く狭いカードは、名前だけで1行を使い、年齢・将来性・疲れを下の行に回す
  */
 function card(p: Player, slot: string, extra = ''): string {
   const role = p.mainPos === 'P' ? ROLE_LABEL[p.role!].slice(0, 2) : POS_LABEL[p.mainPos];
   const narrow = !!extra;
+  // 同じ姓の選手がいるときは、狭いカードでも名の一部を出す
+  const name = shortName(p, mates);
+  const rest = narrow || name !== p.familyName ? '' : `<span class="lk-given">${esc(p.givenName.slice(0, 2))}</span>`;
   const age = `<span class="lk-age">${p.age}歳</span>`;
   const pot = `<span class="lk-pot">将${rankBadge(potentialOverall(p))}</span>`;
   return `<div class="lk-card ${colorClass(p)} ${selected === slot ? 'lk-sel' : ''} ${p.contract === 'ikusei' ? 'lk-ikusei' : ''} ${p.injury ? 'lk-hurt' : ''}" data-slot="${slot}" data-drag>
     ${extra}
-    <div class="lk-main"><div class="lk-name"><span class="lk-nm"><span class="lk-fam">${esc(p.familyName)}</span>${narrow ? '' : `<span class="lk-given">${esc(p.givenName.slice(0, 2))}</span>`}</span>${narrow ? '' : age}${pot}</div>
-    <div class="lk-sub">${p.foreign ? '<span class="fgn">助</span>' : ''}${narrow ? age : role} <b>${Math.round(overall(p))}</b> ${p.injury ? `<span class="inj">故障 ${p.injury.days}日</span>` : `${conditionIcon(p)} ${fatigueBar(p)}`}</div></div>
+    <div class="lk-main"><div class="lk-name"><span class="lk-nm"><span class="lk-fam">${esc(name)}</span>${rest}</span>${narrow ? '' : age + pot}</div>
+    <div class="lk-sub">${narrow ? '' : priorityMark(app.world!, p)}${p.foreign ? '<span class="fgn">助</span>' : ''}${narrow ? age : role} <b>${Math.round(overall(p))}</b> ${p.injury ? `<span class="inj">故障 ${p.injury.days}日</span>` : `${conditionIcon(p)}${narrow ? '' : ` ${fatigueBar(p)}`}`}</div>
+    ${narrow ? `<div class="lk-sub lk-low">${priorityMark(app.world!, p)}${pot}${p.injury ? '' : fatigueBar(p)}</div>` : ''}</div>
     ${miniAbilities(p)}
   </div>`;
 }
@@ -132,14 +142,20 @@ export function renderLocker(el: HTMLElement): void {
   const w = app.world!;
   const L = locker();
   const pp = (id: number) => w.players.find((p) => p.id === id)!;
-  // 二軍と控えは、総合の高い順に並べる
-  const strong = (a: Player, b: Player) => overall(b) - overall(a) || a.age - b.age;
-  const farm = farmOf(w, L).map(pp).sort(strong);
+  mates = w.players.filter((p) => p.teamId === w.userTeamId && !p.retired);
+  // 二軍・控え・中継ぎの並べ方
+  const O = ownSort(w);
+  const order = sorter<Player>('locker', [
+    ['strong', '総合の高い順', O.strong], ['pot', '将来性の高い順', O.pot], ['hot', '調子のよい順', O.hot], ['tired', '疲れている順', O.tired], ['form', '今年の活躍順', O.form], ['young', '若い順', O.young], ['pos', 'ポジション順', O.pos],
+    ...abilityItems(O.ability, tab === 'pitchers' ? 'P' : 'F'),
+  ]);
+  const farm = order.sort(farmOf(w, L).map(pp));
   const firstPs = L.first.map(pp);
   const problem = lockerProblem(w, L);
 
   let body = '';
-  if (tab === 'tactics') {
+  if (tab === 'analysis') body = '<div id="lk-analysis"></div>';
+  else if (tab === 'tactics') {
     const st = w.season.settings[w.userTeamId];
     body = `${headCard(w)}<div class="card">
       <label>攻撃の方針<br><select id="off" class="wide">${OFFENSE.map(([v, l]) => `<option value="${v}" ${v === st.tactics.offense ? 'selected' : ''}>${l}${fitMark(w, v)}</option>`).join('')}</select></label>
@@ -148,7 +164,7 @@ export function renderLocker(el: HTMLElement): void {
       <p class="muted small">方針はすぐに反映されます（確定は不要です）。</p>
     </div>`;
   } else if (tab === 'fielders') {
-    const bench = benchOf(w, L).map(pp).sort(strong);
+    const bench = order.sort(benchOf(w, L).map(pp));
     const farmF = farm.filter((p) => p.mainPos !== 'P');
     body = `<div class="lk-cols">
       <div>
@@ -171,7 +187,7 @@ export function renderLocker(el: HTMLElement): void {
       </div>
     </div>`;
   } else {
-    const relief = reliefOf(w, L).map(pp).sort(strong);
+    const relief = order.sort(reliefOf(w, L).map(pp));
     const farmP = farm.filter((p) => p.mainPos === 'P');
     body = `<div class="lk-cols">
       <div>
@@ -202,15 +218,15 @@ export function renderLocker(el: HTMLElement): void {
     const id = playerOf(L, slot);
     if (id != null) {
       const p = pp(id);
-      detail = `<div class="card small lk-detail"><div class="face-row">${faceOf(p, 88)}<div class="grow"><b>${esc(fullName(p))}</b> ${p.age}歳 ${p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos]}${dealLabel(w, p) ? `<div class="small">契約：<b>${dealLabel(w, p)}</b></div>` : ''}<div class="abil">${abilityLine(p)}</div><div>${statShort(p) || '<span class="muted">一軍の成績なし</span>'}</div>${p.injury ? `<div class="lose">${esc(p.injury.name)}で離脱中（復帰まで約${p.injury.days}日）</div>` : ''}</div></div>${promoteBox(w, p)}<div class="row"><span class="muted grow">${p.contract === 'ikusei' ? '育成選手は、二軍の試合にだけ出られます。' : '入れ替える相手を押すか、長押しして重ねてください。'}</span><button class="sub" data-player="${p.id}">選手のページ</button></div></div>`;
+      detail = `<div class="card small lk-detail"><div class="face-row">${faceOf(p, 88)}<div class="grow"><b>${esc(fullName(p))}</b> ${p.age}歳 ${p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos]}${dealLabel(w, p) ? `<div class="small">契約：<b>${dealLabel(w, p)}</b></div>` : ''}<div class="abil">${abilityLine(p)}</div><div>${statShort(p) || '<span class="muted">一軍の成績なし</span>'}</div>${p.injury ? `<div class="lose">${esc(p.injury.name)}で離脱中（復帰まで約${p.injury.days}日）</div>` : ''}</div></div>${promoteBox(w, p)}${priorityBox(w, p)}<div class="row"><span class="muted grow">${p.contract === 'ikusei' ? '育成選手は、二軍の試合にだけ出られます。' : '入れ替える相手を押すか、長押しして重ねてください。'}</span><button class="sub" data-player="${p.id}">選手のページ</button></div></div>`;
     }
   }
 
   const st = w.season.settings[w.userTeamId];
   el.innerHTML = `
     <h1>ロッカールーム</h1>
-    <div class="seg"><button class="${tab === 'fielders' ? 'on' : ''}" data-tab="fielders">野手</button><button class="${tab === 'pitchers' ? 'on' : ''}" data-tab="pitchers">投手</button><button class="${tab === 'tactics' ? 'on' : ''}" data-tab="tactics">方針</button></div>
-    ${tab !== 'tactics' ? `
+    <div class="seg"><button class="${tab === 'fielders' ? 'on' : ''}" data-tab="fielders">野手</button><button class="${tab === 'pitchers' ? 'on' : ''}" data-tab="pitchers">投手</button><button class="${tab === 'tactics' ? 'on' : ''}" data-tab="tactics">方針</button><button class="${tab === 'analysis' ? 'on' : ''}" data-tab="analysis">分析</button></div>
+    ${tab === 'fielders' || tab === 'pitchers' ? `
     ${rosterSummary(w)}
     <div class="card lk-bar">
       <div class="small">一軍 <b>${firstPs.length}</b>/${FIRST_TEAM_SIZE}人（投手${firstPs.filter((p) => p.mainPos === 'P').length}・野手${firstPs.filter((p) => p.mainPos !== 'P').length}）
@@ -225,8 +241,11 @@ export function renderLocker(el: HTMLElement): void {
       <label class="small" style="display:block;margin-top:6px"><input type="checkbox" id="auto-roster" ${st.autoRoster ? 'checked' : ''}> 一軍・二軍の入れ替えを自動で行う（週1回）</label>
     </div>
     ${detail}
-    <p class="muted small">長押しして持ち上げ、入れ替えたい選手や枠の上で離します。押して選んでから、相手を押しても入れ替わります。<b>長押しして動かさずに離すと、選手のページが開きます。</b>守備位置や番号が<span class="mis-so">黄</span>なら不慣れ、<span class="mis-ng">赤</span>なら不向きで、その試合の能力が下がります。</p>` : ''}
+    <p class="muted small">長押しして持ち上げ、入れ替えたい選手や枠の上で離します。押して選んでから、相手を押しても入れ替わります。<b>長押しして動かさずに離すと、選手のページが開きます。</b>守備位置や番号が<span class="mis-so">黄</span>なら不慣れ、<span class="mis-ng">赤</span>なら不向きで、その試合の能力が下がります。${tab === 'pitchers' ? '先発・セットアッパー・守護神の空いた枠は、確定すると自動で埋まります。けがや降格で空いたときも同じです。' : ''}<span class="pri">優</span>は、優先して使う選手です。</p>${order.html}` : ''}
     ${body}`;
+
+  const analysis = el.querySelector<HTMLElement>('#lk-analysis');
+  if (analysis) renderAnalysis(analysis);
 
   // ---- 操作 ----
   const after = () => app.refresh();
@@ -255,6 +274,7 @@ export function renderLocker(el: HTMLElement): void {
     after();
   };
   bindPromote(el, w, () => { selected = null; after(); });
+  bindPriority(el, w, after);
   const ikuseiAt = (slot: string) => { const id = slot.startsWith('area') ? null : playerOf(L, parseSlot(slot)); return id != null && pp(id).contract === 'ikusei'; };
   attachDnd(el, {
     onDrop: doSwap,

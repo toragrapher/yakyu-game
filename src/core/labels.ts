@@ -34,3 +34,12 @@ export function salaryLabel(man: number): string {
   if (oku > 0) return rest > 0 ? `${oku}億${rest.toLocaleString()}万円` : `${oku}億円`;
   return `${rest.toLocaleString()}万円`;
 }
+
+/** 姓だけの短い名前。others の中に同じ姓の選手がいれば、見分けられるところまで名を足す（佐藤翔、佐藤翔太） */
+export function shortName(p: Player, others: readonly Player[]): string {
+  const same = others.filter((x) => x.id !== p.id && x.familyName === p.familyName);
+  if (!same.length) return p.familyName;
+  let n = 1;
+  while (n < p.givenName.length && same.some((x) => x.givenName.slice(0, n) === p.givenName.slice(0, n))) n++;
+  return p.familyName + p.givenName.slice(0, n);
+}

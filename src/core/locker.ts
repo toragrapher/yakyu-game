@@ -1,8 +1,9 @@
 // ロッカールーム：一軍・二軍の入れ替えと、打順・投手の役割を「仮」に動かし、確定でまとめて反映する
 import { FIRST_TEAM_SIZE, FOREIGN_FIRST_TEAM_LIMIT, ROTATION_SIZE } from '../config/league';
 import { breakPromise, promised } from './deal';
-import { rotationOf } from './season/gameTeam';
+import { prioritySet } from './priority';
 import { lineupProblem } from './season/lineupCheck';
+import { pitchingPlan, SETUP_SIZE, type PitchingSetting } from './season/pitchingPlan';
 import { demote, promote } from './season/roster';
 import type { World } from './season/types';
 import { buildGameTeam } from './sim/lineup';
@@ -23,6 +24,10 @@ export interface LockerState {
   /** 手で動かした（確定すると手動の設定になる） */
   lineupManual: boolean;
   pitchManual: boolean;
+  /** 投手の枠を動かしたか（動かしていなければ、確定しても元の設定を変えない） */
+  pitchChanged: boolean;
+  /** 先発・勝ちパターン・抑えから、手で外した投手（空きを自動で埋めるとき、後回しにする） */
+  dropped: number[];
   dirty: boolean;
 }
 
@@ -44,23 +49,17 @@ const isP = (p: Player) => p.mainPos === 'P';
 function autoLineup(w: World, teamId: number, first: number[]): LockerState['lineup'] {
   const team = w.teams.find((t) => t.id === teamId)!;
   const players = first.map((id) => pById(w, id));
-  const gt = buildGameTeam(team, players, { dh: true });
+  const gt = buildGameTeam(team, players, { dh: true, prefer: prioritySet(w, teamId) });
   return gt.lineup.map((s) => ({ playerId: s.player.id, pos: s.pos }));
 }
 
-/** 自動で組んだ場合の先発・勝ちパターン・抑え */
-function autoPitching(w: World, teamId: number, first: number[]): Pick<LockerState, 'rotation' | 'setup' | 'closer'> {
-  const team = w.teams.find((t) => t.id === teamId)!;
-  const players = first.map((id) => pById(w, id));
-  // 'farm' を指定すると、設定を見ずに自動で組む
-  const rot = rotationOf(w, teamId, 'farm', players);
-  const others = players.filter((p) => isP(p) && !rot.includes(p));
-  const gt = buildGameTeam(team, [...players.filter((p) => !isP(p)), rot[0] ?? others[0], ...others], { dh: true, starter: rot[0] ?? others[0] });
-  const rotation: (number | null)[] = rot.map((p) => p.id);
-  while (rotation.length < ROTATION_SIZE) rotation.push(null);
-  const setup: (number | null)[] = gt.setup.map((p) => p.id);
-  while (setup.length < 2) setup.push(null);
-  return { rotation: rotation.slice(0, ROTATION_SIZE), setup: setup.slice(0, 2), closer: gt.closer?.id ?? null };
+/** 先発・勝ちパターン・抑え。set の枠は守り、空いた枠は自動で埋める */
+function fillPitching(w: World, teamId: number, first: number[], set: PitchingSetting | null, dropped: number[] = []): Pick<LockerState, 'rotation' | 'setup' | 'closer'> {
+  const all = first.map((id) => pById(w, id)).filter(isP);
+  const fit = all.filter((p) => !p.injury);
+  const plan = pitchingPlan(w, teamId, fit.length >= 10 ? fit : all, set, new Set(dropped));
+  const pad = (ps: Player[], n: number): (number | null)[] => Array.from({ length: n }, (_, i) => ps[i]?.id ?? null);
+  return { rotation: pad(plan.rotation, ROTATION_SIZE), setup: pad(plan.setup, SETUP_SIZE), closer: plan.closer?.id ?? null };
 }
 
 /** 今の状態からロッカールームを開く */
@@ -68,27 +67,17 @@ export function openLocker(w: World, teamId = w.userTeamId): LockerState {
   const s = w.season;
   const first = [...(s.firstTeam[teamId] ?? [])];
   const st = s.settings[teamId];
-  const reg = new Set(first);
   const lineupOk = st.lineup && !lineupProblem(st.lineup, new Set(first.filter((id) => !isP(pById(w, id)))));
   const lineup = lineupOk ? st.lineup!.map((x) => ({ ...x })) : autoLineup(w, teamId, first);
-  const auto = autoPitching(w, teamId, first);
-  const keep = (id: number | null) => (id != null && reg.has(id) ? id : null);
-  let rotation = auto.rotation;
-  if (st.rotation) {
-    rotation = st.rotation.map(keep);
-    while (rotation.length < ROTATION_SIZE) rotation.push(null);
-  }
-  const setup = st.setup ? [keep(st.setup[0] ?? null), keep(st.setup[1] ?? null)] : auto.setup;
-  const closer = st.closer != null ? keep(st.closer) : auto.closer;
   return {
     teamId,
     first,
     lineup,
-    rotation: rotation.slice(0, ROTATION_SIZE),
-    setup,
-    closer,
+    ...fillPitching(w, teamId, first, st),
     lineupManual: !!lineupOk,
     pitchManual: !!(st.rotation || st.setup || st.closer != null),
+    pitchChanged: false,
+    dropped: [],
     dirty: false,
   };
 }
@@ -185,6 +174,14 @@ export function swapSlots(w: World, L: LockerState, a: Slot, b: Slot, date: stri
     L.dirty = true;
     return null;
   }
+  // 先発・勝ちパターン・抑えから中継ぎへ移した投手を覚えておく
+  const role = (x: Slot) => x.k === 'rot' || x.k === 'setup' || x.k === 'closer';
+  const relief = (x: Slot) => x.k === 'relief' || (x.k === 'area' && x.name === 'relief');
+  for (const [id, from, to] of [[ida, a, b], [idb, b, a]] as const) {
+    if (id == null) continue;
+    if (role(from) && relief(to)) L.dropped.push(id);
+    else if (role(to)) L.dropped = L.dropped.filter((x) => x !== id);
+  }
   if (ida != null) detach(L, ida);
   if (idb != null) detach(L, idb);
   // 一軍の登録人数は、確定のときにまとめて確かめる
@@ -193,7 +190,7 @@ export function swapSlots(w: World, L: LockerState, a: Slot, b: Slot, date: stri
   for (const s of [a, b]) {
     const k = placeKind(s);
     if (k === 'fielder' || (k === 'farm' && [ida, idb].some((id) => id != null && !isP(pById(w, id))))) L.lineupManual = true;
-    if (k === 'pitcher' || (k === 'farm' && [ida, idb].some((id) => id != null && isP(pById(w, id))))) L.pitchManual = true;
+    if (k === 'pitcher' || (k === 'farm' && [ida, idb].some((id) => id != null && isP(pById(w, id))))) { L.pitchManual = true; L.pitchChanged = true; }
   }
   // 一軍から外れた選手がスタメン・役割に残らないように
   for (const id of [ida, idb]) if (id != null && !L.first.includes(id)) detach(L, id);
@@ -214,8 +211,10 @@ export function resetToAuto(w: World, L: LockerState, part: 'lineup' | 'pitching
     L.lineup = autoLineup(w, L.teamId, L.first);
     L.lineupManual = false;
   } else {
-    Object.assign(L, autoPitching(w, L.teamId, L.first));
+    Object.assign(L, fillPitching(w, L.teamId, L.first, null));
     L.pitchManual = false;
+    L.pitchChanged = true;
+    L.dropped = [];
   }
   L.dirty = true;
 }
@@ -234,7 +233,6 @@ export function lockerProblem(w: World, L: LockerState): string | null {
     const prob = lineupProblem(L.lineup as { playerId: number; pos: LineupPos }[], new Set(ps.filter((p) => !isP(p)).map((p) => p.id)));
     if (prob) return `スタメン：${prob}`;
   }
-  if (L.pitchManual && L.rotation.filter((x) => x != null).length < 4) return '先発ローテは4人以上にしてください';
   return null;
 }
 
@@ -255,14 +253,18 @@ export function commitLocker(w: World, L: LockerState, date: string): string | n
   for (const id of after) if (!before.has(id)) promote(w, pById(w, id));
   const st = w.season.settings[L.teamId];
   st.lineup = L.lineupManual ? L.lineup.map((x) => ({ playerId: x.playerId!, pos: x.pos })) : null;
-  if (L.pitchManual) {
-    st.rotation = L.rotation.filter((x): x is number => x != null);
-    st.setup = L.setup.filter((x): x is number => x != null);
-    st.closer = L.closer;
-  } else {
-    st.rotation = null;
-    st.setup = null;
-    st.closer = null;
+  if (L.pitchChanged) {
+    if (L.pitchManual) {
+      // 空いている枠は、ここで自動で埋める
+      const f = fillPitching(w, L.teamId, L.first, L, L.dropped);
+      st.rotation = f.rotation.filter((x): x is number => x != null);
+      st.setup = f.setup.filter((x): x is number => x != null);
+      st.closer = f.closer;
+    } else {
+      st.rotation = null;
+      st.setup = null;
+      st.closer = null;
+    }
   }
   L.dirty = false;
   return null;

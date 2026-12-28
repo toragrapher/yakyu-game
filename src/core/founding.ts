@@ -18,7 +18,7 @@ import { Rng } from './rng';
 import { salaryFor } from './salary';
 import { newSeason } from './season/advance';
 import { startFirstYear } from './offseason/offseason';
-import { ensureDraftCandidates } from './draft';
+import { ensureDraftCandidates, temperRookie } from './draft';
 import { initClub } from './facilities';
 import { initCoaches } from './training';
 import { refreshFame } from './fame';
@@ -140,6 +140,7 @@ function makeFreeAgents(f: Founding, rng: Rng, names: NameRegistry, count: numbe
     const p = generatePlayer(rng, names, f.nextPlayerId++, { pos: pick.pos, role: pick.role, teamId: null, age: rng.int(age[0], age[1]), capShift });
     if (rookie) {
       // 新人はプロ1年目。経歴は年齢から（高校18歳・大学22歳・社会人それ以外）
+      temperRookie(p, rng);
       p.proYears = 0;
       p.career = p.age <= 18 ? 'highSchool' : p.age === 22 ? 'college' : p.age < 22 ? 'highSchool' : 'industrial';
       p.salary = salaryFor(p);

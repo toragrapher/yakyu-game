@@ -40,7 +40,7 @@ import { refreshInterest, weeklyFree } from '../freeAgents';
 import type { ContractTalk, OffseasonState, Terms, World } from '../season/types';
 import type { MainPos, Player, PitcherRole } from '../types';
 import { computeAwards } from './awards';
-import { applyCamp, chooseAiCamp } from './camp';
+import { applyCamp, chooseAiCamp, openAfterCamp, type CampTrouble } from './camp';
 import { computeWish, minOffer, usage } from './contract';
 import { applyGrowth } from './growth';
 import { clubPay } from '../clubs';
@@ -60,7 +60,7 @@ import { refreshCoachPool, resetTrainingYear } from '../training';
 import { offer } from './contract';
 import { fanPenalty, yearEndFans } from '../gate';
 import { hasDivisions, qualifiers } from '../season/divisions';
-import { applyAutumnTired, runAutumn } from '../autumn';
+import { runAutumn } from '../autumn';
 import { closeReturnees, openAsks, openOverseas, returneeOf, yearOverseas } from '../overseas';
 
 function withRng<T>(w: World, fn: (rng: Rng) => T): T {
@@ -489,12 +489,13 @@ export function finishRoster(w: World): string | null {
 /** キャンプを行い、翌年のシーズンを始める */
 export function finishCamp(w: World, userSiteId: string | null): string | null {
   const before = snapshotAbilities(w);
+  const trouble: CampTrouble[] = [];
   const why = withRng(w, (rng) => {
     aiInvest(w, rng);
     for (const t of w.teams) {
       const site = t.id === w.userTeamId ? userSiteId : chooseAiCamp(w, rng, t.id);
       if (site) {
-        const err = applyCamp(w, rng, t.id, site);
+        const err = applyCamp(w, rng, t.id, site, trouble);
         if (err) return err;
       }
     }
@@ -506,6 +507,7 @@ export function finishCamp(w: World, userSiteId: string | null): string | null {
     // 設立のあとに入った選手（ドラフト・自由契約）も含めて、一軍の登録を選び直す
     w.offseason = null;
     w.talks = {};
+    openAfterCamp(w, trouble, w.season.schedule.days[0].date);
     refreshFirstTeams(w);
     careerOpening(w);
     ensureDraftCandidates(w);
@@ -513,7 +515,7 @@ export function finishCamp(w: World, userSiteId: string | null): string | null {
     opening(w);
     return null;
   }
-  startNextSeason(w);
+  startNextSeason(w, trouble);
   opening(w);
   reportAbilityChanges(w, before, w.season.schedule.days[0].date, 'キャンプ');
   return null;
@@ -536,22 +538,21 @@ function opening(w: World): void {
   setOwnerGoals(w);
 }
 
-/** 一軍の登録を、今の選手で選び直す（開幕前だけ）。打順・ローテの設定が一軍にいない選手を指していたら自動に戻す */
+/** 一軍の登録を、今の選手で選び直す（開幕前だけ）。打順の設定が一軍にいない選手を指していたら自動に戻す（投手の空いた枠は、試合のたびに自動で埋まる） */
 function refreshFirstTeams(w: World): void {
   for (const t of w.teams) {
-    const ft = selectFirstTeam(w.players.filter((p) => p.teamId === t.id && !p.retired));
+    const ft = selectFirstTeam(w.players.filter((p) => p.teamId === t.id && !p.retired), w.season.settings[t.id]?.priority);
     const ids = [...ft.rotation, ...ft.relievers, ...ft.fielders].map((p) => p.id);
     w.season.firstTeam[t.id] = ids;
     const reg = new Set(ids);
     for (const p of w.players) if (p.teamId === t.id) p.level = reg.has(p.id) ? 'first' : 'farm';
     const st = w.season.settings[t.id];
     if (st?.lineup && st.lineup.some((x) => !reg.has(x.playerId))) st.lineup = null;
-    if (st?.rotation && st.rotation.some((id) => !reg.has(id))) st.rotation = null;
   }
 }
 
 /** 翌年のシーズンを作る（采配の設定は引き継ぐ） */
-export function startNextSeason(w: World): void {
+export function startNextSeason(w: World, trouble: CampTrouble[] = []): void {
   const year = w.season.year + 1;
   const prevSettings = w.season.settings;
   // 消える選手の通算も残るように、歴代の記録を更新してから片付ける
@@ -567,7 +568,7 @@ export function startNextSeason(w: World): void {
     w.season = newSeason(rng, w.teams, w.players, w.config, year, prevSettings);
   });
   healOffseason(w);
-  applyAutumnTired(w, w.offseason?.autumn?.tired ?? []);
+  openAfterCamp(w, trouble, w.season.schedule.days[0].date);
   resetFacilityYear(w);
   resetTrainingYear(w);
   startAiYear(w);

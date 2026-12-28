@@ -41,11 +41,17 @@ export const TRADE_OFFER_MAX_CASH = 20000;
 
 /** 他球団の選手の能力の幅（ドラフト候補の幅に対する倍率） */
 export const RIVAL_WIDTH = 0.45;
-/** 他球団が年俸を減らすために持ちかける金銭トレード：1年に話が来る確率。金額は選手の価値どおり（最低1,000万円） */
-export const SALE_CHANCE = 0.5;
-/** 中心選手か、総合がこの値以上の選手（大型選手）は、めったに金銭で譲らない。話が来るのは、この確率だけ */
+/** 他球団が年俸を減らすために持ちかける金銭トレード：1年に話が来る確率（控えの選手）。金額は選手の価値どおり（最低1,000万円） */
+export const SALE_CHANCE = 0.25;
+/** 中心選手か、総合がこの値以上の選手（大型選手）は、金銭だけではほぼ譲らない */
 export const STAR_OVERALL = 75;
-export const SALE_STAR_CHANCE = 0.1;
+/**
+ * 主力の話が来る確率（50年に1回ほど）。主力とみなすのは、大型選手、その球団の総合の上位 SALE_REGULARS 人、
+ * 自球団に来れば上位 SALE_MY_TOP 人に入る選手（弱い球団が、金銭だけで急に強くならないように）
+ */
+export const SALE_STAR_CHANCE = 0.02;
+export const SALE_REGULARS = 16;
+export const SALE_MY_TOP = 12;
 /** 移籍した選手の、新しい球団への愛着 */
 export const TRANSFER_ATTACHMENT = 40;
 

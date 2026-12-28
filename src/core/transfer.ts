@@ -10,7 +10,7 @@ import { registerJoin } from './finance';
 import { ensureNumbers } from './numbers';
 import { promised } from './deal';
 import { overall } from './ratings';
-import { foreignOnFirst, rosterValue } from './season/roster';
+import { foreignOnFirst, moveValue } from './season/roster';
 import type { World } from './season/types';
 import type { Player } from './types';
 
@@ -30,7 +30,7 @@ export function pickReplacement(w: World, teamId: number, down: Player, date: st
   const cands = same.length ? same : down.mainPos === 'C' ? [] : free;
   // 二軍に落としてから日の浅い選手は、ほかにいないときだけ上げる
   const ready = cands.filter((p) => !(w.season.recallAfter[p.id] && date < w.season.recallAfter[p.id]));
-  return (ready.length ? ready : cands).sort((a, b) => Number(promised(b)) - Number(promised(a)) || rosterValue(w, b) - rosterValue(w, a))[0];
+  return (ready.length ? ready : cands).sort((a, b) => Number(promised(b)) - Number(promised(a)) || moveValue(w, b) - moveValue(w, a))[0];
 }
 
 /** 選手を移籍させる（複数をまとめて。シーズン中は一軍の穴も埋める） */

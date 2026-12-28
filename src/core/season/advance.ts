@@ -70,7 +70,7 @@ export function newSeason(rng: Rng, teams: Team[], players: Player[], config: Le
   for (const t of teams) {
     standings.first[t.id] = { w: 0, l: 0, t: 0, rs: 0, ra: 0 };
     standings.farm[t.id] = { w: 0, l: 0, t: 0, rs: 0, ra: 0 };
-    const ft = selectFirstTeam(players.filter((p) => p.teamId === t.id && !p.retired));
+    const ft = selectFirstTeam(players.filter((p) => p.teamId === t.id && !p.retired), prevSettings?.[t.id]?.priority);
     firstTeam[t.id] = [...ft.rotation, ...ft.relievers, ...ft.fielders].map((p) => p.id);
     settings[t.id] = prevSettings?.[t.id] ?? defaultSettings();
   }

@@ -1,13 +1,9 @@
 // 一軍メンバーの選び方と、投手の登板間隔（AIと検証ツール用）
 import { FIRST_TEAM_MIN, FIRST_TEAM_PITCHERS, FIRST_TEAM_SIZE, FOREIGN_FIRST_TEAM_LIMIT, ROTATION_SIZE } from '../../config/league';
+import { PRIORITY_KEEP } from '../../config/priority';
 import { promised } from '../deal';
 import { batterOverall, pitcherOverall } from '../ratings';
 import type { FieldPos, Player } from '../types';
-
-/** 一軍確約のある選手は、必ず選ばれるように先に並べる */
-const first = (p: Player) => (promised(p) ? 1000 : 0);
-const pOv = (p: Player) => (p.pitch ? pitcherOverall(p.pitch, p.role ?? 'RP') : 0) + first(p);
-const fOv = (p: Player) => batterOverall(p.bat, p.mainPos as FieldPos) + first(p);
 
 export interface FirstTeam {
   rotation: Player[];
@@ -16,7 +12,11 @@ export interface FirstTeam {
 }
 
 /** 支配下選手から一軍を選ぶ（投手13人：先発6＋中継ぎ7、野手16人：守備位置ごとの最低人数を守る） */
-export function selectFirstTeam(players: Player[]): FirstTeam {
+export function selectFirstTeam(players: Player[], prefer?: readonly number[]): FirstTeam {
+  /** 一軍確約のある選手は、必ず選ばれるように先に並べる。優先して使う選手は、選ばれやすくする */
+  const first = (p: Player) => (promised(p) ? 1000 : prefer?.includes(p.id) ? PRIORITY_KEEP : 0);
+  const pOv = (p: Player) => (p.pitch ? pitcherOverall(p.pitch, p.role ?? 'RP') : 0) + first(p);
+  const fOv = (p: Player) => batterOverall(p.bat, p.mainPos as FieldPos) + first(p);
   const all = players.filter((p) => p.contract === 'roster' && !p.retired);
   // 故障中の選手は後回し（元気な選手だけで一軍が組めないときは入れる）
   const fit = all.filter((p) => !p.injury);

@@ -47,7 +47,7 @@ function play(rng: Rng, p: Player): AutumnResult {
   }
   for (const k of keys) if (rng.chance(kind === 'tired' ? AUTUMN_GAIN.chance / 2 : AUTUMN_GAIN.chance)) add(k, rng.int(...AUTUMN_GAIN.amount));
   p.attachment = Math.min(100, p.attachment + AUTUMN_ATTACHMENT);
-  return { playerId: p.id, name: fullName(p), kind, up, before, after: overall(p), ...(kind === 'tired' ? { days: rng.int(...AUTUMN_TIRED.days) } : {}) };
+  return { playerId: p.id, name: fullName(p), kind, up, before, after: overall(p) };
 }
 
 /** 契約更改を終えるとき：全球団の若手が教育リーグに参加する */
@@ -66,13 +66,5 @@ export function runAutumn(w: World, rng: Rng): void {
     else clubPay(w, t.id, 'camp', -AUTUMN_COST * list.length);
     for (const p of list) results.push({ ...play(rng, p), teamId: t.id });
   }
-  off.autumn = { results: results.filter((r) => r.teamId === w.userTeamId), tired: results.filter((r) => r.days).map((r) => ({ id: r.playerId, days: r.days! })) };
-}
-
-/** 開幕のとき（オフのけがが治った後）：疲れの残った選手は出遅れる */
-export function applyAutumnTired(w: World, tired: { id: number; days: number }[]): void {
-  for (const x of tired) {
-    const p = w.players.find((q) => q.id === x.id && !q.retired);
-    if (p && !p.injury) p.injury = { name: '疲労（教育リーグの影響）', days: x.days };
-  }
+  off.autumn = { results: results.filter((r) => r.teamId === w.userTeamId), tired: results.filter((r) => r.kind === 'tired').map((r) => ({ id: r.playerId })) };
 }

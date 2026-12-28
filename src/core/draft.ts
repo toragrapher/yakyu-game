@@ -6,7 +6,7 @@ import { academyPower } from './promo';
 import { teamNeed, tradeGroup } from './trade';
 import {
   AI_EVAL_NOISE, AI_MIN_PICKS, AI_NEED_COUNT, AI_NEED_STRENGTH, AI_IKUSEI_PICKS_MAX, AI_REGULAR_PICKS, BID_CAUTION, BID_SPREAD, CANDIDATES_PER_TEAM, CAREER_MIX, DRAFT_POSITION_WEIGHTS,
-  IKUSEI_BONUS, IKUSEI_SALARY, MAX_IKUSEI_PICKS, MAX_REGULAR_PICKS, LOTTERY_EDGE, PROSPECT_QUOTA, PROSPECT_TIERS, REPORT_MIN_WIDTH, ROOKIE_SALARY,
+  IKUSEI_BONUS, IKUSEI_SALARY, MAX_IKUSEI_PICKS, MAX_REGULAR_PICKS, LOTTERY_EDGE, PROSPECT_QUOTA, PROSPECT_TIERS, REPORT_MIN_WIDTH, ROOKIE_NOW, ROOKIE_SALARY,
   SCOUT_BASE_WIDTH, SCOUT_MIN_WIDTH, SCOUT_NARROW_RATE, SCOUT_SEEN, SCOUT_VISITS_PER_MONTH, SIGNING_BONUS,
 } from '../config/draft';
 import { ROSTER_TEMPLATE } from '../config/generate';
@@ -57,6 +57,14 @@ function academyClubs(w: World, rng: Rng, year: number): number[] {
   return rng.shuffle(out).slice(0, Math.floor((w.teams.length * PROSPECT_QUOTA.reduce((s, q) => s + q.perTeam, 0)) / 2));
 }
 
+/** 新人の今の力を、レギュラーを張れるくらいまでに抑える（将来性は変えない） */
+export function temperRookie(p: Player, rng: Rng): void {
+  const over = overall(p) - ROOKIE_NOW.soft;
+  if (over <= 0 || rng.chance(ROOKIE_NOW.rare)) return;
+  const cur = (p.pitch ?? p.bat) as unknown as Record<string, number>;
+  for (const k of Object.keys(cur)) cur[k] = Math.max(1, Math.round(cur[k] - over * (1 - ROOKIE_NOW.rate)));
+}
+
 /** ドラフト候補を作る（すでにその年の分があればそれを返す） */
 export function startDraft(w: World, year = w.season.year, firstYear = false): DraftState {
   if (w.draft && w.draft.year === year) return w.draft;
@@ -78,6 +86,7 @@ export function startDraft(w: World, year = w.season.year, firstYear = false): D
       const p = generatePlayer(rng, names, w.nextPlayerId++, {
         pos: pos as MainPos, role: role as PitcherRole | undefined, teamId: null, age: rng.int(c.age[0], c.age[1]), capShift,
       });
+      temperRookie(p, rng);
       p.career = c.career;
       p.proYears = 0;
       p.draftTeamId = null;
@@ -171,9 +180,12 @@ export function scoutReport(d: Pick<DraftState, 'scout'>, p: Player, widthK = 1)
     const b: BatAbilities = { contact: vals[0], power: vals[1], speed: vals[2], defense: vals[3] };
     return batterOverall(b, p.mainPos as FieldPos);
   };
+  const top = ov(abilities.map((a) => a.range[1]));
+  // 新人の即戦力は、めったにAまで届かない。4つの能力の上端を全部足した、ありえない高さは見せない
+  const rookie = p.proYears === 0 && !p.foreign;
   return {
     abilities,
-    now: [ov(abilities.map((a) => a.range[0])), ov(abilities.map((a) => a.range[1]))],
+    now: [ov(abilities.map((a) => a.range[0])), rookie ? Math.min(top, Math.max(ROOKIE_NOW.seen, ov(keys.map((k) => cur[k])))) : top],
     pot: [ov(capRanges.map((r) => r[0])), ov(capRanges.map((r) => r[1]))],
   };
 }

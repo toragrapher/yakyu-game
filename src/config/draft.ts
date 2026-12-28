@@ -16,6 +16,12 @@ export const PROSPECT_QUOTA: readonly { capShift: number; perTeam: number }[] = 
   { capShift: 7, perTeam: 1 }, // 目玉
   { capShift: 4, perTeam: 1.25 }, // 上位候補
 ];
+/**
+ * 新人の今の力（即戦力）の抑え方：総合が soft を超えた分は、rate 倍に縮める（将来性はそのまま）。
+ * rare の確率で縮めない選手が出る（即戦力Aの新人は、12球団で10年に1人ほど）
+ * seen は、報告に出す即戦力の幅の上端（ここより上の力が本当にある選手は、世間でも評判なので、その値まで見える）
+ */
+export const ROOKIE_NOW = { soft: 62, rate: 0.5, rare: 0.1, seen: 79 } as const;
 /** 残りの候補の素材の良さと、その出やすさ */
 export const PROSPECT_TIERS: readonly { capShift: number; weight: number }[] = [
   { capShift: -5, weight: 25 },

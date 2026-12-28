@@ -3,12 +3,14 @@ import { coachFace, faceOf } from './face';
 import { COACH_DEFS, FOCUS_PLAYERS, type CoachKind } from '../config/coach';
 import { availableFunds } from '../core/finance';
 import { fullName } from '../core/labels';
-import { overall, potentialOverall, rankOf } from '../core/ratings';
+import { ownSort } from '../core/playerSort';
+import { overall, potentialOverall } from '../core/ratings';
 import type { Coach, World } from '../core/season/types';
 import { styleName } from '../core/tactics';
 import { ABILITY_NAME, canChangeCoach, coachCost, fireCoach, hireCoach, isFocus, toggleFocus } from '../core/training';
 import type { Player } from '../core/types';
 import { app } from './app';
+import { abilityItems, sorter } from './sortBar';
 import { abilityLine, esc, posShort, rankBadge } from './common';
 import { moneyLabel } from './money';
 
@@ -41,10 +43,12 @@ export function renderTrainingTab(w: World): string {
   }).join('');
 
   const chosen = (club.focus ?? []).map(byId).filter((p): p is Player => !!p && p.teamId === w.userTeamId && !p.retired);
-  const order = 'SABCDEFG';
   const list = w.players
-    .filter((p) => p.teamId === w.userTeamId && !p.retired && (p.mainPos === 'P') === (focusFilter === 'P') && !isFocus(w, p.id))
-    .sort((a, b) => order.indexOf(rankOf(potentialOverall(a))) - order.indexOf(rankOf(potentialOverall(b))) || a.age - b.age);
+    .filter((p) => p.teamId === w.userTeamId && !p.retired && (p.mainPos === 'P') === (focusFilter === 'P') && !isFocus(w, p.id));
+  const O = ownSort(w);
+  const order = sorter<Player>('focus', [
+    ['pot', '将来性の高い順', O.pot], ['room', '伸びしろの大きい順', O.room], ['young', '若い順', O.young], ['strong', '総合の高い順', O.strong], ['form', '今年の活躍順', O.form], ['pos', 'ポジション順', O.pos], ...abilityItems(O.ability, focusFilter),
+  ]);
   const row = (p: Player, on: boolean) => `<div class="prow">${faceOf(p)}<div class="grow"><b>${esc(fullName(p))}</b> <span class="muted small">${posShort(p)} ${p.age}歳${p.contract === 'ikusei' ? ' 育成' : ''}</span> 将${rankBadge(potentialOverall(p))}<div class="abil">${abilityLine(p)}</div></div>
     <button class="${on ? 'sub' : ''}" data-focus="${p.id}">${on ? '外す' : '指定'}</button></div>`;
 
@@ -66,7 +70,7 @@ export function renderTrainingTab(w: World): string {
     <div class="card"><p class="muted small">指定した選手は、月ごとの伸びも年度末の伸びも大きくなります。長く指定しているほど、年度末の効果が上がります。</p>
       ${chosen.map((p) => row(p, true)).join('') || '<p class="muted small">まだいません</p>'}</div>
     ${chosen.length < FOCUS_PLAYERS ? `<div class="teamtabs" style="margin-bottom:8px"><button class="${focusFilter === 'P' ? '' : 'sub'}" data-ff="P">投手</button><button class="${focusFilter === 'F' ? '' : 'sub'}" data-ff="F">野手</button></div>
-    <div class="card">${list.slice(0, focusShown).map((p) => row(p, false)).join('')}
+    ${order.html}<div class="card">${order.sort(list).slice(0, focusShown).map((p) => row(p, false)).join('')}
       ${list.length > focusShown ? '<button class="sub" id="ff-more" style="width:100%;margin-top:8px">もっと見る</button>' : ''}</div>` : ''}
     <h2>${last ? `${last.month}月に伸びた選手` : '月ごとの伸び'}</h2><div class="card small">${lastHtml}</div>`;
 }

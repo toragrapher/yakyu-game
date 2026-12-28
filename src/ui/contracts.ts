@@ -11,7 +11,9 @@ import { bindMarketPhase, renderMarketPhase } from './fa';
 import { bulkAmount, bulkOffer, bulkTargets, letDeclareFa, finishContracts, finishRoster, ikuseiChance, makeOffer, offerIkusei, releaseCost, releasePlayer, userRosterCount } from '../core/offseason/offseason';
 import { FAN_PENALTY, SEATS, type SeatKey } from '../config/gate';
 import { canChangePrices, defaultPrices, fansOf } from '../core/gate';
-import { overall, potentialOverall } from '../core/ratings';
+import { ownSort, then, type Cmp } from '../core/playerSort';
+import { potentialOverall } from '../core/ratings';
+import { sorter } from './sortBar';
 import { avg, era, holdPoints, ops, rate3 } from '../core/season/stats';
 import type { ContractTalk, PlayerSeason, World } from '../core/season/types';
 import type { Player } from '../core/types';
@@ -181,19 +183,28 @@ export function renderContractTab(w: World): string {
     const talks = Object.values(off.contracts);
     const pending = talks.filter((c) => c.status === 'pending');
     const rows = talks
-      .map((c) => ({ c, p: w.players.find((x) => x.id === c.playerId)! }))
-      .sort((a, b) => (a.c.status === 'pending' ? 0 : 1) - (b.c.status === 'pending' ? 0 : 1) || b.c.wish - a.c.wish);
-    return `${offBar(w)}
+      .map((c) => ({ c, p: w.players.find((x) => x.id === c.playerId)! }));
+    const O = ownSort(w);
+    type Row = (typeof rows)[number];
+    // どの順番でも、まだ決まっていない選手を上に出す
+    const by = (f: Cmp<Row>): Cmp<Row> => then<Row>((a, b) => Number(a.c.status !== 'pending') - Number(b.c.status !== 'pending'), f);
+    const own = (f: Cmp<Player>) => by((a, b) => f(a.p, b.p));
+    const order = sorter<Row>('contracts', [
+      ['wish', '希望額の高い順', by((a, b) => b.c.wish - a.c.wish)], ['raise', '昇給の大きい順', by((a, b) => b.c.wish - b.c.current - (a.c.wish - a.c.current))], ['cut', '減額の大きい順', by((a, b) => a.c.wish - a.c.current - (b.c.wish - b.c.current))],
+      ['pay', '今の年俸の高い順', by((a, b) => b.c.current - a.c.current)], ['form', '今年の活躍順', own(O.form)], ['idle', '出番の少ない順', own(O.idle)],
+      ['strong', '総合の高い順', own(O.strong)], ['weak', '総合の低い順', own(O.weak)], ['pot', '将来性の高い順', own(O.pot)], ['old', '年齢の高い順', own(O.old)], ['young', '若い順', own(O.young)], ['pos', 'ポジション順', own(O.pos)],
+      ['fa', 'FA権のある選手から', by((a, b) => Number(!!off.faInfo?.[b.p.id]) - Number(!!off.faInfo?.[a.p.id]) || b.c.wish - a.c.wish)],
+    ]);    return `${offBar(w)}
       <div class="card">
         <p><b>契約更改</b>　残り${pending.length}人 / ${talks.length}人</p>
         <p class="small">使える資金：<b>${moneyLabel(funds)}</b></p>
         <p class="muted small">一軍の出番が少ない選手は、大きな昇給を求めず、提示も受けやすくなります。希望額より低い提示は断られることがあります。断られるたびに愛着が下がり、<b>${CONTRACT.maxRefusals}回断られると退団</b>（自由契約）します。減額は1億円以下で25%、1億円超で40%までです。</p>
         <p class="muted small"><b>FA権</b>の印がある選手は希望額が高く、希望どおりでも保留することがあります。3回断られるか「宣言を認める」を押すと、FAを宣言します。</p>
-        <p class="muted small">まだ決まっていない選手から、希望額の高い順に並んでいます。</p>
+        <p class="muted small">どの並べ方でも、まだ決まっていない選手が上に出ます。</p>
         <button id="ct-done" style="width:100%" ${pending.length || openAsks(w).length ? 'disabled' : ''}>契約更改を終える</button>
       </div>
       ${abroadCards(w)}${supportCard(w)}${autumnCard(w)}${pending.length ? bulkCard(w) : ''}
-      <div class="card">${rows.map(({ c, p }) => {
+      ${order.html}<div class="card">${order.sort(rows).map(({ c, p }) => {
         const val = offers.get(p.id) ?? c.wish;
         const status = c.status === 'agreed' ? `<span class="win">合意 ${moneyLabel(c.salary!)}</span>` : c.status === 'released' ? '<span class="lose">自由契約</span>' : c.status === 'left' ? `<span class="lose">${off.faInfo?.[p.id] ? 'FA宣言' : '決裂・退団'}</span>` : c.refused ? `<span class="lose">保留（${c.refused}回）</span>` : '';
         return `<div class="prow" style="flex-wrap:wrap">
@@ -222,17 +233,22 @@ export function renderContractTab(w: World): string {
     const row = (p: Player) => `<div class="prow">${faceOf(p)}<div class="grow"><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''}${draftees.has(p.id) ? ' <span class="chip" style="background:var(--line)">新人</span>' : ''}${signed.has(p.id) ? ' <span class="chip" style="background:var(--line)">今オフ獲得</span>' : ''} <span class="muted small">${posOf(p)} ${p.age}歳 年俸${moneyLabel(p.salary)}${dealLabel(w, p) ? `・${dealLabel(w, p)}` : ''}</span><div class="abil">${abilityLine(p)} <span class="ab1">将来性${rankBadge(potentialOverall(p))}</span></div><div class="small muted">${seasonLine(w, p)}${farmLine(w, p)}</div></div>
       ${signed.has(p.id) ? `<button class="sub" data-release="${p.id}">自由契約</button>` : `${p.contract === 'ikusei' ? `<button class="sub" data-promote="${p.id}">支配下へ</button>` : `<button class="sub" data-ikusei="${p.id}">育成へ</button>`}
       <button class="sub" data-release="${p.id}">自由契約</button>`}</div>`;
-    const sorted = (ps: Player[]) => ps.slice().sort((a, b) => overall(a) - overall(b));
+    const O = ownSort(w);
+    const order = sorter<Player>('roster', [
+      ['weak', '総合の低い順', O.weak], ['strong', '総合の高い順', O.strong], ['lowPot', '将来性の低い順', O.lowPot], ['pot', '将来性の高い順', O.pot], ['idle', '出番の少ない順', O.idle], ['form', '今年の活躍順', O.form],
+      ['heavy', '力のわりに年俸が高い順', O.heavy], ['pay', '年俸の高い順', O.pay], ['old', '年齢の高い順', O.old], ['young', '若い順', O.young], ['pos', 'ポジション順', O.pos],
+    ]);
+    const sorted = order.sort;
     return `${offBar(w)}${deadlineNotice(w)}
       <div class="card">
         <p><b>戦力の整理</b>　支配下 <b class="${cnt.roster > ROSTER_LIMIT ? 'lose' : ''}">${cnt.roster}</b>/${ROSTER_LIMIT}人・育成 ${cnt.ikusei}人</p>
-        <p class="muted small">支配下を${ROSTER_LIMIT}人以内にし、開幕に必要な人数がそろうと、次（キャンプ）へ進めます。自由契約にした選手は退団します。総合の低い順に並んでいます。</p>
+        <p class="muted small">支配下を${ROSTER_LIMIT}人以内にし、開幕に必要な人数がそろうと、次（キャンプ）へ進めます。自由契約にした選手は退団します。</p>
         <p class="muted small">選手の扱いにファンは敏感です。1年に${FAN_PENALTY.freeReleases}人を超える自由契約、在籍の長い選手や愛着の強い選手の自由契約、若手の育成落ちは、コア層のファンが離れる原因になります。</p>
         ${w.offseason?.fanLoss?.length ? `<p class="small lose">離れたコア層：${w.offseason.fanLoss.reduce((s2, x) => s2 + x.lost, 0).toLocaleString()}人</p>` : ''}
         <button id="rs-done" ${cnt.roster > ROSTER_LIMIT ? 'disabled' : ''}>戦力の整理を終える</button>
       </div>
       ${short.length ? `<div class="card"><p class="small lose">開幕に必要な人数が足りません：${short.map((x) => `${x.label} ${x.have}/${x.need}人`).join('、')}</p><button class="sub" id="rs-market" style="width:100%">自由契約交渉へ</button></div>` : ''}
-      <h2>支配下</h2><div class="card">${sorted(mine.filter((p) => p.contract === 'roster')).map(row).join('')}</div>
+      ${order.html}<h2>支配下</h2><div class="card">${sorted(mine.filter((p) => p.contract === 'roster')).map(row).join('')}</div>
       <h2>育成</h2><div class="card">${sorted(mine.filter((p) => p.contract === 'ikusei')).map(row).join('') || '<p class="muted small">いません</p>'}</div>`;
   }
   return '<div class="card"><p>契約更改と戦力の整理は終わりました。「メイン」でキャンプ地を選んで、翌年の開幕へ進みます。</p></div>';

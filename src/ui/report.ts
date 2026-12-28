@@ -1,5 +1,6 @@
 // スカウト報告の能力（ランクの幅）の表示。ドラフト・助っ人・トレードで使う
-import { visitedThisMonth, type ScoutReport } from '../core/draft';
+import { scoutReport, seenCount, visitedThisMonth, widthFactor, type ScoutReport } from '../core/draft';
+import type { Player } from '../core/types';
 import type { DraftState, World } from '../core/season/types';
 import { rankOf } from '../core/ratings';
 import type { AbilityKey } from '../config/camp';
@@ -13,8 +14,7 @@ export function visitNote(w: World, d: DraftState, id: number): string {
   const s = d.scout[id];
   if (!s?.visits) return '視察 0回';
   if (s.last && d.phase === 'scouting' && visitedThisMonth(w, id)) return `視察 ${s.visits}回　<b class="sc-new">今月の視察：${s.last.map((k) => ABILITY_NAME[k as AbilityKey]).join('・')}がわかってきました</b>`;
-  const got = Object.entries(s.seen ?? {}).filter(([, n]) => n > 0).map(([k, n]) => `${ABIL_LABEL[k]}${n > 1 ? `×${n}` : ''}`);
-  return `視察 ${s.visits}回${got.length ? `（見えた能力：${got.join('・')}）` : ''}`;
+  return `視察 ${s.visits}回`;
 }
 
 /** ランクの幅（高い方から。例：「A〜C」。同じなら「B」） */
@@ -27,5 +27,19 @@ function rankRange([lo, hi]: [number, number]): string {
 /** 色は幅の一番上のランクに合わせる（本当の値を色で漏らさない） */
 export const rankRangeBadge = (r: [number, number]) => `<span class="rank rank-${rankOf(r[1])}">${rankRange(r)}</span>`;
 
-export const reportAbilities = (rep: ScoutReport) =>
-  [['即', rep.now] as const, ['将', rep.pot] as const, ...rep.abilities.map((a) => [ABIL_LABEL[a.key], a.range] as const)].map(([l, r]) => `<span class="ab1">${l}${rankRangeBadge(r)}</span>`).join('');
+export const reportAbilities = (rep: ScoutReport, seen?: { d: DraftState; id: number; fresh: boolean }) => {
+  const one = (l: string, r: [number, number]) => `<span class="ab1">${l}${rankRangeBadge(r)}</span>`;
+  return one('即', rep.now) + one('将', rep.pot) + rep.abilities.map((a) => {
+    const n = seen ? seenCount(seen.d, seen.id, a.key) : 0;
+    if (!n) return one(ABIL_LABEL[a.key], a.range);
+    const now = seen!.fresh && !!seen!.d.scout[seen!.id]?.last?.includes(a.key);
+    return `<span class="ab1 ab-seen ${now ? 'ab-now' : ''}">${ABIL_LABEL[a.key]}${rankRangeBadge(a.range)}${seenDots(n)}</span>`;
+  }).join('');
+};
+/** ドラフト候補の能力：視察でわかった能力に、金色の印を付ける */
+export const candidateAbilities = (w: World, d: DraftState, p: Player): string =>
+  reportAbilities(scoutReport(d, p, widthFactor(w, p)), { d, id: p.id, fresh: d.phase === 'scouting' && visitedThisMonth(w, p.id) });
+
+/** わかった回数（5回でほぼ全部わかる） */
+const seenDots = (n: number) => `<i class="sn-dots" title="視察で${n}回わかった">${'●'.repeat(Math.min(5, n))}</i>`;
+export const SEEN_NOTE = '<span class="sn-dots">●</span>は、視察でその能力がわかった回数です。多いほど幅が狭く、正確です。';

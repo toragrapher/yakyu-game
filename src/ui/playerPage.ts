@@ -1,6 +1,7 @@
 // 選手のページ：顔・能力・契約・年度別成績・タイトル・移籍の歩み。顔や名前（data-player）を押すか、選手の行を長押し（longPress.ts）すると、どの画面からでも開く
 import { adaptLabel, fitNotes } from '../core/awakening';
 import { stageWord } from '../core/stage';
+import { bindPriority, priorityBox } from './priorityBox';
 import { careerOf, batOf, pitchOf } from '../core/career';
 import { dealLabel } from '../core/deal';
 import { fullName, handLabel, POS_LABEL, ROLE_LABEL, salaryLabel } from '../core/labels';
@@ -77,7 +78,7 @@ export function showPlayer(id: number): void {
       ${mine && p.incentive ? `<p class="small">出来高：${incentiveText(w, p)}で ${moneyLabel(p.incentive.amount)}（${p.incentive.until}年まで。今年は${incentiveNow(w, p)}${INCENTIVES[p.incentive.kind].unit}）</p>` : ''}${mine && p.retiring ? '<p class="small"><b>今季限りでの引退を表明しています</b></p>' : ''}
       ${mine && stageWord(p) ? `<p class="small">大舞台の経験 <b>${stageWord(p)}</b>${p.stage!.y === w.season.year && p.stage!.g ? `（今年のポストシーズン ${p.stage!.g}試合）` : ''}</p>` : ''}
       ${mine && p.adapt ? `<p class="small ${p.adapt.kind === 'bloom' ? 'up' : 'down'}">${esc(adaptLabel(p))}</p>` : ''}${mine && p.omen ? `<p class="small">${esc(p.omen.say)}</p>` : ''}
-      ${mine ? promoteBox(w, p) : fitHtml(w, p)}
+      ${mine ? promoteBox(w, p) + priorityBox(w, p) : fitHtml(w, p)}
       ${free.length ? `<label class="small">背番号 <select id="pp-no">${free.map((n) => `<option value="${n}" ${n === p.no ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}</div>` : ''}
     ${mine ? `<h2>能力と推移</h2><div class="card">${abilityPanel(w, p)}</div>` : ''}
     ${active ? fitPanel(p, mine) : ''}
@@ -94,6 +95,7 @@ export function showPlayer(id: number): void {
     if (!document.querySelector('.lv')) document.body.classList.remove('lv-open');
   });
   bindPromote(root, w, () => { app.refresh(); showPlayer(id); });
+  bindPriority(root, w, () => { app.refresh(); showPlayer(id); });
   root.querySelector('#pp-no')?.addEventListener('change', (e) => {
     const why = setNumber(w, p, Number((e.target as HTMLSelectElement).value));
     if (why) return alert(why);

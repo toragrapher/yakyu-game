@@ -1,7 +1,8 @@
 // 補強の画面の「助っ人外国人」のタブ
 import { faceOf } from './face';
 import { FOREIGN_FIRST_TEAM_LIMIT } from '../config/league';
-import { compareSeen } from '../core/candidateSort';
+import { seenSort, then, type Cmp } from '../core/playerSort';
+import { abilityItems, sorter } from './sortBar';
 import { availableFunds } from '../core/finance';
 import { foreignCount, foreignReport, marketClosed } from '../core/foreign';
 import { fullName, POS_LABEL, ROLE_LABEL } from '../core/labels';
@@ -17,7 +18,6 @@ import { bindOffBar, bindTalks, deadlineNotice, offBar, talkHtml, talkResults, w
 import { reportAbilities } from './report';
 
 let kind: 'all' | 'P' | 'IF' | 'OF' = 'all';
-let sort: 'now' | 'cheap' | 'age' = 'now';
 
 const kindOf = (p: Player) => (p.mainPos === 'P' ? 'P' : p.mainPos === 'OF' ? 'OF' : 'IF');
 
@@ -28,7 +28,13 @@ export function renderForeignTab(w: World): string {
   const mid = (r: [number, number]) => r[0] + r[1];
   // 交渉中の選手は上に出す
   const waiting = (id: number) => (talkOf(w, id) && talkOf(w, id)!.status !== 'over' ? 1 : 0);
-  cands.sort((a, b) => waiting(b.p.id) - waiting(a.p.id) || (sort === 'cheap' ? mid(wishView(w, a.p.id).salary) - mid(wishView(w, b.p.id).salary) : sort === 'age' ? a.p.age - b.p.age : 0) || compareSeen(a.rep, b.rep));
+  type Row = (typeof cands)[number];
+  const by = (f: Cmp<Row>) => then<Row>((a, b) => waiting(b.p.id) - waiting(a.p.id), f, seenSort.now);
+  const pay = (r: Row) => mid(wishView(w, r.p.id).salary);
+  const order = sorter<Row>('foreign', [
+    ['now', '即戦力の高い順', by(seenSort.now)], ['cheap', '希望年俸の安い順', by((a, b) => pay(a) - pay(b))], ['rich', '希望年俸の高い順（評判）', by((a, b) => pay(b) - pay(a))], ['young', '若い順', by(seenSort.young)], ['pos', 'ポジション順', by(seenSort.pos)],
+    ...abilityItems<Row>((k) => by(seenSort.ability(k)), kind === 'all' ? 'all' : kind === 'P' ? 'P' : 'F'),
+  ]);
   const seg = <T extends string>(name: string, cur: T, items: [T, string][]) =>
     `<div class="seg">${items.map(([k, l]) => `<button class="${cur === k ? 'on' : ''}" data-${name}="${k}">${l}</button>`).join('')}</div>`;
   return `${offBar(w)}${deadlineNotice(w)}<div class="card">
@@ -42,8 +48,8 @@ export function renderForeignTab(w: World): string {
     ${waryNote(w)}<h2>候補（${cands.length}人）</h2>
     <p class="muted small">能力は報告の幅です。海外のスカウトとデータ分析室で狭まり、相手の希望もくわしくわかるようになります。希望額は評判で決まるので、実力とずれることがあります。待っている間に、ほかの球団に決まることもあります。</p>
     ${seg('fk', kind, [['all', '全員'], ['P', '投手'], ['IF', '内野'], ['OF', '外野']])}
-    ${seg('fs', sort, [['now', '即戦力順'], ['cheap', '年俸の安い順'], ['age', '若い順']])}
-    <div class="card">${cands.map(({ p, rep }) => {
+    ${order.html}
+    <div class="card">${order.sort(cands).map(({ p, rep }) => {
       return `<div class="prow ng-row">${faceOf(p)}<div class="grow">
         <div><b>${esc(fullName(p))}</b> <span class="muted small">${p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos]}｜${p.age}歳｜${esc(p.birthPref)}</span></div>
         <div class="abil">${reportAbilities(rep)}</div>${fitHtml(w, p)}
@@ -54,7 +60,6 @@ export function renderForeignTab(w: World): string {
 export function bindForeignTab(el: HTMLElement, w: World): void {
   const on = (sel: string, fn: (b: HTMLElement) => void) => el.querySelectorAll<HTMLElement>(sel).forEach((b) => b.addEventListener('click', () => fn(b)));
   on('[data-fk]', (b) => { kind = b.dataset.fk as typeof kind; app.refresh(); });
-  on('[data-fs]', (b) => { sort = b.dataset.fs as typeof sort; app.refresh(); });
   bindMoneyInputs(el);
   bindTalks(el, w);
   bindOffBar(el, w);

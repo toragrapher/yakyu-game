@@ -1,13 +1,30 @@
 // 選手名の管理。引退選手も含めた全選手で、姓と名の組み合わせが重ならないようにする。
-import { FAMILY_NAMES, GIVEN_NAMES } from '../config/names';
+import { FAMILY_CHOICES, FAMILY_NAMES, GIVEN_NAMES } from '../config/names';
 import { FOREIGN_NAMES } from '../config/foreign';
 import type { Rng } from './rng';
 
 export class NameRegistry {
   private used: Set<string>;
+  /** 姓ごとの、使った回数 */
+  private families = new Map<string, number>();
 
   constructor(used: Iterable<string> = []) {
     this.used = new Set(used);
+    for (const n of this.used) this.count(n.split(' ')[0]);
+  }
+
+  private count(family: string): void {
+    this.families.set(family, (this.families.get(family) ?? 0) + 1);
+  }
+
+  /** いくつか選び出した中で、いちばん使われていない姓 */
+  private pickFamily(rng: Rng): string {
+    let best = rng.pick(FAMILY_NAMES);
+    for (let i = 1; i < FAMILY_CHOICES; i++) {
+      const x = rng.pick(FAMILY_NAMES);
+      if ((this.families.get(x) ?? 0) < (this.families.get(best) ?? 0)) best = x;
+    }
+    return best;
   }
 
   /** セーブ用の一覧 */
@@ -44,10 +61,11 @@ export class NameRegistry {
     if (this.used.size >= total) throw new Error('使える名前がなくなりました');
     // まずはランダムに試し、重なり続けたら順番に空きを探す
     for (let i = 0; i < 200; i++) {
-      const familyName = rng.pick(FAMILY_NAMES);
+      const familyName = this.pickFamily(rng);
       const givenName = rng.pick(GIVEN_NAMES);
       if (!this.has(familyName, givenName)) {
         this.used.add(`${familyName} ${givenName}`);
+        this.count(familyName);
         return { familyName, givenName };
       }
     }
@@ -58,6 +76,7 @@ export class NameRegistry {
       const givenName = GIVEN_NAMES[idx % GIVEN_NAMES.length];
       if (!this.has(familyName, givenName)) {
         this.used.add(`${familyName} ${givenName}`);
+        this.count(familyName);
         return { familyName, givenName };
       }
     }

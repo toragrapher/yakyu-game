@@ -1,7 +1,8 @@
 // 一軍・二軍の登録と入れ替え
-import { FIRST_TEAM_MIN, FIRST_TEAM_SIZE, FOREIGN_FIRST_TEAM_LIMIT } from '../../config/league';
+import { FIRST_TEAM_MIN, FIRST_TEAM_SIZE, FOREIGN_FIRST_TEAM_LIMIT, PITCHER_MIN } from '../../config/league';
 import { ROSTER_MOVES } from '../../config/season';
 import { promised } from '../deal';
+import { keepBonus } from '../priority';
 import { overall } from '../ratings';
 import type { FieldPos, Player } from '../types';
 import { addDays } from './dates';
@@ -29,6 +30,9 @@ export function rosterValue(w: World, p: Player): number {
   }
   return v;
 }
+
+/** 入れ替えの順番に使う評価：優先して使う選手は、落ちにくく、上がりやすい */
+export const moveValue = (w: World, p: Player): number => rosterValue(w, p) + keepBonus(w, p);
 
 export function teamPlayers(w: World, teamId: number): Player[] {
   return w.players.filter((p) => p.teamId === teamId && !p.retired);
@@ -95,8 +99,8 @@ export function reviewRoster(w: World, teamId: number, date: string): { up: Play
     const onFirst = () => all.filter((p) => ids.has(p.id) && p.mainPos !== 'P');
     const count = (x: string) => onFirst().filter((p) => p.mainPos === x).length;
     if (count(pos) >= n || moves.length >= ROSTER_MOVES.maxSwaps) continue;
-    const up = all.filter((p) => !ids.has(p.id) && p.mainPos === pos && !notReady(w, p, date)).sort((a, b) => rosterValue(w, b) - rosterValue(w, a))[0];
-    const down = onFirst().filter((p) => count(p.mainPos) > FIRST_TEAM_MIN[p.mainPos as FieldPos] && !promised(p) && (!up?.foreign || p.foreign || foreignOnFirst(w, teamId) < FOREIGN_FIRST_TEAM_LIMIT)).sort((a, b) => rosterValue(w, a) - rosterValue(w, b))[0];
+    const up = all.filter((p) => !ids.has(p.id) && p.mainPos === pos && !notReady(w, p, date)).sort((a, b) => moveValue(w, b) - moveValue(w, a))[0];
+    const down = onFirst().filter((p) => count(p.mainPos) > FIRST_TEAM_MIN[p.mainPos as FieldPos] && !promised(p) && (!up?.foreign || p.foreign || foreignOnFirst(w, teamId) < FOREIGN_FIRST_TEAM_LIMIT)).sort((a, b) => moveValue(w, a) - moveValue(w, b))[0];
     if (!up || !down) continue;
     demote(w, down, date);
     promote(w, up);
@@ -104,11 +108,26 @@ export function reviewRoster(w: World, teamId: number, date: string): { up: Play
     ids.add(up.id);
     moves.push({ up, down });
   }
+  // 先発・中継ぎの本職が足りなければ、二軍から上げて、余っているほうの評価の低い投手と入れ替える
+  for (const [g, other] of [['SP', 'RP'], ['RP', 'SP']] as const) {
+    while (moves.length < ROSTER_MOVES.maxSwaps) {
+      const onFirst = (x: 'SP' | 'RP') => all.filter((p) => ids.has(p.id) && !p.injury && moveGroup(p) === x);
+      if (onFirst(g).length >= PITCHER_MIN[g] || onFirst(other).length <= PITCHER_MIN[other]) break;
+      const down = onFirst(other).filter((p) => !promised(p)).sort((a, b) => moveValue(w, a) - moveValue(w, b))[0];
+      const up = all.filter((p) => !ids.has(p.id) && moveGroup(p) === g && !notReady(w, p, date) && (!p.foreign || down?.foreign || foreignOnFirst(w, teamId) < FOREIGN_FIRST_TEAM_LIMIT)).sort((a, b) => moveValue(w, b) - moveValue(w, a))[0];
+      if (!up || !down) break;
+      demote(w, down, date);
+      promote(w, up);
+      ids.delete(down.id);
+      ids.add(up.id);
+      moves.push({ up, down });
+    }
+  }
   // 一軍確約のある選手が二軍にいれば（けがから戻ったときなど）、同じ区分の評価の低い選手と入れ替えて上げる
   for (const up of all.filter((p) => promised(p) && !ids.has(p.id) && p.contract === 'roster')) {
     const same = all.filter((p) => ids.has(p.id) && moveGroup(p) === moveGroup(up) && !promised(p) && (!up.foreign || p.foreign || foreignOnFirst(w, teamId) < FOREIGN_FIRST_TEAM_LIMIT));
     const okPos = (p: Player) => p.mainPos === 'P' || p.mainPos === up.mainPos || all.filter((x) => ids.has(x.id) && x.mainPos === p.mainPos).length > FIRST_TEAM_MIN[p.mainPos as FieldPos];
-    const down = same.filter(okPos).sort((a, b) => rosterValue(w, a) - rosterValue(w, b))[0];
+    const down = same.filter(okPos).sort((a, b) => moveValue(w, a) - moveValue(w, b))[0];
     if (!down) continue;
     demote(w, down, date);
     promote(w, up);
@@ -117,17 +136,17 @@ export function reviewRoster(w: World, teamId: number, date: string): { up: Play
     moves.push({ up, down });
   }
   for (const g of ['SP', 'RP', 'F'] as const) {
-    const firsts = all.filter((p) => ids.has(p.id) && moveGroup(p) === g && !promised(p)).sort((a, b) => rosterValue(w, a) - rosterValue(w, b));
+    const firsts = all.filter((p) => ids.has(p.id) && moveGroup(p) === g && !promised(p)).sort((a, b) => moveValue(w, a) - moveValue(w, b));
     const farms = all
       .filter((p) => !ids.has(p.id) && p.contract === 'roster' && !p.injury && moveGroup(p) === g && !(w.season.recallAfter[p.id] && date < w.season.recallAfter[p.id]))
-      .sort((a, b) => rosterValue(w, b) - rosterValue(w, a));
+      .sort((a, b) => moveValue(w, b) - moveValue(w, a));
     let fi = 0;
     group: for (const up of farms) {
       if (moves.length >= ROSTER_MOVES.maxSwaps) break;
       // 落とす相手：評価の低い順
       while (fi < firsts.length) {
         const down = firsts[fi];
-        if (rosterValue(w, up) <= rosterValue(w, down) + ROSTER_MOVES.margin) break group;
+        if (moveValue(w, up) <= moveValue(w, down) + ROSTER_MOVES.margin) break group;
         fi++;
         // 守備位置ごとの最低人数を下回る入れ替えはしない（同じ位置どうしならよい）
         const thin = g === 'F' && down.mainPos !== up.mainPos && all.filter((x) => ids.has(x.id) && x.mainPos === down.mainPos).length <= FIRST_TEAM_MIN[down.mainPos as FieldPos];

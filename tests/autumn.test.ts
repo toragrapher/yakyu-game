@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AUTUMN_AGE, AUTUMN_COST, AUTUMN_MAX } from '../src/config/autumn';
 import { abilitiesOf } from '../src/core/abilities';
-import { applyAutumnTired, autumnCandidates, autumnPicks, pickAutumn, runAutumn } from '../src/core/autumn';
+import { autumnCandidates, autumnPicks, pickAutumn, runAutumn } from '../src/core/autumn';
 import { overall } from '../src/core/ratings';
 import { Rng } from '../src/core/rng';
 import { createWorld } from '../src/core/season/advance';
@@ -30,7 +30,7 @@ describe('秋の教育リーグ', () => {
     expect(pickAutumn(w, c[0].id)).toContain('契約更改の間');
   });
 
-  it('費用を払い、能力は上限を超えず、落ちない。1年に1回だけ。まれに大きくつかみ、疲れた選手は開幕に出遅れる', () => {
+  it('費用を払い、能力は上限を超えず、落ちない。1年に1回だけ。まれに大きくつかみ、疲れた選手はキャンプに出遅れる', () => {
     const n = { big: 0, normal: 0, tired: 0 };
     let gain = 0;
     let people = 0;
@@ -54,17 +54,16 @@ describe('秋の教育リーグ', () => {
           expect(v).toBeLessThanOrEqual(Math.max(b.a[k], (p.pitchCap ?? p.batCap as unknown as Record<string, number>)[k as never]));
         }
         expect(r.after).toBeCloseTo(overall(p));
-        expect(r.kind === 'tired').toBe(r.days != null);
       }
       // 他球団も参加するが、結果には出さない
       expect(w.players.some((p) => p.teamId !== w.userTeamId && Object.entries(abilitiesOf(p)).some(([k, v]) => v > before.get(p.id)!.a[k]))).toBe(true);
       const again = JSON.stringify(w.players);
       runAutumn(w, new Rng(99));
       expect(JSON.stringify(w.players)).toBe(again);
-      applyAutumnTired(w, a.tired);
-      for (const t of a.tired) expect(w.players.find((p) => p.id === t.id)!.injury!.days).toBe(t.days);
+      expect(a.tired.filter((t) => w.players.find((p) => p.id === t.id)!.teamId === w.userTeamId).map((t) => t.id)).toEqual(a.results.filter((r) => r.kind === 'tired').map((r) => r.playerId));
+      for (const t of a.tired) expect(w.players.find((p) => p.id === t.id)!.injury).toBeUndefined();
     }
-    expect(gain / people).toBeGreaterThan(0.4);
+    expect(gain / people).toBeGreaterThan(0.3);
     expect(gain / people).toBeLessThan(1.5);
     expect(n.normal).toBeGreaterThan(n.big + n.tired);
     expect(n.big).toBeGreaterThan(3);

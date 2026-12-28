@@ -95,7 +95,6 @@ export function renderAnalysis(el: HTMLElement): void {
   const best = rows.slice().sort((a, b) => (b.mine - b.average) - (a.mine - a.average));
   const sign = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`;
   el.innerHTML = `
-    <h1>チーム分析</h1>
     <h2>能力とリーグ平均</h2>
     <div class="card">
       ${radar(rows)}

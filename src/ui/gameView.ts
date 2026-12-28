@@ -2,6 +2,7 @@
 import { summaryFor } from '../core/sim/summary';
 import { weatherLabel } from '../core/sim/weather';
 import type { GameResult, GameTeam, LineupPos } from '../core/sim/types';
+import { shortName } from '../core/labels';
 import type { Player } from '../core/types';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -12,17 +13,16 @@ function allPlayers(gt: GameTeam): Player[] {
   return [...gt.lineup.map((s) => s.player), ...gt.bench, gt.starter, ...gt.setup, ...(gt.closer ? [gt.closer] : []), ...gt.bullpen];
 }
 
-/** 試合に出る選手の名前（同じ試合に同じ姓の選手がいるときは、名前の1文字目まで出す） */
+/** 試合に出る選手の名前（同じ試合に同じ姓の選手がいるときは、見分けられるところまで名も出す） */
 export function gameNames(away: GameTeam, home: GameTeam): (id: number | null) => string {
   const byId = new Map<number, Player>();
   for (const gt of [away, home]) for (const p of allPlayers(gt)) byId.set(p.id, p);
-  const famCount = new Map<string, number>();
-  for (const p of byId.values()) famCount.set(p.familyName, (famCount.get(p.familyName) ?? 0) + 1);
+  const all = [...byId.values()];
   return (id) => {
     if (id == null) return '';
     const p = byId.get(id);
     if (!p) return '?';
-    return esc((famCount.get(p.familyName) ?? 0) > 1 ? `${p.familyName}${p.givenName.slice(0, 1)}` : p.familyName);
+    return esc(shortName(p, all));
   };
 }
 

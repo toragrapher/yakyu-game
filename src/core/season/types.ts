@@ -55,6 +55,8 @@ export interface TeamSettings {
   tactics: Tactics;
   /** 一軍・二軍の入れ替えを自動で行う */
   autoRoster: boolean;
+  /** 優先して使う選手（core/priority.ts） */
+  priority?: number[];
 }
 
 /** ホームゲーム1試合の観客と収支（お金は万円） */
@@ -471,9 +473,9 @@ export interface OffseasonState {
   active?: ActiveDraftState;
   /** 選手の扱いで離れたコア層のファン */
   fanLoss?: { text: string; lost: number }[];
-  /** 秋の教育リーグ：選んだ選手と、終わった後の結果（results は自球団だけ。tired は開幕に出遅れる選手） */
+  /** 秋の教育リーグ：選んだ選手と、終わった後の結果（results は自球団だけ。tired は疲れが残り、キャンプに出遅れる選手） */
   autumnPicks?: number[];
-  autumn?: { results: AutumnResult[]; tired: { id: number; days: number }[]; shown?: boolean };
+  autumn?: { results: AutumnResult[]; tired: { id: number; days?: number }[]; shown?: boolean };
   /** 海外リーグへの挑戦を希望している、自球団の選手 */
   abroad?: AbroadAsk[];
   /** 海外から帰ってくる選手（自由契約交渉の市場に出る） */
@@ -496,6 +498,7 @@ export interface AutumnResult {
   up: Record<string, number>;
   before: number;
   after: number;
+  /** 前の版の記録だけにある（開幕に出遅れる日数） */
   days?: number;
 }
 

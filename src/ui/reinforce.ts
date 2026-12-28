@@ -4,7 +4,7 @@ import { MAX_IKUSEI_PICKS, MAX_REGULAR_PICKS, SCOUT_VISITS_PER_MONTH } from '../
 import { regionOf } from '../core/scouts';
 import { extraVisits } from '../core/facilities';
 import {
-  available, isAcademy, beginRound1, currentTeam, drawLottery, ensureDraftCandidates, passRound1, scoutReport, submitRound1, widthFactor, takeDraftEvents, userPass, userPick, visit,
+  available, isAcademy, beginRound1, currentTeam, drawLottery, ensureDraftCandidates, passRound1, scoutReport, submitRound1, widthFactor, takeDraftEvents, userPass, userPick,
   visitedThisMonth, visitsLeftThisMonth, visitsOpen,
 } from '../core/draft';
 import type { World } from '../core/season/types';
@@ -16,14 +16,16 @@ import { bindScoutTab, renderScoutTab } from './scouting';
 import { bindMarketPhase, renderMarketPhase } from './fa';
 import { bindFreeTab, renderFreeTab } from './freeAgents';
 import { bindForeignTab, renderForeignTab } from './foreign';
-import { reportAbilities, visitNote } from './report';
+import { candidateAbilities, SEEN_NOTE, visitNote } from './report';
+import { visitAndShow } from './visitResult';
 import { bindTradeTab, renderTradeTab } from './trade';
 import { briefingHtml, showBriefing } from './briefing';
 import { rosterSummary } from './rosterSummary';
 import { runDraftShow } from './draftShow';
 import { syncFirstYear } from '../core/offseason/offseason';
 import { bindContractTab, renderContractTab } from './contracts';
-import { compareSeen } from '../core/candidateSort';
+import { seenSort, then, type Cmp, type SeenRow } from '../core/playerSort';
+import { abilityItems, sorter } from './sortBar';
 import { availableFunds } from '../core/finance';
 import { moneyLabel } from './money';
 import { esc, teamChip } from './common';
@@ -32,7 +34,6 @@ const CAREER_LABEL = { highSchool: '高校', college: '大学', industrial: '社
 
 let career: 'all' | 'highSchool' | 'college' | 'industrial' = 'all';
 let pos: 'all' | 'P' | 'C' | 'IF' | 'OF' = 'all';
-let sortKey: 'pot' | 'now' | 'age' = 'pot';
 let shown = 40;
 let showAllLog = false;
 /** 補強ポイントを開いているか */
@@ -45,12 +46,11 @@ export function openReinforceTab(t: typeof tab): void {
 }
 
 function candidateRow(w: World, d: DraftState, p: Player, canPick: boolean): string {
-  const rep = scoutReport(d, p, widthFactor(w, p));
   const posL = p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos];
   return `<div class="prow">
     ${faceOf(p)}<div class="grow">
       <div><b>${esc(fullName(p))}</b> <span class="muted small">${posL}｜${CAREER_LABEL[p.career]} ${p.age}歳｜${esc(p.birthPref)}${w.club?.scouts?.[regionOf(p.birthPref)] ? '（担当あり）' : ''}</span>${isAcademy(w, d, p.id) ? ' <span class="ac-mark">アカデミー出身</span>' : ''}</div>
-      <div class="abil">${reportAbilities(rep)}</div>
+      <div class="abil">${candidateAbilities(w, d, p)}</div>
       <div class="muted small">${visitNote(w, d, p.id)}</div>
     </div>
     <div style="display:flex;flex-direction:column;gap:4px">
@@ -157,9 +157,13 @@ function renderDraft(el: HTMLElement, w: World, tabs: string): void {
     return g === pos;
   });
   // 画面のランクの幅で並べる。同じなら、もう一方（将来性か即戦力）の高い順、最後は若い順
-  const reps = new Map(list.map((p) => [p.id, scoutReport(d, p, widthFactor(w, p))]));
-  const keys = sortKey === 'now' ? ['now', 'pot'] as const : ['pot', 'now'] as const;
-  list.sort((a, b) => (sortKey === 'age' ? a.age - b.age : 0) || compareSeen(reps.get(a.id)!, reps.get(b.id)!, keys) || a.age - b.age);
+  const by = (...f: Cmp<SeenRow>[]) => then<SeenRow>(...f, seenSort.pot, seenSort.young);
+  const visits = (r: SeenRow) => d.scout[r.p.id]?.visits ?? 0;
+  const order = sorter<SeenRow>('draft', [
+    ['pot', '将来性の高い順', by(seenSort.pot)], ['now', '即戦力の高い順', by(seenSort.now)], ['young', '若い順', by(seenSort.young)], ['visit', '視察した選手から', by((a, b) => visits(b) - visits(a))], ['pos', 'ポジション順', by(seenSort.pos)],
+    ...abilityItems<SeenRow>((k) => by(seenSort.ability(k)), pos === 'all' ? 'all' : pos === 'P' ? 'P' : 'F'),
+  ]);
+  list = order.sort(list.map((p) => ({ p, rep: scoutReport(d, p, widthFactor(w, p)) }))).map((r) => r.p);
   const seg = <T extends string>(name: string, cur: T, items: [T, string][]) =>
     `<div class="seg">${items.map(([k, l]) => `<button class="${cur === k ? 'on' : ''}" data-${name}="${k}">${l}</button>`).join('')}</div>`;
 
@@ -174,10 +178,10 @@ function renderDraft(el: HTMLElement, w: World, tabs: string): void {
       ${d.log.length > 8 ? `<button class="sub" id="dr-log" style="margin-top:6px">${showAllLog ? '最近だけ表示' : `すべて表示（${d.log.length}件）`}</button>` : ''}</div>` : ''}
     ${d.phase !== 'done' ? `
     <h2>候補（${list.length}人）</h2>
-    <p class="muted small">能力はスカウト報告の幅です（本当の値はこの幅の中）。${d.phase === 'scouting' ? `今月の視察 残り${visitsLeftThisMonth(w)}回。` : ''}</p>
+    <p class="muted small">能力はスカウト報告の幅です（本当の値はこの幅の中）。${d.phase === 'scouting' ? `今月の視察 残り${visitsLeftThisMonth(w)}回。` : ''}${SEEN_NOTE}</p>
     ${seg('career', career, [['all', '全員'], ['highSchool', '高校'], ['college', '大学'], ['industrial', '社会人']])}
     ${seg('pos', pos, [['all', '全員'], ['P', '投手'], ['C', '捕手'], ['IF', '内野'], ['OF', '外野']])}
-    ${seg('sort', sortKey, [['pot', '将来性順'], ['now', '即戦力順'], ['age', '若い順']])}
+    ${order.html}
     <div class="card">${list.slice(0, shown).map((p) => candidateRow(w, d, p, myTurn)).join('') || '<p class="muted">該当する候補はいません</p>'}
       ${list.length > shown ? `<button class="sub" id="dr-more" style="width:100%;margin-top:8px">もっと見る（残り${list.length - shown}人）</button>` : ''}</div>` : ''}
     ${d.phase === 'done' ? `<h2>各球団の1位</h2><div class="card small">${d.picks.filter((x) => x.round === 1 && !x.ikusei).map((x) => {
@@ -204,7 +208,7 @@ function renderDraft(el: HTMLElement, w: World, tabs: string): void {
   on('[data-tab]', (b) => { tab = b.dataset.tab as typeof tab; app.refresh(); });
   on('#dr-log', () => { showAllLog = !showAllLog; app.refresh(); });
   on('#dr-more', () => { shown += 40; app.refresh(); });
-  on('[data-visit]', (b) => { const why = visit(w, Number(b.dataset.visit)); if (why) alert(why); app.refresh(); });
+  on('[data-visit]', (b) => visitAndShow(w, Number(b.dataset.visit)));
   on('[data-pick]', (b) => {
     const id = Number(b.dataset.pick);
     const p = d.candidates.find((c) => c.id === id)!;
@@ -228,5 +232,4 @@ function renderDraft(el: HTMLElement, w: World, tabs: string): void {
   on('#dr-lottery', startShow);
   startShow();
   on('[data-pos]', (b) => { pos = b.dataset.pos as typeof pos; shown = 40; app.refresh(); });
-  on('[data-sort]', (b) => { sortKey = b.dataset.sort as typeof sortKey; shown = 40; app.refresh(); });
 }

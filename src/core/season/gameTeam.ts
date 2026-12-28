@@ -6,7 +6,9 @@ import { fitOf, headOf } from '../tactics';
 import { buildGameTeam } from '../sim/lineup';
 import type { GameTeam } from '../sim/types';
 import type { Player, Team } from '../types';
+import { prioritySet } from '../priority';
 import { relieverAvailable } from './firstTeam';
+import { pitchingPlan } from './pitchingPlan';
 import { lineupProblem } from './lineupCheck';
 import type { LevelKey, World } from './types';
 
@@ -18,14 +20,10 @@ export function levelPlayers(w: World, teamId: number, level: LevelKey): Player[
   return w.players.filter((p) => p.teamId === teamId && !p.retired && (level === 'first' ? reg.has(p.id) : !reg.has(p.id)));
 }
 
-/** 先発ローテーション（設定があればそれ、なければ先発投手の上位） */
+/** 先発ローテーション（一軍は設定を守り、空いた枠は自動で埋める。二軍は先発投手の上位） */
 export function rotationOf(w: World, teamId: number, level: LevelKey, players: Player[]): Player[] {
+  if (level === 'first') return pitchingPlan(w, teamId, players, w.season.settings[teamId]).rotation;
   const pitchers = players.filter((p) => p.mainPos === 'P');
-  const setting = level === 'first' ? w.season.settings[teamId]?.rotation : null;
-  if (setting) {
-    const rot = setting.map((id) => pitchers.find((p) => p.id === id)).filter((p): p is Player => !!p);
-    if (rot.length >= 4) return rot;
-  }
   const sps = pitchers.filter((p) => p.role === 'SP').sort((a, b) => spValue(b) - spValue(a));
   const rot = sps.slice(0, ROTATION_SIZE);
   if (rot.length < ROTATION_SIZE) {
@@ -48,7 +46,8 @@ export function makeGameTeam(w: World, team: Team, level: LevelKey, dh: boolean)
   const settings = w.season.settings[team.id];
 
   // 先発：ローテーションの順番で、疲れの取れている投手
-  const rot = rotationOf(w, team.id, level, players);
+  const plan = level === 'first' ? pitchingPlan(w, team.id, players, settings) : null;
+  const rot = plan?.rotation ?? rotationOf(w, team.id, level, players);
   const key = `${team.id}:${level}`;
   const start = w.season.rotationIdx[key] ?? 0;
   let starter: Player | null = null;
@@ -87,8 +86,9 @@ export function makeGameTeam(w: World, team: Team, level: LevelKey, dh: boolean)
     if (rested.length >= 9 && rested.some((p) => p.mainPos === 'C')) usable = rested;
   }
 
-  const closer = level === 'first' && settings?.closer != null ? pen.find((p) => p.id === settings.closer) ?? null : undefined;
-  const setup = level === 'first' && settings?.setup ? settings.setup.map((id) => pen.find((p) => p.id === id)).filter((p): p is Player => !!p) : undefined;
+  // 抑えと勝ちパターン：休みの投手がいれば、残りの投手から自動で補う
+  const closer = plan?.closer && pen.includes(plan.closer) ? plan.closer : undefined;
+  const setup = plan?.setup.filter((p) => pen.includes(p));
 
   const gt = buildGameTeam(team, [...usable, starter, ...pen], {
     dh,
@@ -97,6 +97,7 @@ export function makeGameTeam(w: World, team: Team, level: LevelKey, dh: boolean)
     lineup,
     closer,
     setup,
+    prefer: level === 'first' ? prioritySet(w, team.id) : undefined,
   });
   // ヘッドコーチとの相性は一軍だけ。名前は自球団だけ渡す（他球団の内情は出さない）
   if (level === 'first') {

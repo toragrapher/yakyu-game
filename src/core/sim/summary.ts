@@ -1,5 +1,6 @@
 // 試合後の「勝因・敗因」の文を作る
 import { OFFENSE_NAME, PITCHING_NAME } from '../../config/tactics';
+import { shortName } from '../labels';
 import type { Player } from '../types';
 import type { BatLine, GameResult, GameTeam, PitchLine } from './types';
 
@@ -44,12 +45,14 @@ function tacticLose(r: GameResult, gt: GameTeam, l: number): string | null {
   return null;
 }
 
-function findPlayer(gt: GameTeam, id: number): Player | undefined {
-  const all = [...gt.lineup.map((s) => s.player), ...gt.bench, gt.starter, ...gt.setup, ...(gt.closer ? [gt.closer] : []), ...gt.bullpen];
-  return all.find((p) => p.id === id);
-}
+const playersOf = (gt: GameTeam): Player[] => [...gt.lineup.map((s) => s.player), ...gt.bench, gt.starter, ...gt.setup, ...(gt.closer ? [gt.closer] : []), ...gt.bullpen];
 
-const nameOf = (gt: GameTeam, id: number) => findPlayer(gt, id)?.familyName ?? '?';
+/** 選手の短い名前（同じ姓の選手がチームにいれば、名も足す） */
+function nameOf(gt: GameTeam, id: number): string {
+  const all = playersOf(gt);
+  const p = all.find((x) => x.id === id);
+  return p ? shortName(p, all) : '?';
+}
 
 /** 打者の活躍度（大まかな点数） */
 function batScore(b: BatLine): number {

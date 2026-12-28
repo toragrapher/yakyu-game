@@ -12,7 +12,7 @@ import { foundingSupport, revenueItems } from '../src/core/revenue';
 import { Rng } from '../src/core/rng';
 import { createWorld } from '../src/core/season/advance';
 import type { World } from '../src/core/season/types';
-import { aiJudge, cashValue, corePlayers, isBigName, offseasonTradeOffers, salePrice, tradeBlocked } from '../src/core/trade';
+import { aiJudge, cashValue, corePlayers, isBigName, isKeyPlayer, offseasonTradeOffers, salePrice, tradeBlocked } from '../src/core/trade';
 import { rosterOf } from '../src/core/transfer';
 import { upgradeWorld } from '../src/core/upgrade';
 
@@ -96,7 +96,7 @@ describe('金銭トレード', () => {
     expect(why.some((x) => x?.includes('金銭だけでは'))).toBe(true);
   });
 
-  it('大型選手を金銭で譲る話は、めったに来ない。来ても、力に見合った額になる', () => {
+  it('主力を金銭だけで譲る話は、めったに来ない。来るのは控えで、力に見合った額になる', () => {
     const w = createWorld(6, cfg(), 2027);
     const others = w.teams.filter((t) => t.id !== w.userTeamId);
     const list = others.flatMap((t) => rosterOf(w, t.id)).filter((p) => !p.foreign && overall(p) >= 60);
@@ -105,20 +105,19 @@ describe('金銭トレード', () => {
     const rng = new Rng(8);
     let any = 0;
     let big = 0;
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < 300; i++) {
       offseasonTradeOffers(w, rng);
       const o = w.trade!.offers.find((x) => x.sale);
       if (!o) continue;
       any++;
       const p = w.players.find((x) => x.id === o.get[0])!;
       expect(o.cash).toBe(salePrice(p));
-      if (isBigName(w, p)) big++;
+      if (isKeyPlayer(w, p)) big++;
       if (overall(p) >= STAR_OVERALL + 5) expect(o.cash).toBeGreaterThan(20000);
     }
-    expect(any).toBeGreaterThan(40);
-    expect(any).toBeLessThan(85);
-    expect(big).toBeGreaterThan(0);
-    expect(big).toBeLessThan(26);
+    expect(any).toBeGreaterThan(45);
+    expect(any).toBeLessThan(110);
+    expect(big).toBeLessThan(16);
   });
 });
 
