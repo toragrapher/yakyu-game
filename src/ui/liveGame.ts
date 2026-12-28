@@ -6,7 +6,7 @@ import { playText, type PlayText } from '../core/sim/commentary';
 import type { GameResult, GameTeam } from '../core/sim/types';
 import { summaryFor } from '../core/sim/summary';
 import { esc } from './common';
-import { fieldSvg } from './field';
+import { fieldSvg, type Scoring } from './field';
 import { gameNames } from './gameView';
 
 const SPEEDS = [['slow', 'ゆっくり', 1500], ['mid', '普通', 750], ['fast', '速い', 280]] as const;
@@ -59,13 +59,25 @@ export function showLiveGame(g: LiveGame): void {
 
   bgmLive(true);
 
+  /** そのプレーで入った点（入らなければ undefined） */
+  const scoringOf = (i: number): Scoring | undefined => {
+    const e = plays[i];
+    const runs = e.score[e.half] - (i ? plays[i - 1].score[e.half] : 0);
+    return runs > 0 ? { runs, tag: texts[i].tag, teams: [g.away.team.shortName, g.home.team.shortName] } : undefined;
+  };
+
   let at = -1;
+  /** 1プレーずつ見て、今の場面に来たか（「結果まで」などで飛ばしていないか） */
+  let stepped = true;
   let paused = false;
   let timer = 0;
 
   const drawBoard = () => {
     const e = plays[Math.max(0, at)];
     const done = at >= plays.length - 1;
+    const scoring = scoringOf(Math.max(0, at));
+    // 試合が終わったら図はしまう。ただし、サヨナラの場面は見せる
+    const field = !done || (stepped && scoring != null);
     // 回ごとの得点：今の回までの、その時点の点
     const innings = Math.max(9, e.inning);
     const line: (number | null)[][] = [Array(innings).fill(null), Array(innings).fill(null)];
@@ -81,9 +93,9 @@ export function showLiveGame(g: LiveGame): void {
     }
     const row = (s: 0 | 1) => `<tr class="${!done && e.half === s ? 'lv-off' : ''}"><th class="tl"><span class="bc-bar" style="background:${colors[s]}"></span>${teams[s]}</th>${line[s].map((v, i) => `<td class="${!done && e.half === s && i === e.inning - 1 ? 'lv-now' : ''}">${v ?? (done && s === 1 && i === e.inning - 1 ? 'x' : '')}</td>`).join('')}<td class="lv-r">${e.score[s]}</td><td class="lv-he">${hits[s]}</td><td class="lv-he">${errors[s]}</td></tr>`;
     board.innerHTML = `<div class="scroll"><table class="line lv-line ${innings > 9 ? 'lv-long' : ''}"><tr><th></th>${Array.from({ length: innings }, (_, i) => `<th>${i + 1}</th>`).join('')}<th>計</th><th>安</th><th>失</th></tr>${row(0)}${row(1)}</table></div>
-      ${done ? '' : `<div class="lv-field" style="--d:${Math.min(600, SPEEDS.find(([k]) => k === speed)![2] * 0.6)}ms">${fieldSvg(e, Math.max(0, at), name)}
+      ${!field ? '' : `<div class="lv-field" style="--d:${Math.min(600, SPEEDS.find(([k]) => k === speed)![2] * 0.6)}ms">${fieldSvg(e, Math.max(0, at), name, scoring)}
         <div class="lv-count"><b>${e.inning}回${e.half === 0 ? '表' : '裏'}</b><span class="lv-outs" aria-label="${e.outs}アウト">${[0, 1, 2].map((i) => `<i class="${i < e.outs ? 'on' : ''}"></i>`).join('')}</span></div>
-        <div class="lv-key"><span class="hit">●ヒット</span><span class="out">✕アウト</span></div>
+        <div class="lv-key"><span class="hit">●ヒット</span><span class="out">✕アウト</span><span class="run">赤＝得点</span></div>
         <div class="lv-who pit"><span class="bc-k">投手</span>${name(e.pitcher)}</div><div class="lv-who bat"><span class="bc-k">打者</span>${name(e.player)}</div></div>`}`;
   };
 
@@ -125,6 +137,7 @@ export function showLiveGame(g: LiveGame): void {
     const end = Math.min(to, plays.length - 1);
     let html = '';
     for (let i = at + 1; i <= end; i++) html = lineHtml(i) + html;
+    stepped = end - at <= 1;
     at = end;
     logEl.insertAdjacentHTML('afterbegin', html);
     drawBoard();
@@ -136,7 +149,7 @@ export function showLiveGame(g: LiveGame): void {
     if (paused || at >= plays.length - 1) return;
     const base = SPEEDS.find(([k]) => k === speed)![2];
     // 得点の場面は、少し長く見せる
-    const wait = at >= 0 && texts[at].level >= 2 ? base * 1.8 : base;
+    const wait = at >= 0 && texts[at].level >= 2 ? base * 2.2 : base;
     timer = window.setTimeout(() => { go(at + 1); schedule(); }, wait);
   };
 

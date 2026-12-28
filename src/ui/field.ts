@@ -1,6 +1,7 @@
-// 試合速報のグラウンドの図：打球の飛んだ所（ヒットとアウトで色と印を変える）、走者のいる塁、走者の名前
+// 試合速報のグラウンドの図：打球の飛んだ所（ヒットとアウトで色と印を変え、得点が入れば赤くする）、走者のいる塁、走者の名前、得点の場面のスコア
 import { ballOf, type Ball } from '../core/sim/commentary';
 import type { PlayEvent, PlayKind } from '../core/sim/types';
+import { esc } from './common';
 
 /** 図の大きさ（commentary.ts の打球の場所も、この座標で書いてある） */
 export const FIELD = { w: 360, h: 262 };
@@ -53,15 +54,35 @@ function ballSvg(b: Ball): string {
 /** 走者の説明（読み上げ用） */
 const runnersText = (e: PlayEvent) => (e.bases.some((x) => x != null) ? `走者 ${['一', '二', '三'].filter((_, i) => e.bases[i] != null).join('・')}塁` : '走者なし');
 
-/** そのプレーの後のグラウンド。index は、試合の何番目のプレーか（文と同じ方向に飛ばすため）。name は、画面用に変換した名前を返す */
-export function fieldSvg(e: PlayEvent, index: number, name: (id: number) => string): string {
+/** 得点が入った場面。スコアは、そのプレーの後のもの */
+export interface Scoring {
+  runs: number;
+  /** 先制・同点・逆転などの印 */
+  tag: string | null;
+  /** 先攻・後攻の短い名前（画面用に変換していないもの） */
+  teams: [string, string];
+}
+
+/** 得点の場面のスコア。打球の落ちた所と重ならない側（外野への打球なら内野、内野への打球や押し出しなら外野）に出す */
+function scoreSvg(e: PlayEvent, s: Scoring, ball: Ball | null): string {
+  const [w, h] = [118, 48];
+  const cy = ball && ball.y < 150 ? 179 : 84;
+  const top = cy - h / 2;
+  const side = (i: 0 | 1, x: number) => `<text class="fd-team ${e.half === i ? 'on' : ''}" x="${x}" y="${top + 38}" textLength="${Math.min(28, widthOf(s.teams[i], 13))}" lengthAdjust="spacingAndGlyphs">${esc(s.teams[i])}</text>`;
+  return `<g class="fd-score fd-end"><rect x="${180 - w / 2}" y="${top}" width="${w}" height="${h}" rx="3"/><text class="fd-gain" x="180" y="${top + 15}">${s.tag ? `${s.tag}！ ` : ''}${s.runs}点</text>
+    ${side(0, 138)}<text class="fd-num" x="180" y="${top + 41}">${e.score[0]}-${e.score[1]}</text>${side(1, 222)}</g>`;
+}
+
+/** そのプレーの後のグラウンド。index は、試合の何番目のプレーか（文と同じ方向に飛ばすため）。name は、画面用に変換した名前を返す。scoring は、得点が入ったときだけ渡す */
+export function fieldSvg(e: PlayEvent, index: number, name: (id: number) => string, scoring?: Scoring): string {
   const ball = ballOf(e, index);
   const call = CALL[e.kind];
-  const cls = ball ? `fd-${ball.result}` : e.kind === 'BB' || e.kind === 'HBP' || e.kind === 'SB' ? 'fd-hit' : 'fd-out';
+  // 得点が入ったプレーは、本塁打と同じ赤にする（印の形は、ヒットの丸・アウトの×のまま）
+  const cls = scoring ? 'fd-run' : ball ? `fd-${ball.result}` : e.kind === 'BB' || e.kind === 'HBP' || e.kind === 'SB' ? 'fd-hit' : 'fd-out';
   const bases = BASES.map((p, i) => `<path class="fd-base ${e.bases[i] != null ? 'on' : ''}" d="M${p.x} ${p.y - 7} l11 7 l-11 7 l-11 -7 Z"/>`).join('');
   const names = BASES.map((p, i) => { const id = e.bases[i]; return id == null ? '' : label('fd-name', name(id), p.x + [18, 0, -18][i], p.y + [18, -17, 18][i], 12); }).join('');
   // 結果の文字：打球なら落ちた所の上（上に余裕がなければ下）、三振や四死球は本塁の前、盗塁は二塁の下
   const at = ball ? { x: ball.x, y: ball.y < 44 ? ball.y + 22 : ball.y - 20 } : e.kind === 'SB' || e.kind === 'CS' ? { x: 180, y: 166 } : { x: 180, y: 212 };
-  return `<svg viewBox="0 0 ${FIELD.w} ${FIELD.h}" role="img" aria-label="グラウンド。${runnersText(e)}${call ? `。${call}` : ''}">${GROUND}${bases}
-    <g class="${cls}">${ball ? ballSvg(ball) : ''}</g>${names}${call ? `<g class="${cls}">${label('fd-call fd-end', call, at.x, at.y, 14)}</g>` : ''}</svg>`;
+  return `<svg viewBox="0 0 ${FIELD.w} ${FIELD.h}" role="img" aria-label="グラウンド。${runnersText(e)}${call ? `。${call}` : ''}${scoring ? `。${scoring.runs}点、${e.score[0]}対${e.score[1]}` : ''}">${GROUND}${bases}
+    <g class="${cls}">${ball ? ballSvg(ball) : ''}</g>${names}${call ? `<g class="${cls}">${label('fd-call fd-end', call, at.x, at.y, 14)}</g>` : ''}${scoring ? scoreSvg(e, scoring, ball) : ''}</svg>`;
 }

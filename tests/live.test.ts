@@ -43,6 +43,12 @@ describe('テキスト試合速報', () => {
           const t = playText(e, k, k ? plays[k - 1].score : [0, 0], k === plays.length - 1, (id) => `#${id}`, ['A', 'B']);
           expect(t.text).not.toContain('undefined');
           if (t.tag) tags.add(t.tag);
+          // 1つのプレーで入るのは4点まで。「先制」は0対0からだけ
+          const prev = k ? plays[k - 1].score : [0, 0];
+          expect(e.score[e.half] - prev[e.half]).toBeGreaterThanOrEqual(0);
+          expect(e.score[e.half] - prev[e.half]).toBeLessThanOrEqual(4);
+          expect(e.score[1 - e.half]).toBe(prev[1 - e.half]);
+          if (t.tag === '先制') expect(prev).toEqual([0, 0]);
         });
       }
       for (const t of ['先制', '同点', '勝ち越し', '追加点']) expect(tags.has(t)).toBe(true);
@@ -70,6 +76,22 @@ describe('テキスト試合速報', () => {
       expect(svg.match(/class="fd-base on"/g)?.length ?? 0).toBe(bases.filter((x) => x != null).length);
       for (const id of bases) if (id != null) expect(svg).toContain(`走者${id}`);
       expect(svg).not.toMatch(/undefined|NaN/);
+      expect(svg).not.toContain('fd-score');
+    }
+  });
+
+  it('グラウンドの図：得点が入ったプレーは赤くなり、打球と重ならない所にスコアが出る', () => {
+    const kinds: PlayKind[] = ['S', 'D', 'T', 'HR', 'E', 'GO', 'FO', 'GDP', 'SF', 'SH', 'BB', 'HBP'];
+    for (const kind of kinds) for (let i = 0; i < 40; i++) {
+      const e: PlayEvent = { inning: 3, half: 1, kind, player: 9, pitcher: 8, outs: 1, bases: [null, null, null], score: [4, 12] };
+      const svg = fieldSvg(e, i, () => '', { runs: 2, tag: '逆転', teams: ['甲', '乙'] });
+      expect(svg).toContain('class="fd-run"');
+      expect(svg).not.toMatch(/class="fd-(hit|hr|out|error)"/);
+      expect(svg).toContain('4-12');
+      expect(svg).toContain('逆転！ 2点');
+      const b = ballOf(e, i);
+      const r = svg.match(/fd-score[^>]*><rect x="([\d.]+)" y="([\d.]+)" width="(\d+)" height="(\d+)"/)!.slice(1).map(Number);
+      if (b) expect(b.x > r[0] && b.x < r[0] + r[2] && b.y > r[1] && b.y < r[1] + r[3]).toBe(false);
     }
   });
 });

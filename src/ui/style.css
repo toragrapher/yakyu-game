@@ -454,6 +454,7 @@ body.lv-open { overflow: hidden; }
 .lv-key { position: absolute; right: 4px; top: 4px; display: flex; flex-direction: column; font-size: 11px; font-weight: 700; text-align: left; line-height: 1.5; }
 .lv-key .hit { color: #ffe14d; }
 .lv-key .out { color: #a9d6ff; }
+.lv-key .run { color: #ff6b78; }
 .lv-who { position: absolute; bottom: 2px; max-width: 32%; font-size: 14px; font-weight: 800; line-height: 1.25; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lv-who.pit { left: 4px; }
 .lv-who.bat { right: 4px; text-align: right; }
@@ -466,13 +467,19 @@ body.lv-open { overflow: hidden; }
 .fd-shadow { fill: none; stroke: rgba(0,0,0,.3); stroke-width: 2; stroke-dasharray: 3 4; }
 .fd-end { animation: fd-pop var(--d, .4s) ease-out; }
 .fd-hit { --c: #ffe14d; }
-.fd-hr { --c: #ff5a8a; }
+.fd-hr, .fd-run { --c: #ff4f5e; }
 .fd-out { --c: #a9d6ff; }
 .fd-error { --c: #ff9f3b; }
 .fd-end circle { fill: var(--c); stroke: #10182c; stroke-width: 1.5; }
 .fd-end path { fill: none; stroke: var(--c); stroke-width: 4; stroke-linecap: round; }
 .fd-call rect { fill: rgba(8,12,22,.88); stroke: var(--c, #fff); stroke-width: 1.5; }
 .fd-call text { fill: var(--c, #fff); font-size: 14px; font-weight: 900; text-anchor: middle; }
+.fd-score rect { fill: rgba(8,12,22,.92); stroke: var(--gold); stroke-width: 2; }
+.fd-score text { text-anchor: middle; font-weight: 900; }
+.fd-gain { fill: var(--gold); font-size: 13px; }
+.fd-num { fill: #fff; font-size: 25px; font-style: italic; }
+.fd-team { fill: #b9c4d8; font-size: 13px; }
+.fd-team.on { fill: var(--gold); }
 @keyframes fd-fly { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes fd-pop { 0%, 70% { opacity: 0; } 100% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .fd-ball, .fd-end { animation: none; } }
