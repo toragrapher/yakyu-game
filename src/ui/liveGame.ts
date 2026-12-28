@@ -2,7 +2,7 @@
 import { app } from './app';
 import { bgmAfterGame, bgmLive } from './bgm';
 import { showMoments } from './moment';
-import { playText, type PlayText } from '../core/sim/commentary';
+import { lineScore, playText, type PlayText } from '../core/sim/commentary';
 import type { GameResult, GameTeam } from '../core/sim/types';
 import { summaryFor } from '../core/sim/summary';
 import { esc } from './common';
@@ -80,16 +80,13 @@ export function showLiveGame(g: LiveGame): void {
     const e = plays[i];
     const done = i >= plays.length - 1;
     const innings = Math.max(9, e.inning);
-    const line: (number | null)[][] = [Array(innings).fill(null), Array(innings).fill(null)];
-    let prev: [number, number] = [0, 0];
+    const line = lineScore(plays, i);
     // 失策は守っている側に付ける
     const hits = [0, 0];
     const errors = [0, 0];
     for (const x of plays.slice(0, i + 1)) {
       if (x.kind === 'S' || x.kind === 'D' || x.kind === 'T' || x.kind === 'HR') hits[x.half]++;
       if (x.kind === 'E') errors[1 - x.half]++;
-      line[x.half][x.inning - 1] = (line[x.half][x.inning - 1] ?? 0) + x.score[x.half] - prev[x.half];
-      prev = x.score;
     }
     const row = (s: 0 | 1) => `<tr class="${!done && e.half === s ? 'lv-off' : ''}"><th class="tl"><span class="bc-bar" style="background:${colors[s]}"></span>${teams[s]}</th>${line[s].map((v, k) => `<td class="${!done && e.half === s && k === e.inning - 1 ? 'lv-now' : ''}">${v ?? (done && s === 1 && k === e.inning - 1 ? 'x' : '')}</td>`).join('')}<td class="lv-r">${e.score[s]}</td><td class="lv-he">${hits[s]}</td><td class="lv-he">${errors[s]}</td></tr>`;
     return `<div class="scroll"><table class="line lv-line ${innings > 9 ? 'lv-long' : ''}"><tr><th></th>${Array.from({ length: innings }, (_, k) => `<th>${k + 1}</th>`).join('')}<th>計</th><th>安</th><th>失</th></tr>${row(0)}${row(1)}</table></div>`;

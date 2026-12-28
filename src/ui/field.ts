@@ -42,13 +42,21 @@ function label(cls: string, text: string, x: number, y: number, size: number, ra
 }
 
 function ballSvg(b: Ball): string {
-  // フライは高く、ライナーは少し上がり、ゴロはまっすぐ転がる
-  const lift = b.path === 'fly' ? 70 : b.path === 'line' ? 22 : 0;
-  const mx = (HOME.x + b.x) / 2;
-  const my = Math.max(-20, (HOME.y + b.y) / 2 - lift);
-  const d = lift ? `M${HOME.x} ${HOME.y} Q${mx} ${my} ${b.x} ${b.y}` : `M${HOME.x} ${HOME.y} L${b.x} ${b.y}`;
+  // フライは高く、ライナーは少し上がり、ゴロは途中で1回はずむ
+  const arc = (x0: number, y0: number, x1: number, y1: number, lift: number) =>
+    `Q${((x0 + x1) / 2).toFixed(1)} ${Math.max(-20, (y0 + y1) / 2 - lift).toFixed(1)} ${x1} ${y1}`;
+  let d = `M${HOME.x} ${HOME.y} `;
+  let bounce = '';
+  if (b.path === 'ground') {
+    // 短いゴロ（バントなど）ほど、小さくはずむ
+    const hop = Math.min(56, Math.hypot(b.x - HOME.x, b.y - HOME.y) * 0.7);
+    const bx = Math.round(HOME.x + (b.x - HOME.x) * 0.45);
+    const by = Math.round(HOME.y + (b.y - HOME.y) * 0.45);
+    bounce = `<ellipse class="fd-bounce" cx="${bx}" cy="${by}" rx="6" ry="3"/>`;
+    d += `${arc(HOME.x, HOME.y, bx, by, hop * 0.15)} ${arc(bx, by, b.x, b.y, hop)}`;
+  } else d += arc(HOME.x, HOME.y, b.x, b.y, b.path === 'fly' ? 70 : 22);
   const end = b.result === 'out' ? `<path d="M${b.x - 5} ${b.y - 5} l10 10 M${b.x + 5} ${b.y - 5} l-10 10"/>` : `<circle cx="${b.x}" cy="${b.y}" r="${b.result === 'hr' ? 8 : 6}"/>`;
-  return `${lift ? `<path class="fd-shadow" d="M${HOME.x} ${HOME.y} L${b.x} ${b.y}"/>` : ''}<path class="fd-ball" pathLength="1" d="${d}"/><g class="fd-end">${end}</g>`;
+  return `<path class="fd-shadow" d="M${HOME.x} ${HOME.y} L${b.x} ${b.y}"/>${bounce}<path class="fd-ball" pathLength="1" d="${d}"/><g class="fd-end">${end}</g>`;
 }
 
 /** 走者の説明（読み上げ用） */

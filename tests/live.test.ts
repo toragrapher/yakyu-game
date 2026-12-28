@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ballOf, playText } from '../src/core/sim/commentary';
+import { ballOf, lineScore, playText } from '../src/core/sim/commentary';
 import type { PlayEvent, PlayKind } from '../src/core/sim/types';
 import { FIELD, fieldSvg } from '../src/ui/field';
 import { advanceDay, createWorld } from '../src/core/season/advance';
@@ -38,11 +38,17 @@ describe('テキスト試合速報', () => {
           expect(count(['pitcher'], h)).toBe(r.pitching[1 - h].length - 1);
           expect(count(['half'], h)).toBe(r.line[h].filter((x) => x != null).length);
         }
+        const final = lineScore(plays, plays.length - 1);
+        for (const h of [0, 1] as const) expect(final[h].filter((x) => x != null)).toEqual(r.line[h].filter((x) => x != null));
         plays.forEach((e, k) => {
           expect(e.outs).toBeLessThanOrEqual(3);
           const t = playText(e, k, k ? plays[k - 1].score : [0, 0], k === plays.length - 1, (id) => `#${id}`, ['A', 'B']);
           expect(t.text).not.toContain('undefined');
           if (t.tag) tags.add(t.tag);
+          // 攻撃中で無得点の回は空欄。3アウトになってから0が付く
+          const cell = lineScore(plays, k)[e.half][e.inning - 1];
+          if (k < plays.length - 1 && e.outs < 3) expect(cell).not.toBe(0);
+          if (e.outs === 3) expect(cell).not.toBeNull();
           // 1つのプレーで入るのは4点まで。「先制」は0対0からだけ
           const prev = k ? plays[k - 1].score : [0, 0];
           expect(e.score[e.half] - prev[e.half]).toBeGreaterThanOrEqual(0);
@@ -77,6 +83,14 @@ describe('テキスト試合速報', () => {
       for (const id of bases) if (id != null) expect(svg).toContain(`走者${id}`);
       expect(svg).not.toMatch(/undefined|NaN/);
       expect(svg).not.toContain('fd-score');
+    }
+  });
+
+  it('グラウンドの図：ゴロは1回はずみ、フライとライナーははずまない', () => {
+    for (let i = 0; i < 40; i++) for (const kind of ['S', 'D', 'HR', 'GO', 'FO', 'GDP', 'SH', 'E'] as PlayKind[]) {
+      const e: PlayEvent = { inning: 1, half: 0, kind, player: 9, pitcher: 8, outs: 1, bases: [null, null, null], score: [0, 0] };
+      const d = fieldSvg(e, i, () => '').match(/class="fd-ball"[^>]* d="([^"]+)"/)![1];
+      expect(d.match(/Q/g)!.length).toBe(ballOf(e, i)!.path === 'ground' ? 2 : 1);
     }
   });
 

@@ -467,6 +467,7 @@ body.lv-open { overflow: hidden; }
 .fd-name text { fill: #fff; font-size: 12px; font-weight: 700; text-anchor: middle; }
 .fd-ball { fill: none; stroke: var(--c); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1; animation: fd-fly var(--d, .4s) ease-out; }
 .fd-shadow { fill: none; stroke: rgba(0,0,0,.3); stroke-width: 2; stroke-dasharray: 3 4; }
+.fd-bounce { fill: none; stroke: #fff; stroke-width: 1.5; opacity: .8; animation: fd-land var(--d, .4s) ease-out; }
 .fd-end { animation: fd-pop var(--d, .4s) ease-out; }
 .fd-was { opacity: 0; animation: fd-gone var(--d, .4s) ease-out; }
 .fd-hit { --c: #ffe14d; }
@@ -484,9 +485,10 @@ body.lv-open { overflow: hidden; }
 .fd-team { fill: #b9c4d8; font-size: 13px; }
 .fd-team.on { fill: var(--gold); }
 @keyframes fd-fly { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes fd-land { 0%, 25% { opacity: 0; } 40%, 100% { opacity: .8; } }
 @keyframes fd-pop { 0%, 70% { opacity: 0; } 100% { opacity: 1; } }
 @keyframes fd-gone { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .fd-ball, .fd-end, .fd-was { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .fd-ball, .fd-bounce, .fd-end, .fd-was { animation: none; } }
 .lv-log { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; min-height: 0; }
 .lv-half { margin: 10px 0 4px; padding: 3px 10px; font-size: 13px; font-weight: 800; color: #fff; background: linear-gradient(90deg, var(--tc), transparent); }
 .lv-play { display: flex; align-items: center; padding: 7px 8px; font-size: 15px; border-bottom: 1px solid rgba(255,255,255,.06); }

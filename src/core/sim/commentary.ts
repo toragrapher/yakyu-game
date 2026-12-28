@@ -43,6 +43,21 @@ export function ballOf(e: PlayEvent, index: number): Ball | null {
   return { x: f[1], y: f[2], path: f[3], result };
 }
 
+/** 回ごとの得点。i 番目のプレーまでの、その時点のもの（まだ攻撃していない回は null）。
+ * 攻撃の途中（3アウトの前）で、まだ点が入っていない回も null。0は、その回の攻撃が終わってから付ける */
+export function lineScore(plays: readonly PlayEvent[], i: number): (number | null)[][] {
+  const now = plays[i];
+  const innings = Math.max(9, now.inning);
+  const line: (number | null)[][] = [Array(innings).fill(null), Array(innings).fill(null)];
+  let prev: readonly number[] = [0, 0];
+  for (const x of plays.slice(0, i + 1)) {
+    line[x.half][x.inning - 1] = (line[x.half][x.inning - 1] ?? 0) + x.score[x.half] - prev[x.half];
+    prev = x.score;
+  }
+  if (now.outs < 3 && i < plays.length - 1 && line[now.half][now.inning - 1] === 0) line[now.half][now.inning - 1] = null;
+  return line;
+}
+
 export interface PlayText {
   /** 見出し（回の始まり）、普通の1行、選手の交代 */
   type: 'half' | 'play' | 'change';
