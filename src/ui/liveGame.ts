@@ -3,9 +3,10 @@ import { app } from './app';
 import { bgmAfterGame, bgmLive } from './bgm';
 import { showMoments } from './moment';
 import { playText, type PlayText } from '../core/sim/commentary';
-import type { GameResult, GameTeam, PlayEvent } from '../core/sim/types';
+import type { GameResult, GameTeam } from '../core/sim/types';
 import { summaryFor } from '../core/sim/summary';
 import { esc } from './common';
+import { fieldSvg } from './field';
 import { gameNames } from './gameView';
 
 const SPEEDS = [['slow', 'ゆっくり', 1500], ['mid', '普通', 750], ['fast', '速い', 280]] as const;
@@ -30,12 +31,6 @@ export interface LiveGame {
   userTeamId: number;
   /** 試合の後に出す精算 */
   after: string;
-}
-
-/** 塁の図（走者がいる塁を光らせる） */
-function diamond(b: PlayEvent['bases']): string {
-  const base = (x: number, y: number, on: boolean) => `<rect x="${x - 8}" y="${y - 8}" width="16" height="16" transform="rotate(45 ${x} ${y})" class="${on ? 'on' : ''}"/>`;
-  return `<svg class="lv-dia" viewBox="0 0 72 54" role="img" aria-label="${b.some((x) => x != null) ? `走者 ${['一', '二', '三'].filter((_, i) => b[i] != null).join('・')}塁` : '走者なし'}">${base(58, 32, b[0] != null)}${base(36, 12, b[1] != null)}${base(14, 32, b[2] != null)}</svg>`;
 }
 
 export function showLiveGame(g: LiveGame): void {
@@ -86,9 +81,10 @@ export function showLiveGame(g: LiveGame): void {
     }
     const row = (s: 0 | 1) => `<tr class="${!done && e.half === s ? 'lv-off' : ''}"><th class="tl"><span class="bc-bar" style="background:${colors[s]}"></span>${teams[s]}</th>${line[s].map((v, i) => `<td class="${!done && e.half === s && i === e.inning - 1 ? 'lv-now' : ''}">${v ?? (done && s === 1 && i === e.inning - 1 ? 'x' : '')}</td>`).join('')}<td class="lv-r">${e.score[s]}</td><td class="lv-he">${hits[s]}</td><td class="lv-he">${errors[s]}</td></tr>`;
     board.innerHTML = `<div class="scroll"><table class="line lv-line ${innings > 9 ? 'lv-long' : ''}"><tr><th></th>${Array.from({ length: innings }, (_, i) => `<th>${i + 1}</th>`).join('')}<th>計</th><th>安</th><th>失</th></tr>${row(0)}${row(1)}</table></div>
-      ${done ? '' : `<div class="lv-state">${diamond(e.bases)}
+      ${done ? '' : `<div class="lv-field" style="--d:${Math.min(600, SPEEDS.find(([k]) => k === speed)![2] * 0.6)}ms">${fieldSvg(e, Math.max(0, at), name)}
         <div class="lv-count"><b>${e.inning}回${e.half === 0 ? '表' : '裏'}</b><span class="lv-outs" aria-label="${e.outs}アウト">${[0, 1, 2].map((i) => `<i class="${i < e.outs ? 'on' : ''}"></i>`).join('')}</span></div>
-        <div class="lv-who"><div><span class="bc-k">投手</span>${name(e.pitcher)}</div><div><span class="bc-k">打者</span>${name(e.player)}</div></div></div>`}`;
+        <div class="lv-key"><span class="hit">●ヒット</span><span class="out">✕アウト</span></div>
+        <div class="lv-who pit"><span class="bc-k">投手</span>${name(e.pitcher)}</div><div class="lv-who bat"><span class="bc-k">打者</span>${name(e.player)}</div></div>`}`;
   };
 
   const lineHtml = (i: number) => {

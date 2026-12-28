@@ -444,16 +444,38 @@ body.lv-open { overflow: hidden; }
 .lv-line td { min-width: 1.5em; height: 26px; }
 .lv-line td.lv-now { background: rgba(255,197,46,.25); }
 .lv-line td.lv-r { font-size: 20px; font-weight: 900; font-style: italic; color: var(--gold); }
-.lv-state { display: flex; align-items: center; gap: 12px; margin: 6px 0; padding: 6px 10px; background: rgba(0,0,0,.4); border-left: 3px solid var(--gold); }
-.lv-dia { width: 72px; height: 54px; flex: none; }
-.lv-dia rect { fill: rgba(255,255,255,.08); stroke: var(--muted); stroke-width: 1.5; }
-.lv-dia rect.on { fill: var(--gold); stroke: #fff; }
-.lv-count { display: flex; flex-direction: column; gap: 6px; flex: none; }
-.lv-count b { font-size: 18px; font-style: italic; }
-.lv-outs i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 4px; box-shadow: inset 0 0 0 1px var(--muted); }
+/* グラウンドの図 */
+.lv-field { position: relative; margin: 4px 0 6px; background: #05080f; text-align: center; }
+.lv-field svg { display: block; width: 100%; height: auto; max-height: 33vh; margin: 0 auto; }
+.lv-count { position: absolute; left: 4px; top: 4px; display: flex; flex-direction: column; gap: 5px; text-align: left; }
+.lv-count b { font-size: 17px; font-style: italic; line-height: 1.1; }
+.lv-outs i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 4px; box-shadow: inset 0 0 0 1px var(--muted); }
 .lv-outs i.on { background: #ff4d4d; box-shadow: 0 0 6px #ff4d4d; }
-.lv-who { min-width: 0; font-weight: 700; }
-.lv-who .bc-k { display: inline-block; width: 3em; }
+.lv-key { position: absolute; right: 4px; top: 4px; display: flex; flex-direction: column; font-size: 11px; font-weight: 700; text-align: left; line-height: 1.5; }
+.lv-key .hit { color: #ffe14d; }
+.lv-key .out { color: #a9d6ff; }
+.lv-who { position: absolute; bottom: 2px; max-width: 32%; font-size: 14px; font-weight: 800; line-height: 1.25; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lv-who.pit { left: 4px; }
+.lv-who.bat { right: 4px; text-align: right; }
+.lv-who .bc-k { display: block; }
+.fd-base { fill: #fff; stroke: rgba(0,0,0,.35); stroke-width: 1; }
+.fd-base.on { fill: #ff3b3b; stroke: #fff; stroke-width: 1.5; }
+.fd-name rect { fill: rgba(8,12,22,.85); }
+.fd-name text { fill: #fff; font-size: 12px; font-weight: 700; text-anchor: middle; }
+.fd-ball { fill: none; stroke: var(--c); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1; animation: fd-fly var(--d, .4s) ease-out; }
+.fd-shadow { fill: none; stroke: rgba(0,0,0,.3); stroke-width: 2; stroke-dasharray: 3 4; }
+.fd-end { animation: fd-pop var(--d, .4s) ease-out; }
+.fd-hit { --c: #ffe14d; }
+.fd-hr { --c: #ff5a8a; }
+.fd-out { --c: #a9d6ff; }
+.fd-error { --c: #ff9f3b; }
+.fd-end circle { fill: var(--c); stroke: #10182c; stroke-width: 1.5; }
+.fd-end path { fill: none; stroke: var(--c); stroke-width: 4; stroke-linecap: round; }
+.fd-call rect { fill: rgba(8,12,22,.88); stroke: var(--c, #fff); stroke-width: 1.5; }
+.fd-call text { fill: var(--c, #fff); font-size: 14px; font-weight: 900; text-anchor: middle; }
+@keyframes fd-fly { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes fd-pop { 0%, 70% { opacity: 0; } 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .fd-ball, .fd-end { animation: none; } }
 .lv-log { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; min-height: 0; }
 .lv-half { margin: 10px 0 4px; padding: 3px 10px; font-size: 13px; font-weight: 800; color: #fff; background: linear-gradient(90deg, var(--tc), transparent); }
 .lv-play { display: flex; align-items: center; padding: 7px 8px; font-size: 15px; border-bottom: 1px solid rgba(255,255,255,.06); }

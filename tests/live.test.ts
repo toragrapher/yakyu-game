@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { playText } from '../src/core/sim/commentary';
+import { ballOf, playText } from '../src/core/sim/commentary';
+import type { PlayEvent, PlayKind } from '../src/core/sim/types';
+import { FIELD, fieldSvg } from '../src/ui/field';
 import { advanceDay, createWorld } from '../src/core/season/advance';
 
 const cfg = () => ({ teamCounts: [6, 6] as [number, number], games: 60, interleague: { mode: 'none' as const, games: 0 }, dh: [true, false] as [boolean, boolean], postseason: { teams: [3, 3] as [number, number], advantage: true } });
@@ -44,6 +46,30 @@ describe('テキスト試合速報', () => {
         });
       }
       for (const t of ['先制', '同点', '勝ち越し', '追加点']) expect(tags.has(t)).toBe(true);
+    }
+  });
+
+  it('グラウンドの図：打球は文と同じ方向に飛び、ヒットとアウトで印が変わり、走者のいる塁だけ色が変わる', () => {
+    const batted: PlayKind[] = ['S', 'D', 'T', 'HR', 'E', 'GO', 'FO', 'GDP', 'SF'];
+    const others: PlayKind[] = ['K', 'BB', 'HBP', 'SB', 'CS', 'half', 'pitcher', 'ph'];
+    const event = (kind: PlayKind, bases: PlayEvent['bases'] = [null, null, null]): PlayEvent => ({ inning: 1, half: 0, kind, player: 9, pitcher: 8, outs: 1, bases, score: [0, 0] });
+    for (let i = 0; i < 60; i++) {
+      for (const k of batted) {
+        const b = ballOf(event(k), i)!;
+        const t = playText(event(k), i, [0, 0], false, () => '', ['A', 'B']).text;
+        expect(b.result).toBe(k === 'HR' ? 'hr' : 'SDT'.includes(k) ? 'hit' : k === 'E' ? 'error' : 'out');
+        expect(b.x > 0 && b.x < FIELD.w && b.y > 0 && b.y < FIELD.h).toBe(true);
+        if (/レフト|左中間|三遊間|サード|ショート/.test(t)) expect(b.x).toBeLessThan(180);
+        if (/ライト|右中間|一・二塁間|ファースト|セカンド/.test(t)) expect(b.x).toBeGreaterThan(180);
+      }
+      for (const k of ['SH', 'BF'] as const) expect(ballOf(event(k), i)!.result).toBe('out');
+      for (const k of others) expect(ballOf(event(k), i)).toBeNull();
+    }
+    for (const k of [...batted, ...others]) for (const bases of [[null, null, null], [1, null, null], [null, 2, 3], [1, 2, 3]] as PlayEvent['bases'][]) {
+      const svg = fieldSvg(event(k, bases), 3, (id) => `走者${id}`);
+      expect(svg.match(/class="fd-base on"/g)?.length ?? 0).toBe(bases.filter((x) => x != null).length);
+      for (const id of bases) if (id != null) expect(svg).toContain(`走者${id}`);
+      expect(svg).not.toMatch(/undefined|NaN/);
     }
   });
 });

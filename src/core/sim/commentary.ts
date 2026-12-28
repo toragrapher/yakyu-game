@@ -4,18 +4,44 @@ import type { PlayEvent } from './types';
 
 const pick = <T>(list: readonly T[], seed: number): T => list[Math.abs(Math.imul(seed + 7, 2654435761) >> 8) % list.length];
 
-const HITS = {
-  S: ['レフト前ヒット', 'センター前ヒット', 'ライト前ヒット', '三遊間を破るヒット', '一・二塁間を破るヒット', '内野安打'],
-  D: ['左中間を破る二塁打', '右中間を破る二塁打', 'レフト線への二塁打', 'ライト線への二塁打', 'フェンス直撃の二塁打'],
-  T: ['右中間を深く破る三塁打', 'ライト線を抜ける三塁打', '左中間を深く破る三塁打'],
-  HR: ['レフトスタンドへ', 'センターバックスクリーンへ', 'ライトスタンドへ', '左中間スタンドへ', '右中間スタンドへ'],
-  K: ['空振り三振', '見逃し三振', '空振り三振', '変化球に空振り三振'],
-  GO: ['ショートゴロ', 'セカンドゴロ', 'サードゴロ', 'ファーストゴロ', 'ピッチャーゴロ'],
-  FO: ['センターフライ', 'レフトフライ', 'ライトフライ', 'ショートフライ', 'セカンドフライ', 'ファウルフライ'],
-  SF: ['センターへの犠牲フライ', 'レフトへの犠牲フライ', 'ライトへの犠牲フライ'],
-  E: ['ショートのエラーで出塁', 'サードのエラーで出塁', 'セカンドのエラーで出塁', 'ファーストのエラーで出塁'],
-  GDP: ['ショートゴロ、併殺打', 'セカンドゴロ、併殺打', 'サードゴロ、併殺打'],
-} as const;
+/** 打球の飛び方（転がる・ライナー・フライ） */
+export type BallPath = 'ground' | 'line' | 'fly';
+/** 言い回しと、その打球が飛んだ所（グラウンドの図の座標。src/ui/field.ts の 360×262 の図に合わせる） */
+type Phrase = readonly [text: string, x: number, y: number, path: BallPath];
+const HITS: Record<'S' | 'D' | 'T' | 'HR' | 'GO' | 'FO' | 'SF' | 'E' | 'GDP', readonly Phrase[]> = {
+  S: [['レフト前ヒット', 92, 116, 'line'], ['センター前ヒット', 180, 104, 'line'], ['ライト前ヒット', 268, 116, 'line'], ['三遊間を破るヒット', 104, 134, 'ground'], ['一・二塁間を破るヒット', 256, 134, 'ground'], ['内野安打', 136, 172, 'ground']],
+  D: [['左中間を破る二塁打', 112, 68, 'line'], ['右中間を破る二塁打', 248, 68, 'line'], ['レフト線への二塁打', 46, 118, 'line'], ['ライト線への二塁打', 314, 118, 'line'], ['フェンス直撃の二塁打', 176, 46, 'fly']],
+  T: [['右中間を深く破る三塁打', 258, 62, 'line'], ['ライト線を抜ける三塁打', 322, 114, 'line'], ['左中間を深く破る三塁打', 102, 62, 'line']],
+  HR: [['レフトスタンドへ', 64, 58, 'fly'], ['センターバックスクリーンへ', 180, 22, 'fly'], ['ライトスタンドへ', 296, 58, 'fly'], ['左中間スタンドへ', 116, 32, 'fly'], ['右中間スタンドへ', 244, 32, 'fly']],
+  GO: [['ショートゴロ', 142, 160, 'ground'], ['セカンドゴロ', 218, 160, 'ground'], ['サードゴロ', 114, 178, 'ground'], ['ファーストゴロ', 246, 178, 'ground'], ['ピッチャーゴロ', 180, 196, 'ground']],
+  FO: [['センターフライ', 180, 84, 'fly'], ['レフトフライ', 92, 104, 'fly'], ['ライトフライ', 268, 104, 'fly'], ['ショートフライ', 142, 146, 'fly'], ['セカンドフライ', 218, 146, 'fly'], ['ファウルフライ', 82, 206, 'fly']],
+  SF: [['センターへの犠牲フライ', 180, 72, 'fly'], ['レフトへの犠牲フライ', 84, 96, 'fly'], ['ライトへの犠牲フライ', 276, 96, 'fly']],
+  E: [['ショートのエラーで出塁', 142, 160, 'ground'], ['サードのエラーで出塁', 114, 178, 'ground'], ['セカンドのエラーで出塁', 218, 160, 'ground'], ['ファーストのエラーで出塁', 246, 178, 'ground']],
+  GDP: [['ショートゴロ、併殺打', 142, 160, 'ground'], ['セカンドゴロ、併殺打', 218, 160, 'ground'], ['サードゴロ、併殺打', 114, 178, 'ground']],
+};
+const STRIKEOUTS = ['空振り三振', '見逃し三振', '空振り三振', '変化球に空振り三振'] as const;
+const BUNTS: readonly Phrase[] = [['', 158, 220, 'ground'], ['', 202, 220, 'ground']];
+
+/** グラウンドの図に出す打球 */
+export interface Ball {
+  x: number;
+  y: number;
+  path: BallPath;
+  /** ヒット・本塁打・アウト・失策で、色と印を変える */
+  result: 'hit' | 'hr' | 'out' | 'error';
+}
+
+/** その打席の言い回し（打球のないプレーは null）。文と図で同じものを使う */
+const phraseOf = (e: PlayEvent, index: number): Phrase | null =>
+  e.kind === 'SH' || e.kind === 'BF' ? pick(BUNTS, index) : e.kind in HITS ? pick(HITS[e.kind as keyof typeof HITS], index) : null;
+
+/** その打席の打球（三振・四死球・盗塁などは null） */
+export function ballOf(e: PlayEvent, index: number): Ball | null {
+  const f = phraseOf(e, index);
+  if (!f) return null;
+  const result = e.kind === 'HR' ? 'hr' : e.kind === 'S' || e.kind === 'D' || e.kind === 'T' ? 'hit' : e.kind === 'E' ? 'error' : 'out';
+  return { x: f[1], y: f[2], path: f[3], result };
+}
 
 export interface PlayText {
   /** 見出し（回の始まり）、普通の1行、選手の交代 */
@@ -59,10 +85,10 @@ export function playText(e: PlayEvent, index: number, prev: [number, number], la
   else if (e.kind === 'HBP') text = `${who}　${runs ? '押し出しのデッドボール' : 'デッドボール'}`;
   else if (e.kind === 'HR') {
     const what = runs === 4 ? '満塁ホームラン' : runs === 1 ? 'ソロホームラン' : `${runs}ランホームラン`;
-    text = `${who}　${pick(HITS.HR, index)}${what}！`;
+    text = `${who}　${phraseOf(e, index)![0]}${what}！`;
     level = 3;
   } else {
-    text = `${who}　${pick(HITS[e.kind], index)}`;
+    text = `${who}　${e.kind === 'K' ? pick(STRIKEOUTS, index) : phraseOf(e, index)![0]}`;
     if (e.kind === 'S' || e.kind === 'D' || e.kind === 'T' || e.kind === 'E') level = 1;
   }
   if (runs && e.kind !== 'HR') {
