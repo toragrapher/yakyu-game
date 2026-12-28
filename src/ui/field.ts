@@ -73,14 +73,23 @@ function scoreSvg(e: PlayEvent, s: Scoring, ball: Ball | null): string {
     ${side(0, 138)}<text class="fd-num" x="180" y="${top + 41}">${e.score[0]}-${e.score[1]}</text>${side(1, 222)}</g>`;
 }
 
-/** そのプレーの後のグラウンド。index は、試合の何番目のプレーか（文と同じ方向に飛ばすため）。name は、画面用に変換した名前を返す。scoring は、得点が入ったときだけ渡す */
-export function fieldSvg(e: PlayEvent, index: number, name: (id: number) => string, scoring?: Scoring): string {
+/** そのプレーの後のグラウンド。index は、試合の何番目のプレーか（文と同じ方向に飛ばすため）。name は、画面用に変換した名前を返す。scoring は、得点が入ったときだけ渡す。
+ * before は、そのプレーの前の塁。打球が落ちるまでは前の走者を見せ、落ちてから今の走者に変える */
+export function fieldSvg(e: PlayEvent, index: number, name: (id: number) => string, scoring?: Scoring, before: PlayEvent['bases'] = e.bases): string {
   const ball = ballOf(e, index);
   const call = CALL[e.kind];
   // 得点が入ったプレーは、本塁打と同じ赤にする（印の形は、ヒットの丸・アウトの×のまま）
   const cls = scoring ? 'fd-run' : ball ? `fd-${ball.result}` : e.kind === 'BB' || e.kind === 'HBP' || e.kind === 'SB' ? 'fd-hit' : 'fd-out';
-  const bases = BASES.map((p, i) => `<path class="fd-base ${e.bases[i] != null ? 'on' : ''}" d="M${p.x} ${p.y - 7} l11 7 l-11 7 l-11 -7 Z"/>`).join('');
-  const names = BASES.map((p, i) => { const id = e.bases[i]; return id == null ? '' : label('fd-name', name(id), p.x + [18, 0, -18][i], p.y + [18, -17, 18][i], 12); }).join('');
+  // 結果のあるプレーだけ、塁を後から変える（回の始まりや選手の交代は、すぐに今の塁を見せる）
+  const was = call ? before : e.bases;
+  const base = (i: number, c: string) => { const p = BASES[i]; return `<path class="fd-base ${c}" d="M${p.x} ${p.y - 7} l11 7 l-11 7 l-11 -7 Z"/>`; };
+  const nameAt = (i: number, id: number | null, c: string) => (id == null ? '' : label(`fd-name ${c}`, name(id), BASES[i].x + [18, 0, -18][i], BASES[i].y + [18, -17, 18][i], 12));
+  // ずっと走者がいる塁は赤いまま。いなくなる塁と新しく埋まる塁だけ、打球が落ちたときに変える
+  const bases = BASES.map((_, i) => {
+    const [a, b] = [was[i] != null, e.bases[i] != null];
+    return a && b ? base(i, 'on') : base(i, '') + (a ? base(i, 'on fd-was') : b ? base(i, 'on fd-end') : '');
+  }).join('');
+  const names = BASES.map((_, i) => (was[i] === e.bases[i] ? nameAt(i, e.bases[i], '') : nameAt(i, was[i], 'fd-was') + nameAt(i, e.bases[i], 'fd-end'))).join('');
   // 結果の文字：打球なら落ちた所の上（上に余裕がなければ下）、三振や四死球は本塁の前、盗塁は二塁の下
   const at = ball ? { x: ball.x, y: ball.y < 44 ? ball.y + 22 : ball.y - 20 } : e.kind === 'SB' || e.kind === 'CS' ? { x: 180, y: 166 } : { x: 180, y: 212 };
   return `<svg viewBox="0 0 ${FIELD.w} ${FIELD.h}" role="img" aria-label="グラウンド。${runnersText(e)}${call ? `。${call}` : ''}${scoring ? `。${scoring.runs}点、${e.score[0]}対${e.score[1]}` : ''}">${GROUND}${bases}

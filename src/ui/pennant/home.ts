@@ -15,7 +15,7 @@ import { teamSchedule } from '../../core/schedule/schedule';
 import type { LeagueConfig, Player, Team } from '../../core/types';
 import { POSTSEASON_NAMES } from '../../config/postseason';
 import { app, DEV_MODE } from '../app';
-import { esc, teamChip } from '../common';
+import { esc, resultMark, teamChip } from '../common';
 import { renderGameResult } from '../gameView';
 import { endSkip, startSkip } from '../../core/skipSummary';
 import { showSkipSummary } from '../skipSummary';
@@ -293,9 +293,6 @@ function rankLine(w: World, teamId: number, withLeague: boolean): string {
   const league = withLeague ? `${LEAGUE_NAMES[w.teams.find((t) => t.id === teamId)!.league]} ` : '';
   return `<span class="bc-rank2">${league}${at.label ? `${at.label} ` : ''}<b>${at.rank}位</b></span><span class="bc-rec">${s.w}勝${s.l}敗${s.t ? `(${s.t})` : ''}</span>`;
 }
-
-/** 結果の記号 */
-const mark = (r: 'W' | 'L' | 'T') => (r === 'W' ? '○' : r === 'L' ? '●' : '△');
 
 function pitcherLine(w: World, p: Player | null): string {
   if (!p) return '未定';
@@ -699,7 +696,7 @@ export function renderHome(el: HTMLElement): void {
         <div class="bc-stat"><span class="bc-k">${sk ? (sk.kind === 'W' ? '連勝' : '連敗') : '連勝・連敗'}</span><span class="bc-v ${sk?.kind === 'W' ? 'hot' : ''}">${sk ? sk.count : 'なし'}</span><span class="bc-s">二軍${rankOfTeam(w, 'farm', me.id)}位</span></div>
       </div>
       ${w.finance ? `<div class="bc-money">${w.fans?.[me.id] ? `<span>ファン <b>${((w.fans[me.id].core + w.fans[me.id].light) / 10000).toFixed(1)}万人</b></span>` : ''}${wc ? `<span>WC争い <b>${wcAt + 1}番手</b>（${wc.in ? '圏内' : wc.lead ? `圏内と${(-wc.lead).toFixed(1)}差` : '圏内と並ぶ'}）</span>` : ''}</div>` : ''}
-      ${last10.length ? `<div class="last10">${last10.slice().reverse().map((g) => `<span class="m-${g.result}">${mark(g.result)}</span>`).join('')}<span class="bc-s">最近${last10.length}試合 ${last10.filter((g) => g.result === 'W').length}勝${last10.filter((g) => g.result === 'L').length}敗${last10.some((g) => g.result === 'T') ? `(${last10.filter((g) => g.result === 'T').length})` : ''}</span></div>` : ''}
+      ${last10.length ? `<div class="last10">${last10.slice().reverse().map((g) => `<span class="m-${g.result}">${resultMark(g.result)}</span>`).join('')}<span class="bc-s">最近${last10.length}試合 ${last10.filter((g) => g.result === 'W').length}勝${last10.filter((g) => g.result === 'L').length}敗${last10.some((g) => g.result === 'T') ? `(${last10.filter((g) => g.result === 'T').length})` : ''}</span></div>` : ''}
     </div>
 
     ${news.length ? `<div class="bc-ticker"><span class="bc-ticker-label">速報</span><div class="bc-ticker-track"><span>${news.map((n) => `${dateLabel(n.date)}　${esc(n.text)}`).join('　　◆　　')}</span></div></div>` : ''}
@@ -752,7 +749,7 @@ export function renderHome(el: HTMLElement): void {
     ${logs.length > 1 ? `<details class="card"><summary><b>最近の結果（一軍）</b></summary><table class="box">
       ${logs.slice(0, 15).map((g) => {
         const o = w.teams.find((t) => t.id === g.opponentId);
-        return `<tr><td class="tl">${dateLabel(g.date)}</td><td class="tl">${haChip(g.home)} ${teamChip(o)}</td><td class="${g.result === 'W' ? 'win' : g.result === 'L' ? 'lose' : ''}">${mark(g.result)} ${g.runsFor}-${g.runsAgainst}</td><td class="tl small">${esc(g.result === 'W' ? (g.win ?? '') : g.result === 'L' ? (g.loss ?? '') : '')}</td></tr>`;
+        return `<tr><td class="tl">${dateLabel(g.date)}</td><td class="tl">${haChip(g.home)} ${teamChip(o)}</td><td class="${g.result === 'W' ? 'win' : g.result === 'L' ? 'lose' : ''}">${resultMark(g.result)} ${g.runsFor}-${g.runsAgainst}</td><td class="tl small">${esc(g.result === 'W' ? (g.win ?? '') : g.result === 'L' ? (g.loss ?? '') : '')}</td></tr>`;
       }).join('')}</table></details>` : ''}
 
     ${newsCard(w)}

@@ -127,7 +127,9 @@ details summary { cursor: pointer; padding: 4px 0; }
 .ps-team { display: flex; align-items: center; gap: 6px; padding: 4px 0; }
 .ps-team .grow { flex: 1; min-width: 0; }
 .ps-wins { font-size: 20px; min-width: 1.2em; text-align: right; }
-.ps-marks span { margin-right: 2px; }
+.ps-marks span { margin-right: 4px; font-size: 16px; font-weight: 900; }
+.ps-marks .m-W { color: var(--gold); }
+.ps-marks .m-L { color: #a9d6ff; }
 
 /* ロッカールーム */
 .nav button { position: relative; }
@@ -466,6 +468,7 @@ body.lv-open { overflow: hidden; }
 .fd-ball { fill: none; stroke: var(--c); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1; animation: fd-fly var(--d, .4s) ease-out; }
 .fd-shadow { fill: none; stroke: rgba(0,0,0,.3); stroke-width: 2; stroke-dasharray: 3 4; }
 .fd-end { animation: fd-pop var(--d, .4s) ease-out; }
+.fd-was { opacity: 0; animation: fd-gone var(--d, .4s) ease-out; }
 .fd-hit { --c: #ffe14d; }
 .fd-hr, .fd-run { --c: #ff4f5e; }
 .fd-out { --c: #a9d6ff; }
@@ -482,7 +485,8 @@ body.lv-open { overflow: hidden; }
 .fd-team.on { fill: var(--gold); }
 @keyframes fd-fly { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes fd-pop { 0%, 70% { opacity: 0; } 100% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .fd-ball, .fd-end { animation: none; } }
+@keyframes fd-gone { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fd-ball, .fd-end, .fd-was { animation: none; } }
 .lv-log { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; min-height: 0; }
 .lv-half { margin: 10px 0 4px; padding: 3px 10px; font-size: 13px; font-weight: 800; color: #fff; background: linear-gradient(90deg, var(--tc), transparent); }
 .lv-play { display: flex; align-items: center; padding: 7px 8px; font-size: 15px; border-bottom: 1px solid rgba(255,255,255,.06); }

@@ -80,6 +80,22 @@ describe('テキスト試合速報', () => {
     }
   });
 
+  it('グラウンドの図：打球が落ちるまでは、打つ前の走者を見せる', () => {
+    const e: PlayEvent = { inning: 1, half: 0, kind: 'S', player: 9, pitcher: 8, outs: 1, bases: [9, null, null], score: [0, 0] };
+    const cls = (svg: string) => [...svg.matchAll(/class="fd-base ([^"]*)"/g)].map((m) => m[1]).filter(Boolean);
+    // 走者なしからのヒット：最初から赤い塁はなく、一塁は後から赤くなる
+    const first = fieldSvg(e, 0, (id) => `走者${id}`, undefined, [null, null, null]);
+    expect(cls(first)).toEqual(['on fd-end']);
+    expect(first).toMatch(/fd-name fd-end[^]*走者9/);
+    // 一塁走者が三塁へ：一塁は赤いまま名前だけ替わり、三塁は後から赤くなる
+    const second = fieldSvg({ ...e, bases: [9, null, 5] }, 0, (id) => `走者${id}`, undefined, [5, null, null]);
+    expect(cls(second)).toEqual(['on', 'on fd-end']);
+    // 走者がかえった塁は、後から白くなる
+    expect(cls(fieldSvg({ ...e, bases: [null, null, null], kind: 'HR' }, 0, () => '走者', undefined, [null, 5, null]))).toEqual(['on fd-was']);
+    // 回の始まりでは、前の回の走者を見せない
+    expect(cls(fieldSvg({ ...e, bases: [null, null, null], kind: 'half' }, 0, () => '走者', undefined, [1, 2, 3]))).toEqual([]);
+  });
+
   it('グラウンドの図：得点が入ったプレーは赤くなり、打球と重ならない所にスコアが出る', () => {
     const kinds: PlayKind[] = ['S', 'D', 'T', 'HR', 'E', 'GO', 'FO', 'GDP', 'SF', 'SH', 'BB', 'HBP'];
     for (const kind of kinds) for (let i = 0; i < 40; i++) {

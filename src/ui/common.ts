@@ -3,6 +3,8 @@ import { overall, rankOf } from '../core/ratings';
 import type { Player, Team } from '../core/types';
 import { POS_LABEL, ROLE_LABEL } from '../core/labels';
 
+/** 勝ち負けの記号。白丸と黒丸は、暗い画面では白黒が逆に見えるので使わない */
+export const resultMark = (r: 'W' | 'L' | 'T'): string => (r === 'W' ? '★' : r === 'L' ? '×' : '△');
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 export const rankBadge = (v: number) => `<span class="rank rank-${rankOf(v)}">${rankOf(v)}</span>`;

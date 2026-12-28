@@ -3,7 +3,7 @@ import { LEAGUE_NAMES } from '../../config/league';
 import { POSTSEASON_NAMES } from '../../config/postseason';
 import { dateLabel } from '../../core/season/dates';
 import type { Series, World } from '../../core/season/types';
-import { esc } from '../common';
+import { esc, resultMark } from '../common';
 import { logoSvg } from '../logo';
 
 function seriesCard(w: World, sr: Series): string {
@@ -18,14 +18,16 @@ function seriesCard(w: World, sr: Series): string {
       <b class="ps-wins">${sr.wins[i]}</b>${won ? ' <span class="win">勝ち抜け</span>' : ''}
     </div>`;
   };
+  // 自球団のシリーズは自球団から、ほかは上位の球団から見た勝ち負け
+  const view = sr.teams.includes(w.userTeamId) ? w.userTeamId : sr.teams[0];
   const marks = sr.games.map((g) => {
-    const top = g.winnerId == null ? '△' : g.winnerId === sr.teams[0] ? '◯' : '●';
-    return `<span title="${dateLabel(g.date)} ${g.score[0]}-${g.score[1]}">${top}</span>`;
+    const r = g.winnerId == null ? 'T' : g.winnerId === view ? 'W' : 'L';
+    return `<span class="m-${r}" title="${dateLabel(g.date)} ${g.score[0]}-${g.score[1]}">${resultMark(r)}</span>`;
   }).join('');
   return `<div class="ps-card">
     <div class="small"><b>${esc(short)}</b> <span class="muted">${sr.winsNeeded}勝で勝ち抜け</span></div>
     ${row(0)}${row(1)}
-    ${sr.games.length ? `<div class="ps-marks small muted">上位から見て ${marks}</div>` : '<div class="small muted">これから</div>'}
+    ${sr.games.length ? `<div class="ps-marks small muted">${esc(team(view).shortName)}から見て ${marks}</div>` : '<div class="small muted">これから</div>'}
   </div>`;
 }
 

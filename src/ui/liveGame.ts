@@ -71,32 +71,52 @@ export function showLiveGame(g: LiveGame): void {
   let stepped = true;
   let paused = false;
   let timer = 0;
+  let boardTimer = 0;
+  /** 動きを減らす設定の端末では、待たずに結果を見せる */
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const drawBoard = () => {
-    const e = plays[Math.max(0, at)];
-    const done = at >= plays.length - 1;
-    const scoring = scoringOf(Math.max(0, at));
-    // 試合が終わったら図はしまう。ただし、サヨナラの場面は見せる
-    const field = !done || (stepped && scoring != null);
-    // 回ごとの得点：今の回までの、その時点の点
+  /** スコアボード。i 番目のプレーまでの、その時点の点・安打・失策 */
+  const tableHtml = (i: number) => {
+    const e = plays[i];
+    const done = i >= plays.length - 1;
     const innings = Math.max(9, e.inning);
     const line: (number | null)[][] = [Array(innings).fill(null), Array(innings).fill(null)];
     let prev: [number, number] = [0, 0];
-    // その時点までの安打と失策（失策は守っている側に付ける）
+    // 失策は守っている側に付ける
     const hits = [0, 0];
     const errors = [0, 0];
-    for (const x of plays.slice(0, at + 1)) {
+    for (const x of plays.slice(0, i + 1)) {
       if (x.kind === 'S' || x.kind === 'D' || x.kind === 'T' || x.kind === 'HR') hits[x.half]++;
       if (x.kind === 'E') errors[1 - x.half]++;
       line[x.half][x.inning - 1] = (line[x.half][x.inning - 1] ?? 0) + x.score[x.half] - prev[x.half];
       prev = x.score;
     }
-    const row = (s: 0 | 1) => `<tr class="${!done && e.half === s ? 'lv-off' : ''}"><th class="tl"><span class="bc-bar" style="background:${colors[s]}"></span>${teams[s]}</th>${line[s].map((v, i) => `<td class="${!done && e.half === s && i === e.inning - 1 ? 'lv-now' : ''}">${v ?? (done && s === 1 && i === e.inning - 1 ? 'x' : '')}</td>`).join('')}<td class="lv-r">${e.score[s]}</td><td class="lv-he">${hits[s]}</td><td class="lv-he">${errors[s]}</td></tr>`;
-    board.innerHTML = `<div class="scroll"><table class="line lv-line ${innings > 9 ? 'lv-long' : ''}"><tr><th></th>${Array.from({ length: innings }, (_, i) => `<th>${i + 1}</th>`).join('')}<th>計</th><th>安</th><th>失</th></tr>${row(0)}${row(1)}</table></div>
-      ${!field ? '' : `<div class="lv-field" style="--d:${Math.min(600, SPEEDS.find(([k]) => k === speed)![2] * 0.6)}ms">${fieldSvg(e, Math.max(0, at), name, scoring)}
-        <div class="lv-count"><b>${e.inning}回${e.half === 0 ? '表' : '裏'}</b><span class="lv-outs" aria-label="${e.outs}アウト">${[0, 1, 2].map((i) => `<i class="${i < e.outs ? 'on' : ''}"></i>`).join('')}</span></div>
+    const row = (s: 0 | 1) => `<tr class="${!done && e.half === s ? 'lv-off' : ''}"><th class="tl"><span class="bc-bar" style="background:${colors[s]}"></span>${teams[s]}</th>${line[s].map((v, k) => `<td class="${!done && e.half === s && k === e.inning - 1 ? 'lv-now' : ''}">${v ?? (done && s === 1 && k === e.inning - 1 ? 'x' : '')}</td>`).join('')}<td class="lv-r">${e.score[s]}</td><td class="lv-he">${hits[s]}</td><td class="lv-he">${errors[s]}</td></tr>`;
+    return `<div class="scroll"><table class="line lv-line ${innings > 9 ? 'lv-long' : ''}"><tr><th></th>${Array.from({ length: innings }, (_, k) => `<th>${k + 1}</th>`).join('')}<th>計</th><th>安</th><th>失</th></tr>${row(0)}${row(1)}</table></div>`;
+  };
+
+  const outsHtml = (n: number) => `<span class="lv-outs" aria-label="${n}アウト">${[0, 1, 2].map((k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span>`;
+
+  const drawBoard = () => {
+    clearTimeout(boardTimer);
+    const i = Math.max(0, at);
+    const e = plays[i];
+    const scoring = scoringOf(i);
+    // 試合が終わったら図はしまう。ただし、サヨナラの場面は見せる
+    const field = at < plays.length - 1 || (stepped && scoring != null);
+    // 打球が落ちるまで（d ミリ秒）は、塁・アウト・点を前のままにしておき、落ちてから変える
+    const before = field && i > 0 && texts[i].type === 'play' ? plays[i - 1] : e;
+    const d = calm ? 0 : Math.min(600, SPEEDS.find(([k]) => k === speed)![2] * 0.6);
+    const wait = before !== e && d > 0;
+    board.innerHTML = `<div id="lv-table">${tableHtml(wait ? i - 1 : i)}</div>
+      ${!field ? '' : `<div class="lv-field" style="--d:${d}ms">${fieldSvg(e, i, name, scoring, before.bases)}
+        <div class="lv-count"><b>${e.inning}回${e.half === 0 ? '表' : '裏'}</b><span id="lv-outs">${outsHtml(wait ? before.outs : e.outs)}</span></div>
         <div class="lv-key"><span class="hit">●ヒット</span><span class="out">✕アウト</span><span class="run">赤＝得点</span></div>
         <div class="lv-who pit"><span class="bc-k">投手</span>${name(e.pitcher)}</div><div class="lv-who bat"><span class="bc-k">打者</span>${name(e.player)}</div></div>`}`;
+    if (wait) boardTimer = window.setTimeout(() => {
+      board.querySelector('#lv-table')!.innerHTML = tableHtml(i);
+      board.querySelector('#lv-outs')!.innerHTML = outsHtml(e.outs);
+    }, d * 0.85);
   };
 
   const lineHtml = (i: number) => {
@@ -107,6 +127,7 @@ export function showLiveGame(g: LiveGame): void {
 
   const close = () => {
     clearTimeout(timer);
+    clearTimeout(boardTimer);
     root.remove();
     document.body.classList.remove('lv-open');
     bgmLive(false);
