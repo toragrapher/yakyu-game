@@ -97,7 +97,7 @@ describe('記録の達成', () => {
     const set = (n: number) => { w.season.stats.first[h.id] = emptySeason(); w.season.stats.first[p.id] = emptySeason(); w.season.stats.first[h.id].bat.h = n; };
     h.past = undefined;
     set(1001);
-    expect(checkFeats(w, game(h.id, p.id, { h: 2 }, {}), '2027-05-01', players)).toEqual([`${fullName(h)}が通算1,000安打を達成しました`]);
+    expect(checkFeats(w, game(h.id, p.id, { h: 2 }, {}), '2027-05-01', players)).toEqual([expect.stringMatching(new RegExp(`^${fullName(h)}が通算1,000安打を達成しました（.*ファン\\+.*）$`))]);
     set(1002);
     expect(checkFeats(w, game(h.id, p.id, { h: 1 }, {}), '2027-05-02', players)).toEqual([]);
     expect(w.season.news.filter((n) => n.text.startsWith('【記録】'))).toHaveLength(1);

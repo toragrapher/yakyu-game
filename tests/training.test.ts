@@ -6,7 +6,6 @@ import { coachCost, coachFactor, fireCoach, growthBoost, hireCoach, monthlyTrain
 import type { World } from '../src/core/season/types';
 
 const cfg = () => ({ teamCounts: [6, 6] as [number, number], games: null, interleague: { mode: 'period' as const, games: 18 }, dh: [true, true] as [boolean, boolean], postseason: { teams: [3, 3] as [number, number], advantage: true } });
-const total = (w: World, teamId: number) => w.players.filter((p) => p.teamId === teamId).reduce((s, p) => s + Object.values(p.pitch ?? p.bat).reduce((a: number, b: number) => a + b, 0), 0);
 
 describe('コーチと育成', () => {
   it('最初から5人のコーチと候補がいて、替えられるのはストーブリーグだけ', () => {
@@ -39,9 +38,11 @@ describe('コーチと育成', () => {
 
   it('月が替わると若手が伸び、能力上限は超えない', () => {
     const w = createWorld(3, cfg(), 2027);
-    const before = total(w, w.userTeamId);
+    const kids = w.players.filter((p) => p.teamId === w.userTeamId && p.age <= 22 && !p.foreign);
+    const sum = () => kids.reduce((s, p) => s + Object.values(p.pitch ?? p.bat).reduce((a, b) => a + b, 0), 0);
+    const before = sum();
     advanceDays(w, 40);
-    expect(total(w, w.userTeamId)).toBeGreaterThan(before);
+    expect(sum()).toBeGreaterThan(before);
     expect(w.club!.lastMonth).toBeTruthy();
     const over = (p: World['players'][number]) => (p.pitch ? (['velocity', 'control', 'breaking', 'stamina'] as const).some((k) => p.pitch![k] > p.pitchCap![k]) : false);
     const young = w.players.filter((p) => p.age < 21);

@@ -48,6 +48,7 @@ export function allstarCard(w: World): string {
     ${mine.map((x) => `<div class="prow">${faceOf(x.p)}<div class="grow"><b>${playerLink(x.p)}</b> <span class="muted small">${posShort(x.p)}</span><div class="small">${starsOf(x.p)}　${x.how === '投票' ? `ファン投票 ${x.votes!.toLocaleString()}票` : x.how === '推薦' ? '成績による推薦' : '球団の推薦'}</div></div></div>`).join('') || '<p class="muted small">今年は選ばれませんでした。</p>'}
     ${!a.games && club ? `<label class="pk-field"><span>球団の推薦</span><select id="as-nominee">${nominees(w).map((p) => `<option value="${p.id}" ${p.id === club.p.id ? 'selected' : ''}>${fullName(p)}（${posShort(p)}）</option>`).join('')}</select></label>
       <p class="muted small">1人だけ、あなたが選べます。選ばれた選手は人気と愛着が上がりますが、疲れが少したまります。成績には数えません。</p>` : ''}
+    <p class="muted small">ファン投票か成績で選ばれた選手は、他球団の選手と交流し、成長のきっかけをつかむことがあります。3年の間、一緒に出た選手との移籍の交渉もまとまりやすくなります（球団推薦の選手は含みません）。</p>
     <details id="as-all" ${open ? 'open' : ''}><summary class="small">すべての出場選手</summary>${roster(w, 0)}${roster(w, 1)}</details></div>`;
 }
 

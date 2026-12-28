@@ -17,6 +17,7 @@ import type { Rng } from './rng';
 import { daysBetween } from './season/dates';
 import type { World } from './season/types';
 import { coachFactor } from './training';
+import { exchangeOmen, friendsOn } from './honors';
 import { stageOmen } from './stage';
 import type { Player, Stadium } from './types';
 
@@ -55,7 +56,7 @@ export function omenChance(w: World, p: Player): number {
   const perf = 1 + Math.max(0, perfFactor(w, p) - 1) * OMEN_PERF;
   const ks = keysOf(p);
   const coach = Math.max(0.3, 1 + (ks.reduce((a, k) => a + coachFactor(w, p, k), 0) / ks.length - 1) * OMEN_COACH);
-  return OMEN_BASE * age * play * perf * coach * stageOmen(p);
+  return OMEN_BASE * age * play * perf * coach * stageOmen(p) * exchangeOmen(w, p);
 }
 
 /** 覚醒させる：1〜2の能力と、その上限が大きく上がる */
@@ -104,7 +105,9 @@ export function parkFit(p: Player, s: Stadium): -1 | 0 | 1 {
 export function fitNotes(w: World, p: Player, teamId: number): { good: boolean; text: string }[] {
   const t = w.teams.find((x) => x.id === teamId)!;
   const fit = parkFit(p, t.stadium);
+  const friends = friendsOn(w, p, teamId);
   return [
+    ...(friends.length ? [{ good: true, text: `${fullName(friends[0])}${friends.length > 1 ? `ほか${friends.length - 1}人` : ''}と交流がある` }] : []),
     ...(p.birthPref === t.homePref ? [{ good: true, text: '地元の出身' }] : []),
     ...(fit === 1 ? [{ good: true, text: '球場が合う' }] : fit === -1 ? [{ good: false, text: '球場が合わない' }] : []),
   ];
@@ -120,6 +123,7 @@ export function adaptChances(w: World, p: Player): [number, number] {
   if (p.personality === 'local') add(home ? 'localLover' : 'localAway');
   if (p.personality === 'loyal') add('loyal');
   if (p.personality === 'ambitious') add('ambitious');
+  if (friendsOn(w, { ...p, teamId: null }, t.id).length) add('friend');
   if (p.fresh?.farm) add('wasFarm');
   if (p.foreign) add('foreign');
   const fit = parkFit(p, t.stadium);

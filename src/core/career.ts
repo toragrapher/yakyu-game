@@ -5,6 +5,7 @@ import {
 } from '../config/career';
 import { QUALIFY_IP_PER_GAME, QUALIFY_PA_PER_GAME } from '../config/league';
 import { gapFromCap } from './generate/player';
+import { honor } from './honors';
 import { fullName } from './labels';
 import { ensureNumbers } from './numbers';
 import { overall } from './ratings';
@@ -163,15 +164,17 @@ export function checkFeats(w: World, r: GameResult, date: string, players: Map<n
   const ids = [r.awayId, r.homeId];
   const short = (id: number) => w.teams.find((t) => t.id === id)!.shortName;
   const mine: string[] = [];
-  const say = (teamId: number, text: string, big: boolean) => {
+  /** effect は、記録の効果（能力の伸びとファン）。自球団の分だけ文に付ける */
+  const say = (teamId: number, text: string, big: boolean, effect = '') => {
     const own = teamId === w.userTeamId;
-    if (own) { mine.push(text); book.feats.unshift({ date, text }); }
-    if (own || big) w.season.news.unshift({ date, text: `【記録】${own ? '' : `${short(teamId)}の`}${text}` });
+    const more = own && effect ? `（${effect}）` : '';
+    if (own) { mine.push(text + more); book.feats.unshift({ date, text }); }
+    if (own || big) w.season.news.unshift({ date, text: `【記録】${own ? '' : `${short(teamId)}の`}${text}${more}` });
   };
   const milestone = (m: MilestoneDef, p: Player, season: number, today: number, teamId: number) => {
     if (today <= 0) return;
     const after = total(p, m.kind, INDEX.get(m)!) + season;
-    for (const at of m.at) if (after >= at && after - today < at) say(teamId, `${fullName(p)}が${phrase(m, at)}を達成しました`, at >= m.big);
+    for (const at of m.at) if (after >= at && after - today < at) say(teamId, `${fullName(p)}が${phrase(m, at)}を達成しました`, at >= m.big, honor(w, at >= m.big ? 'big' : 'milestone', p, teamId, m.key, `${m.key}${at}`));
   };
   for (const s of [0, 1] as const) {
     const team = ids[s];
@@ -180,7 +183,7 @@ export function checkFeats(w: World, r: GameResult, date: string, players: Map<n
       const st = w.season.stats.first[l.playerId];
       if (!p || !st) continue;
       for (const m of BAT_MS) milestone(m, p, st.bat[m.key as keyof BatTotals], m.key === 'g' ? 1 : l[m.key as 'h'], team);
-      if (l.d > 0 && l.t > 0 && l.hr > 0 && l.h - l.d - l.t - l.hr > 0) say(team, `${fullName(p)}がサイクル安打を達成しました`, true);
+      if (l.d > 0 && l.t > 0 && l.hr > 0 && l.h - l.d - l.t - l.hr > 0) say(team, `${fullName(p)}がサイクル安打を達成しました`, true, honor(w, 'feat', p, team, 'cycle', date));
     }
     for (const l of r.pitching[s]) {
       const p = players.get(l.playerId);
@@ -193,8 +196,8 @@ export function checkFeats(w: World, r: GameResult, date: string, players: Map<n
     if (r.hits[1 - s] === 0 && r.pitching[s].reduce((a, l) => a + l.outs, 0) >= 27) {
       const [a] = r.pitching[s];
       const p = players.get(a.playerId);
-      if (r.pitching[s].length > 1) say(team, `投手陣が、継投で無安打に抑えました`, true);
-      else if (p) say(team, `${fullName(p)}が${r.score[1 - s] > 0 ? '無安打の完投' : a.bf === a.outs ? '完全試合' : 'ノーヒットノーラン'}を達成しました`, true);
+      if (r.pitching[s].length > 1) say(team, `投手陣が、継投で無安打に抑えました`, true, honor(w, 'feat', null, team, 'nohit'));
+      else if (p) say(team, `${fullName(p)}が${r.score[1 - s] > 0 ? '無安打の完投' : a.bf === a.outs ? '完全試合' : 'ノーヒットノーラン'}を達成しました`, true, honor(w, 'feat', p, team, 'nohit', date));
     }
     if (team === w.userTeamId) gameRecords(w, book, r, s, date, players, say);
   }
@@ -207,7 +210,7 @@ export const GAME_RECORDS: readonly [key: keyof typeof GAME_RECORD_MIN, label: s
   ['hr', '個人の1試合本塁打', '本'], ['rbi', '個人の1試合打点', '打点'], ['k', '投手の1試合奪三振', '個'],
 ];
 
-function gameRecords(w: World, book: RecordBook, r: GameResult, s: 0 | 1, date: string, players: Map<number, Player>, say: (t: number, text: string, big: boolean) => void): void {
+function gameRecords(w: World, book: RecordBook, r: GameResult, s: 0 | 1, date: string, players: Map<number, Player>, say: (t: number, text: string, big: boolean, effect?: string) => void): void {
   const nm = (id: number) => { const p = players.get(id); return p ? fullName(p) : ''; };
   const top = <T extends { playerId: number }>(xs: T[], f: (x: T) => number) => xs.reduce((a, x) => (f(x) > a.v ? { v: f(x), name: nm(x.playerId) } : a), { v: 0, name: '' });
   const got = {
@@ -220,7 +223,7 @@ function gameRecords(w: World, book: RecordBook, r: GameResult, s: 0 | 1, date: 
     if (g.v <= Math.max(GAME_RECORD_MIN[key], old?.v ?? 0)) continue;
     book.game[key] = { v: g.v, name: g.name, date, opp: s === 0 ? r.homeId : r.awayId };
     // 最初の1回は、比べる記録がまだないので知らせない
-    if (old) say(w.userTeamId, `${g.name ? `${g.name}が` : ''}${label}の球団新記録（${g.v}${unit}）を作りました`, false);
+    if (old) say(w.userTeamId, `${g.name ? `${g.name}が` : ''}${label}の球団新記録（${g.v}${unit}）を作りました`, false, honor(w, 'club', null, w.userTeamId, key));
   }
 }
 

@@ -1,6 +1,7 @@
 // 月間MVP：月が替わるたびに、その月だけの成績でリーグごとに投手・野手を1人ずつ選ぶ
 import { MONTHLY_ATTACHMENT, MONTHLY_MIN } from '../config/owner';
 import { batOf, packBat, packPitch, pitchOf } from './career';
+import { honor } from './honors';
 import { fullName } from './labels';
 import { valueScore } from './offseason/awards';
 import { avg, era, ipLabel, rate3 } from './season/stats';
@@ -47,9 +48,10 @@ export function monthlyMvp(w: World, date: string): void {
     list.push(a);
     (x.p.mvps ??= []).push({ y: w.season.year, m: month });
     x.p.attachment = Math.min(100, x.p.attachment + MONTHLY_ATTACHMENT);
+    const effect = honor(w, 'monthly', x.p, a.teamId, '月間MVP', `m${month}`);
     if (a.teamId !== w.userTeamId) continue;
-    w.season.news.unshift({ date, text: `【月間MVP】${a.name}が${month}月の月間MVPに選ばれました（${a.line}）` });
-    (w.moments ??= []).push({ kind: 'mvp', playerId: a.playerId, date, title: `${month}月の月間MVP`, lines: [a.name, a.line] });
+    w.season.news.unshift({ date, text: `【月間MVP】${a.name}が${month}月の月間MVPに選ばれました（${a.line}）。${effect}` });
+    (w.moments ??= []).push({ kind: 'mvp', playerId: a.playerId, date, title: `${month}月の月間MVP`, lines: [a.name, a.line, effect] });
   }
   (w.season.monthly ??= []).push(...list);
 }

@@ -57,13 +57,13 @@ describe('オフシーズン', () => {
     expect(Object.values(off.contracts).length).toBeGreaterThan(30);
   });
 
-  it('成長は能力上限を超えない', () => {
+  it('成長は能力上限を超えない（表彰を受けた選手だけ、上限も一緒に上がる）', () => {
     const w = toAfterDraft(2);
     const caps = new Map(w.players.map((p) => [p.id, { ...(p.pitch ? p.pitchCap! : p.batCap) }]));
     const vals = new Map(w.players.map((p) => [p.id, { ...(p.pitch ? p.pitch : p.bat) }]));
     closeYear(w);
     for (const p of w.players) {
-      const cap = caps.get(p.id) as unknown as Record<string, number>;
+      const cap = (p.honor?.y === 2027 ? (p.pitch ? p.pitchCap : p.batCap) : caps.get(p.id)) as unknown as Record<string, number>;
       const was = vals.get(p.id) as unknown as Record<string, number>;
       const now = (p.pitch ? p.pitch : p.bat) as unknown as Record<string, number>;
       for (const k of Object.keys(cap)) if (now[k] > was[k]) expect(now[k]).toBeLessThanOrEqual(Math.max(was[k], cap[k]));

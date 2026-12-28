@@ -13,6 +13,7 @@ import { noteMove } from './career';
 import { setDeal } from './deal';
 import { dataWidthFactor } from './facilities';
 import { availableFunds } from './finance';
+import { friendScore } from './honors';
 import { fullName } from './labels';
 import { RETURN_HOME } from '../config/overseas';
 import { ensureNumbers } from './numbers';
@@ -133,7 +134,7 @@ export function settleFree(w: World, rng: Rng, p: Player, mine: number): { bidde
     const t = w.teams.find((x) => x.id === id)!;
     const st = w.season.standings.first[id];
     const pct = st && st.w + st.l > 0 ? winPct(st) : 0.5;
-    return { id, s: rng.normal(...FREE_BID_SCORE) + (pct - 0.5) * TW.win + (t.homePref === p.birthPref ? TW.homeBig : 0) + (teamNeed(w, id, tradeGroup(p)) - 1) * FREE_BID_NEED + (returneeOf(w, p.id)?.from === id ? RETURN_HOME : 0) };
+    return { id, s: rng.normal(...FREE_BID_SCORE) + (pct - 0.5) * TW.win + (t.homePref === p.birthPref ? TW.homeBig : 0) + friendScore(w, p, id) + (teamNeed(w, id, tradeGroup(p)) - 1) * FREE_BID_NEED + (returneeOf(w, p.id)?.from === id ? RETURN_HOME : 0) };
   }).sort((a, b) => b.s - a.s);
   const best = bids[0];
   if (best && best.s > mine) {

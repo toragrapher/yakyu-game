@@ -12,6 +12,7 @@ import { openRevenue, yearEndRevenue } from '../revenue';
 import { openParks } from '../ballpark';
 import { shouldRetire } from './retire';
 import { closeAdapt } from '../awakening';
+import { honorAwards } from '../honors';
 import { ensureNumbers } from '../numbers';
 import { aiSupport, judgeOwner, setOwnerGoals } from '../owner';
 import { makePredictions, predictedRank } from '../predict';
@@ -82,6 +83,7 @@ export function closeYear(w: World): OffseasonState {
 
   const awards = computeAwards(w);
   closeCareerYear(w, awards);
+  honorAwards(w, awards, s.postseason.date);
   // 年ごとの記録
   const me = w.teams.find((t) => t.id === w.userTeamId);
   const standings = [0, 1].map((lg) => standingsTable(w, 'first', lg as 0 | 1).map((r) => r.teamId)) as [number[], number[]];

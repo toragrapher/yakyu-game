@@ -4,6 +4,7 @@ import { LEAGUE_NAMES } from '../config/league';
 import { FATIGUE } from '../config/season';
 import { fameOf } from './fame';
 import { fansOf } from './gate';
+import { allstarExchange } from './honors';
 import { fullName } from './labels';
 import { perfFactor } from './offseason/growth';
 import { overall } from './ratings';
@@ -150,5 +151,6 @@ export function playAllstar(w: World): AllstarGame[] {
     p.attachment = Math.min(100, p.attachment + ALLSTAR_REWARD.attachment);
     (p.stars ??= []).push(w.season.year);
   }
+  allstarExchange(w, a.leagues.flatMap((l) => members(l).filter((m) => m.how !== '球団推薦').map((m) => m.id)), dates[1]);
   return out;
 }

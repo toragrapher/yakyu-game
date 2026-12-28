@@ -16,6 +16,7 @@ import { clubPay } from './clubs';
 import { autoBonus } from './negotiation';
 import { availableFunds, pay } from './finance';
 import { noteMarket } from './freeAgents';
+import { friendScore } from './honors';
 import { fullName } from './labels';
 import { overall } from './ratings';
 import { Rng } from './rng';
@@ -101,6 +102,8 @@ function score(w: World, rng: Rng, p: Player, info: FaInfo, teamId: number, rati
   let s = p.personality === 'money' ? 1 + (ratio - 1) * FA_SCORE.moneyWeight : ratio;
   if (teamId === info.from) s += p.personality === 'loyal' ? FA_SCORE.homeLoyal : FA_SCORE.home;
   if (t.homePref === p.birthPref) s += p.personality === 'local' ? FA_SCORE.localLover : FA_SCORE.local;
+  // 元の球団の選手どうしの交流は、上の「元の球団への思い」に含める
+  if (teamId !== info.from) s += friendScore(w, p, teamId);
   const st = w.season.standings.first[teamId];
   const pct = st && st.w + st.l > 0 ? st.w / (st.w + st.l) : 0.5;
   s += (pct - 0.5) * 2 * (p.personality === 'ambitious' ? FA_SCORE.winnerAmbitious : FA_SCORE.winner);

@@ -25,6 +25,7 @@ import { FREE_PROMISE, FREE_UNPOPULAR, FREE_YEARS } from '../config/freeAgents';
 import { facilityLevel } from './facilities';
 import { availableFunds, pay } from './finance';
 import { joinForeign, marketClosed } from './foreign';
+import { friendScore } from './honors';
 import { fullName } from './labels';
 import { moneyLabel } from './money';
 import { Rng } from './rng';
@@ -127,7 +128,7 @@ export function wishView(w: World, id: number): WishView {
 }
 
 /** 条件への満足度を、項目ごとに出す（合計が0以上なら合意できる） */
-function parts(w: World, id: number, t: Terms): Record<'salary' | 'years' | 'promise' | 'win' | 'home' | 'trust' | 'wary', number> {
+function parts(w: World, id: number, t: Terms): Record<'salary' | 'years' | 'promise' | 'win' | 'home' | 'friend' | 'trust' | 'wary', number> {
   const { p } = target(w, id)!;
   const wish = wishOf(w, id);
   const is = (x: Priority) => wish.priority === x;
@@ -140,18 +141,20 @@ function parts(w: World, id: number, t: Terms): Record<'salary' | 'years' | 'pro
     promise: (wish.firstTeam && !t.firstTeam ? -TW.promise : !wish.firstTeam && t.firstTeam ? TW.promiseExtra : 0) * (is('play') ? TW.play : 1),
     win: (pct - 0.5) * (is('win') ? TW.winBig : TW.win),
     home: team(w).homePref === p.birthPref ? (is('home') ? TW.homeBig : TW.home) : is('home') ? -TW.homeBig / 2 : 0,
+    friend: friendScore(w, p, w.userTeamId),
     trust: -trustLoss(w, todayOf(w)),
     wary: -WARY_SCORE * waryOf(w, id),
   };
 }
 const sum = (x: Record<string, number>) => Object.values(x).reduce((a, b) => a + b, 0);
 
-/** 満足度（合計）。terms だけなら、球団の強さや地元を除いた、条件だけの分 */
+/** 満足度（合計）。terms だけなら、球団の強さ・地元・選手どうしの交流を除いた、条件だけの分 */
 export const satisfaction = (w: World, id: number, t: Terms) => sum(parts(w, id, t));
 export function termsOnly(w: World, id: number, t: Terms): number {
-  const { win, home, ...rest } = parts(w, id, t);
+  const { win, home, friend, ...rest } = parts(w, id, t);
   void win;
   void home;
+  void friend;
   return sum(rest);
 }
 
@@ -246,20 +249,20 @@ export function withdrawOffer(w: World, id: number): void {
 /** 「条件しだい」のとき、いちばん足りないものを伝える */
 function complaint(w: World, id: number, t: Terms): string {
   const x = parts(w, id, t);
-  const worst = (Object.entries(x) as [keyof typeof x, number][]).filter(([k]) => k !== 'win' && k !== 'home' && k !== 'wary' || x[k] < -0.04).sort((a, b) => a[1] - b[1])[0];
+  const worst = (Object.entries(x) as [keyof typeof x, number][]).filter(([k]) => k !== 'friend' && (k !== 'win' && k !== 'home' && k !== 'wary' || x[k] < -0.04)).sort((a, b) => a[1] - b[1])[0];
   const text: Record<keyof typeof x, string> = {
     salary: 'もう少し高い年俸を望んでいます', years: 'もっと長い契約を望んでいます', promise: '一軍での出番の約束を望んでいます',
-    win: '勝てるチームでプレーしたいと考えています（ほかの条件を良くすれば、考え直すかもしれません）', home: '地元に近い球団を望んでいます（ほかの条件を良くすれば、考え直すかもしれません）', wary: '新しい球団なので、不安があるようです（年俸など、ほかの条件を良くすれば、考え直すかもしれません）', trust: '前に約束を破ったことを気にしています（ほかの条件を良くすれば、考え直すかもしれません）',
+    win: '勝てるチームでプレーしたいと考えています（ほかの条件を良くすれば、考え直すかもしれません）', friend: '親しい選手のいる球団を望んでいます', home: '地元に近い球団を望んでいます（ほかの条件を良くすれば、考え直すかもしれません）', wary: '新しい球団なので、不安があるようです（年俸など、ほかの条件を良くすれば、考え直すかもしれません）', trust: '前に約束を破ったことを気にしています（ほかの条件を良くすれば、考え直すかもしれません）',
   };
   return text[worst[0]];
 }
 
-const MARK_LABEL = { salary: '年俸', years: '年数', promise: '一軍での出番', win: 'チームの強さ', home: '本拠地', trust: '球団への信用', wary: '新球団への不安' } as const;
+const MARK_LABEL = { salary: '年俸', years: '年数', promise: '一軍での出番', win: 'チームの強さ', home: '本拠地', friend: '選手どうしの交流', trust: '球団への信用', wary: '新球団への不安' } as const;
 /** 出した条件ごとの反応。条件以外（強さ・本拠地・信用）は、結果に響いたときだけ出す */
 export function replyMarks(w: World, id: number, t: Terms): ReplyMark[] {
   if (t.ikusei) return [];
   const x = parts(w, id, t);
-  return (Object.keys(MARK_LABEL) as (keyof typeof x)[]).filter((k) => (k === 'salary' || k === 'years' ? true : Math.abs(x[k]) >= (k === 'promise' ? 0.005 : 0.04)))
+  return (Object.keys(MARK_LABEL) as (keyof typeof x)[]).filter((k) => (k === 'salary' || k === 'years' ? true : Math.abs(x[k]) >= (k === 'promise' ? 0.005 : k === 'friend' ? 0.025 : 0.04)))
     .map((k) => ({ label: MARK_LABEL[k], mark: x[k] >= 0.03 ? '◎' : x[k] >= -0.02 ? '○' : x[k] >= -0.12 ? '△' : '×' }));
 }
 
