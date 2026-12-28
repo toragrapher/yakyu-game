@@ -8,7 +8,7 @@ import { TRYOUT_MIN_CATCHERS } from '../src/config/founding';
 import { Rng } from '../src/core/rng';
 import { autoFillTryout, openingShortfall, signTryout, topUpCatchers, tryoutCandidates, tryoutSigned } from '../src/core/tryout';
 import type { LeagueConfig } from '../src/core/types';
-import { playDraft } from './helpers';
+import { playDraft, refuseAbroad } from './helpers';
 
 const cfg = (): LeagueConfig => ({
   teamCounts: [6, 6], games: null, interleague: { mode: 'period', games: 18 }, dh: [true, true], postseason: { teams: [3, 3], advantage: true },
@@ -78,7 +78,7 @@ describe('毎年の合同トライアウト', () => {
     // 投手を大きく減らして、交渉をすべて終える
     w.players.filter((p) => p.teamId === w.userTeamId && p.mainPos === 'P').slice(0, 20).forEach((p) => { p.teamId = null; p.retired = true; });
     for (const c of Object.values(w.offseason!.contracts)) c.status = 'agreed';
-    expect(finishContracts(w)).toBeNull();
+    refuseAbroad(w); expect(finishContracts(w)).toBeNull();
     autoFa(w);
     autoActive(w);
     expect(w.tryout!.pool.length).toBeGreaterThan(0);

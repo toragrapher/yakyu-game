@@ -1,5 +1,5 @@
 // 優先して使う選手：二軍に落ちにくく、自動のスタメンや先発でも選ばれやすくなる
-import { PRIORITY_KEEP, PRIORITY_MAX } from '../config/priority';
+import { PRIORITY_KEEP } from '../config/priority';
 import type { World } from './season/types';
 import type { Player } from './types';
 
@@ -19,7 +19,6 @@ export function togglePriority(w: World, id: number): string | null {
   const list = (st.priority ?? []).filter((x) => mine.has(x));
   if (list.includes(id)) { st.priority = list.filter((x) => x !== id); return null; }
   if (p.contract !== 'roster') return '育成選手は選べません。支配下に上げてから選んでください';
-  if (list.length >= PRIORITY_MAX) return `優先して使う選手は${PRIORITY_MAX}人までです`;
   st.priority = [...list, id];
   return null;
 }

@@ -278,7 +278,8 @@ export function offseasonTradeOffers(w: World, rng: Rng): void {
   // 年俸を減らしたい球団からの、金銭トレードの話（自球団に足りないポジションから）。主力の話は、めったに来ない
   const big = rng.chance(SALE_STAR_CHANCE);
   const any = rng.chance(SALE_CHANCE);
-  const sale = byIds(w, w.offseason?.forSale ?? []).filter((p) => p.teamId != null && p.teamId !== w.userTeamId && !p.retired && !tradeBlocked(w, p) && !tooThin(w, p.teamId, [p], []) && (isKeyPlayer(w, p) ? big : any))
+  // 話の来ない年は、選手を調べるまでもない
+  const sale = (any || big ? byIds(w, w.offseason?.forSale ?? []) : []).filter((p) => p.teamId != null && p.teamId !== w.userTeamId && !p.retired && !tradeBlocked(w, p) && (isKeyPlayer(w, p) ? big : any) && !tooThin(w, p.teamId, [p], []))
     .map((p) => ({ p, v: tradeValue(p) * teamNeed(w, w.userTeamId, tradeGroup(p)) })).sort((a, b) => b.v - a.v).slice(0, 1);
   for (const { p } of sale) tradeState(w).offers.push({ teamId: p.teamId!, give: [], get: [p.id], cash: salePrice(p), sale: true });
   if (sale.length) w.season.news.unshift({ date: todayOf(w), text: `年俸を減らしたい球団から、金銭トレードの話が${sale.length}件来ています（「補強」の「トレード」）` });

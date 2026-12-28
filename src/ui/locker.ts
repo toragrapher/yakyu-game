@@ -5,7 +5,7 @@ import { PROMISE_FINE } from '../config/deal';
 import { dealLabel } from '../core/deal';
 import type { World } from '../core/season/types';
 import { moneyLabel } from './money';
-import { FIRST_TEAM_SIZE } from '../config/league';
+import { FIRST_TEAM_SIZE, ROTATION_MIN, ROTATION_SIZE, SETUP_MIN, SETUP_SIZE } from '../config/league';
 import { todayOf } from '../core/draft';
 import { fullName, POS_LABEL, ROLE_LABEL, shortName } from '../core/labels';
 import {
@@ -187,17 +187,18 @@ export function renderLocker(el: HTMLElement): void {
       </div>
     </div>`;
   } else {
+    const firstN = L.rotation.filter((x) => x != null).length;
     const relief = order.sort(reliefOf(w, L).map(pp));
     const farmP = farm.filter((p) => p.mainPos === 'P');
     body = `<div class="lk-cols">
       <div>
         <div class="lk-head">先発 ${L.pitchManual ? '' : '<span class="muted">（自動）</span>'}</div>
-        ${L.rotation.map((id, i) => (id != null ? card(pp(id), `rot:${i}`, `<span class="lk-order ${misfitCls(roleFit(pp(id), 'SP'))}">${i + 1}</span>`) : emptySlot(`rot:${i}`, `先発${i + 1} 空き`))).join('')}
+        ${L.rotation.map((id, i) => (id != null ? card(pp(id), `rot:${i}`, `<span class="lk-order ${misfitCls(roleFit(pp(id), 'SP'))}">${i + 1}</span>`) : emptySlot(`rot:${i}`, `先発${i + 1} 空き${firstN >= ROTATION_MIN ? '（なしでも可）' : ''}`))).join('')}
         <div class="lk-head">中継ぎ（${relief.length}人）</div>
         ${relief.map((p) => card(p, `relief:${p.id}`)).join('')}
         ${dropArea('area:relief', 'ここに置くと中継ぎへ')}
         <div class="lk-head">セットアッパー</div>
-        ${L.setup.map((id, i) => (id != null ? card(pp(id), `setup:${i}`, `<span class="lk-order">${7 + i}回</span>`) : emptySlot(`setup:${i}`, `${7 + i}回 空き`))).join('')}
+        ${L.setup.map((id, i) => (id != null ? card(pp(id), `setup:${i}`, `<span class="lk-order">${7 + i}回</span>`) : emptySlot(`setup:${i}`, `${7 + i}回 空き${L.setup.some((x) => x != null) ? '（なしでも可）' : ''}`))).join('')}
         <div class="lk-head">守護神</div>
         ${L.closer != null ? card(pp(L.closer), 'closer', roleFit(pp(L.closer), 'CL') < FIT.ok ? `<span class="lk-order ${misfitCls(roleFit(pp(L.closer), 'CL'))}">抑</span>` : '') : emptySlot('closer', '空き')}
       </div>
@@ -241,7 +242,7 @@ export function renderLocker(el: HTMLElement): void {
       <label class="small" style="display:block;margin-top:6px"><input type="checkbox" id="auto-roster" ${st.autoRoster ? 'checked' : ''}> 一軍・二軍の入れ替えを自動で行う（週1回）</label>
     </div>
     ${detail}
-    <p class="muted small">長押しして持ち上げ、入れ替えたい選手や枠の上で離します。押して選んでから、相手を押しても入れ替わります。<b>長押しして動かさずに離すと、選手のページが開きます。</b>守備位置や番号が<span class="mis-so">黄</span>なら不慣れ、<span class="mis-ng">赤</span>なら不向きで、その試合の能力が下がります。${tab === 'pitchers' ? '先発・セットアッパー・守護神の空いた枠は、確定すると自動で埋まります。けがや降格で空いたときも同じです。' : ''}<span class="pri">優</span>は、優先して使う選手です。</p>${order.html}` : ''}
+    <p class="muted small">長押しして持ち上げ、入れ替えたい選手や枠の上で離します。押して選んでから、相手を押しても入れ替わります。<b>長押しして動かさずに離すと、選手のページが開きます。</b>守備位置や番号が<span class="mis-so">黄</span>なら不慣れ、<span class="mis-ng">赤</span>なら不向きで、その試合の能力が下がります。${tab === 'pitchers' ? `先発は${ROTATION_MIN}〜${ROTATION_SIZE}人、セットアッパーは${SETUP_MIN}〜${SETUP_SIZE}人で組めます。これより少ないと、確定したときに自動で埋まります。けがや降格で抜けた枠も自動で埋まります。` : ''}<span class="pri">優</span>は、優先して使う選手です。</p>${order.html}` : ''}
     ${body}`;
 
   const analysis = el.querySelector<HTMLElement>('#lk-analysis');

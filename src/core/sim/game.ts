@@ -184,7 +184,8 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
     const pen = s.gt.bullpen.filter((p) => !s.usedPitchers.has(p.id));
     if (inning >= 9 && lead >= 1 && lead <= 3 && free(s.gt.closer)) return s.gt.closer;
     if (inning >= 7 && inning <= 8 && lead >= 0 && lead <= 3) {
-      const su = free(s.gt.setup[inning - 7]) ?? s.gt.setup.find((p) => free(p));
+      // セットアッパーが1人だけなら、8回まで取っておく
+      const su = s.gt.setup.length < 2 && inning === 7 ? null : free(s.gt.setup[inning - 7]) ?? s.gt.setup.find((p) => free(p));
       if (su) return su;
     }
     if (inning >= 10) {

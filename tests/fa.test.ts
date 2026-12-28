@@ -13,7 +13,7 @@ import { advanceDays, createWorld } from '../src/core/season/advance';
 import { runPostseason } from '../src/core/season/postseason';
 import type { World } from '../src/core/season/types';
 import { rosterOf } from '../src/core/transfer';
-import { playDraft } from './helpers';
+import { playDraft, refuseAbroad } from './helpers';
 
 const cfg = () => ({ teamCounts: [6, 6] as [number, number], games: 60, interleague: { mode: 'none' as const, games: 0 }, dh: [true, true] as [boolean, boolean], postseason: { teams: [3, 3] as [number, number], advantage: true } });
 
@@ -59,7 +59,7 @@ describe('FA', () => {
       const id = mineFa(w).find((x) => w.offseason!.faInfo![x].rank !== 'C')!;
       expect(letDeclareFa(w, id)).toBeNull();
       agreeAll(w);
-      expect(finishContracts(w)).toBeNull();
+      refuseAbroad(w); expect(finishContracts(w)).toBeNull();
       expect(w.offseason!.phase).toBe('fa');
       expect(finishFa(w)).not.toBeNull();
       resolveFa(w, new Rng(seed));
@@ -89,7 +89,7 @@ describe('FA', () => {
     for (let seed = 1; seed <= 20 && !got; seed++) {
       const w = closed(seed);
       agreeAll(w);
-      finishContracts(w);
+      refuseAbroad(w); finishContracts(w);
       const fa = w.offseason!.fa!;
       const out = fa.list.filter((x) => w.offseason!.faInfo![x.playerId].from !== w.userTeamId);
       if (out.length < 2) continue;
@@ -123,7 +123,7 @@ describe('現役ドラフト', () => {
   const ready = () => {
     const w = closed();
     agreeAll(w);
-    finishContracts(w);
+    refuseAbroad(w); finishContracts(w);
     autoFa(w);
     expect(w.offseason!.phase).toBe('active');
     return w;

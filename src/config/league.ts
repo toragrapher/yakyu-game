@@ -47,8 +47,13 @@ export const FIRST_TEAM_MIN: Record<'C' | '1B' | '2B' | '3B' | 'SS' | 'OF', numb
 export const FIRST_TEAM_PITCHERS = 13;
 /** 先発ローテーションの人数 */
 export const ROTATION_SIZE = 6;
+/** 先発ローテーションの最低の人数（手で5人にできる。本職が足りないときも、ここまでは必ず埋める） */
+export const ROTATION_MIN = 5;
+/** セットアッパーの人数と、最低の人数 */
+export const SETUP_SIZE = 2;
+export const SETUP_MIN = 1;
 /** 自動の入れ替えで守る、一軍の本職の人数（先発、中継ぎ・抑え） */
-export const PITCHER_MIN = { SP: 6, RP: 5 } as const;
+export const PITCHER_MIN = { SP: 6, RP: 5 } as const; // SP は、ローテーションを5人にしている球団では5
 /** 一軍の外国人選手の上限 */
 export const FOREIGN_FIRST_TEAM_LIMIT = 4;
 

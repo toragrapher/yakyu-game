@@ -1,5 +1,6 @@
 // 打順・守備・投手陣の自動編成（AIと、ユーザーの初期設定に使う）
 import { FIT, ROLE_FIT } from '../../config/balance';
+import { SETUP_SIZE } from '../../config/league';
 import { PRIORITY_PLAY } from '../../config/priority';
 import { pitcherOverall } from '../ratings';
 import type { FieldPos, PitcherRole, Player, Tactics, Team } from '../types';
@@ -138,6 +139,8 @@ export interface BuildOptions {
   closer?: Player | null;
   /** 勝ちパターン（7回・8回）の指定。足りなければ自動で補う */
   setup?: Player[];
+  /** 勝ちパターンの人数（決めていなければ2人） */
+  setupSize?: number;
   /** 優先して使う選手（自動で組むとき） */
   prefer?: Set<number>;
 }
@@ -173,7 +176,7 @@ export function buildGameTeam(team: Team, players: Player[], opts: BuildOptions)
   const setupPick = (opts.setup ?? []).filter((p) => inPen(p) && p !== closer);
   // 先発以外の先発投手は、中継ぎが足りないときだけ勝ちパターンに入れる
   const otherStarters = starters.filter((p) => p.id !== starter.id && p !== closer);
-  const setup = [...setupPick, ...[...rest, ...otherStarters].filter((p) => !setupPick.includes(p))].slice(0, 2);
+  const setup = [...setupPick, ...[...rest, ...otherStarters].filter((p) => !setupPick.includes(p))].slice(0, opts.setupSize ?? SETUP_SIZE);
   const bullpen = rest.filter((p) => !setup.includes(p));
   return {
     team,

@@ -13,7 +13,7 @@ import { runPostseason } from '../src/core/season/postseason';
 import type { World } from '../src/core/season/types';
 import { emergencyFill, lastCall, openingShortfall, signTryout, suggestFree, tryoutCandidates } from '../src/core/tryout';
 import { upgradeWorld } from '../src/core/upgrade';
-import { playDraft } from './helpers';
+import { playDraft, refuseAbroad } from './helpers';
 
 const cfg = () => ({ teamCounts: [6, 6] as [number, number], games: 60, interleague: { mode: 'none' as const, games: 0 }, dh: [true, true] as [boolean, boolean], postseason: { teams: [3, 3] as [number, number], advantage: true } });
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
@@ -26,7 +26,7 @@ const market = memo(() => {
   const first = Object.values(w.offseason!.contracts).find((c) => !w.players.find((p) => p.id === c.playerId)!.foreign)!;
   releasePlayer(w, first.playerId);
   for (const c of Object.values(w.offseason!.contracts)) while (c.status === 'pending') { const r = makeOffer(w, c.playerId, c.wish); if (!('error' in r) && r.result !== 'agreed' && w.offseason!.faInfo?.[c.playerId]) letDeclareFa(w, c.playerId); }
-  finishContracts(w); autoFa(w); autoActive(w);
+  refuseAbroad(w); finishContracts(w); autoFa(w); autoActive(w);
   w.finance!.balance = 900000;
   // 60試合の短い年なので、他球団にも獲れるだけのお金を持たせる
   for (const c of Object.values(w.clubs!)) c.balance = 1500000;

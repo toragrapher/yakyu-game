@@ -6,6 +6,7 @@ import { keepBonus } from '../priority';
 import { overall } from '../ratings';
 import type { FieldPos, Player } from '../types';
 import { addDays } from './dates';
+import { rotationSize } from './pitchingPlan';
 import { era, ops } from './stats';
 import type { World } from './types';
 
@@ -109,10 +110,11 @@ export function reviewRoster(w: World, teamId: number, date: string): { up: Play
     moves.push({ up, down });
   }
   // 先発・中継ぎの本職が足りなければ、二軍から上げて、余っているほうの評価の低い投手と入れ替える
+  const need = { ...PITCHER_MIN, SP: rotationSize(w.season.settings?.[teamId]) };
   for (const [g, other] of [['SP', 'RP'], ['RP', 'SP']] as const) {
     while (moves.length < ROSTER_MOVES.maxSwaps) {
       const onFirst = (x: 'SP' | 'RP') => all.filter((p) => ids.has(p.id) && !p.injury && moveGroup(p) === x);
-      if (onFirst(g).length >= PITCHER_MIN[g] || onFirst(other).length <= PITCHER_MIN[other]) break;
+      if (onFirst(g).length >= need[g] || onFirst(other).length <= need[other]) break;
       const down = onFirst(other).filter((p) => !promised(p)).sort((a, b) => moveValue(w, a) - moveValue(w, b))[0];
       const up = all.filter((p) => !ids.has(p.id) && moveGroup(p) === g && !notReady(w, p, date) && (!p.foreign || down?.foreign || foreignOnFirst(w, teamId) < FOREIGN_FIRST_TEAM_LIMIT)).sort((a, b) => moveValue(w, b) - moveValue(w, a))[0];
       if (!up || !down) break;

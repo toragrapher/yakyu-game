@@ -1,9 +1,9 @@
 // ロッカールーム：一軍・二軍の入れ替えと、打順・投手の役割を「仮」に動かし、確定でまとめて反映する
-import { FIRST_TEAM_SIZE, FOREIGN_FIRST_TEAM_LIMIT, ROTATION_SIZE } from '../config/league';
+import { FIRST_TEAM_SIZE, FOREIGN_FIRST_TEAM_LIMIT, ROTATION_SIZE, SETUP_SIZE } from '../config/league';
 import { breakPromise, promised } from './deal';
 import { prioritySet } from './priority';
 import { lineupProblem } from './season/lineupCheck';
-import { pitchingPlan, SETUP_SIZE, type PitchingSetting } from './season/pitchingPlan';
+import { pitchingPlan, type PitchingSetting } from './season/pitchingPlan';
 import { demote, promote } from './season/roster';
 import type { World } from './season/types';
 import { buildGameTeam } from './sim/lineup';
@@ -59,7 +59,9 @@ function fillPitching(w: World, teamId: number, first: number[], set: PitchingSe
   const fit = all.filter((p) => !p.injury);
   const plan = pitchingPlan(w, teamId, fit.length >= 10 ? fit : all, set, new Set(dropped));
   const pad = (ps: Player[], n: number): (number | null)[] => Array.from({ length: n }, (_, i) => ps[i]?.id ?? null);
-  return { rotation: pad(plan.rotation, ROTATION_SIZE), setup: pad(plan.setup, SETUP_SIZE), closer: plan.closer?.id ?? null };
+  // セットアッパーが1人だけなら、8回の枠に出す
+  const setup = plan.setup.length === 1 ? [null, plan.setup[0].id] : pad(plan.setup, SETUP_SIZE);
+  return { rotation: pad(plan.rotation, ROTATION_SIZE), setup, closer: plan.closer?.id ?? null };
 }
 
 /** 今の状態からロッカールームを開く */
@@ -255,8 +257,9 @@ export function commitLocker(w: World, L: LockerState, date: string): string | n
   st.lineup = L.lineupManual ? L.lineup.map((x) => ({ playerId: x.playerId!, pos: x.pos })) : null;
   if (L.pitchChanged) {
     if (L.pitchManual) {
-      // 空いている枠は、ここで自動で埋める
-      const f = fillPitching(w, L.teamId, L.first, L, L.dropped);
+      // 空けた枠の分だけ人数を減らす。最低の人数（先発5人・セットアッパー1人・守護神）に足りなければ、自動で埋める
+      const set = { rotation: L.rotation.filter((x) => x != null), setup: L.setup.filter((x) => x != null), closer: L.closer };
+      const f = fillPitching(w, L.teamId, L.first, set, L.dropped);
       st.rotation = f.rotation.filter((x): x is number => x != null);
       st.setup = f.setup.filter((x): x is number => x != null);
       st.closer = f.closer;

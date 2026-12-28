@@ -7,6 +7,10 @@ import { availableFunds } from '../src/core/finance';
 import type { Player } from '../src/core/types';
 import type { World } from '../src/core/season/types';
 import { autoFillTryout } from '../src/core/tryout';
+import { answerAbroad, openAsks } from '../src/core/overseas';
+
+/** 海外リーグへの挑戦の希望を、すべて断る（返事をしないと契約更改を終えられない） */
+export const refuseAbroad = (w: World): void => { for (const a of openAsks(w)) answerAbroad(w, a.playerId, 'refuse'); };
 
 /** 自球団は将来性の高い順に、支配下 n 人・育成 m 人を指名する。くじは空いている最初の封筒を引く。byReport なら、実際に遊ぶときと同じくスカウト報告の幅だけで選ぶ */
 export function playDraft(w: World, n: number, m: number, byReport = false): void {

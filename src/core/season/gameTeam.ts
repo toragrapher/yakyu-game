@@ -97,6 +97,7 @@ export function makeGameTeam(w: World, team: Team, level: LevelKey, dh: boolean)
     lineup,
     closer,
     setup,
+    setupSize: plan?.setup.length || undefined,
     prefer: level === 'first' ? prioritySet(w, team.id) : undefined,
   });
   // ヘッドコーチとの相性は一軍だけ。名前は自球団だけ渡す（他球団の内情は出さない）

@@ -7,7 +7,7 @@ import { runPostseason } from '../src/core/season/postseason';
 import { autoFillTryout } from '../src/core/tryout';
 import { upgradeWorld } from '../src/core/upgrade';
 import type { World } from '../src/core/season/types';
-import { playDraft } from './helpers';
+import { playDraft, refuseAbroad } from './helpers';
 
 const cfg = () => ({ teamCounts: [6, 6] as [number, number], games: 60, interleague: { mode: 'none' as const, games: 0 }, dh: [true, true] as [boolean, boolean], postseason: { teams: [3, 3] as [number, number], advantage: true } });
 
@@ -23,7 +23,7 @@ function toOld(w: World): World {
 const finishOff = (w: World) => {
   for (const c of Object.values(w.offseason!.contracts)) while (c.status === 'pending') if ('error' in makeOffer(w, c.playerId, c.wish)) makeOffer(w, c.playerId, c.current);
   for (const a of openAsks(w)) answerAbroad(w, a.playerId, 'refuse');
-  expect(finishContracts(w)).toBeNull();
+  refuseAbroad(w); expect(finishContracts(w)).toBeNull();
   autoFa(w);
   autoActive(w);
   autoFillTryout(w);

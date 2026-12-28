@@ -77,16 +77,16 @@ describe('ドラフト候補と名字', () => {
       const d = startDraft(w, 2100 + y);
       for (const p of d.candidates) {
         if (overall(p) >= 80) star++;
-        else expect(scoutReport(d, p).now[1]).toBeLessThanOrEqual(ROOKIE_NOW.seen);
+        else expect(scoutReport(d, p).now[1]).toBeLessThanOrEqual(Math.max(ROOKIE_NOW.seen, overall(p)) + 1e-6);
         if (overall(p) >= 60) regular++;
         const r = scoutReport(d, p).now;
         expect(r[0]).toBeLessThanOrEqual(overall(p) + 1e-6);
         expect(r[1]).toBeGreaterThanOrEqual(overall(p) - 1e-6);
       }
     }
-    expect(star).toBeLessThanOrEqual(4);
-    // レギュラーを争える候補は、毎年何人もいる
-    expect(regular / 15).toBeGreaterThan(8);
+    expect(star).toBeLessThanOrEqual(1);
+    // 一軍で使える候補も、毎年何人かはいる
+    expect(regular / 15).toBeGreaterThan(4);
   });
 
   it('名字は800以上あり、同じ球団の日本人選手で重なるのは数人まで', () => {

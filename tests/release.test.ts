@@ -9,7 +9,7 @@ import { runPostseason } from '../src/core/season/postseason';
 import type { World } from '../src/core/season/types';
 import { answerOffer } from '../src/core/trade';
 import { signTryout, tryoutCandidates, tryoutValue } from '../src/core/tryout';
-import { playDraft } from './helpers';
+import { playDraft, refuseAbroad } from './helpers';
 
 const cfg = () => ({ teamCounts: [6, 6] as [number, number], games: 60, interleague: { mode: 'none' as const, games: 0 }, dh: [true, true] as [boolean, boolean], postseason: { teams: [3, 3] as [number, number], advantage: true } });
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
@@ -29,7 +29,7 @@ describe('契約更改での自由契約と育成契約', () => {
     expect(makeOffer(w, c.playerId, c.wish)).toHaveProperty('error');
     const n = w.offseason!.released.filter((x) => x.teamId === 1).length;
     settle(w);
-    expect(finishContracts(w)).toBeNull();
+    refuseAbroad(w); expect(finishContracts(w)).toBeNull();
     // 自由契約は1回だけ数える
     expect(w.offseason!.released.filter((x) => x.teamId === 1).length - n).toBeLessThanOrEqual(Object.values(w.offseason!.contracts).filter((x) => x.status !== 'agreed').length - 1);
   });
@@ -71,7 +71,7 @@ describe('他球団の年俸の見直しと合同トライアウト', () => {
 
   it('候補に主力級はほとんどおらず、見える評価は本当の値とずれる。獲ったあとは取り消せない', () => {
     const w = base();
-    settle(w); finishContracts(w); autoFa(w); autoActive(w);
+    settle(w); refuseAbroad(w); finishContracts(w); autoFa(w); autoActive(w);
     const c = tryoutCandidates(w);
     expect(c.length).toBeGreaterThanOrEqual(50);
     expect(c.filter((p) => overall(p) >= AI_KEEP_ALWAYS + 3).length).toBeLessThanOrEqual(1);
@@ -89,7 +89,7 @@ describe('他球団の年俸の見直しと合同トライアウト', () => {
 
   it('年俸を減らしたい球団からの金銭トレードは、出す選手なしで受けられる', () => {
     const w = base();
-    settle(w); finishContracts(w); autoFa(w); autoActive(w);
+    settle(w); refuseAbroad(w); finishContracts(w); autoFa(w); autoActive(w);
     const p = w.players.filter((x) => x.teamId === 3 && !x.retired && x.contract === 'roster' && !x.pitch && !x.foreign && x.proYears > 1 && !w.trade?.moved.includes(x.id)).sort((a, b) => a.salary - b.salary)[0];
     w.finance!.balance = 500000;
     w.trade!.offers = [{ teamId: 3, give: [], get: [p.id], cash: 1000, sale: true }];
