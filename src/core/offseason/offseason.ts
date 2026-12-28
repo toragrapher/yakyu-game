@@ -23,7 +23,7 @@ import {
   AI_ROSTER_TARGET, IKUSEI_YEARS,
 } from '../../config/growth';
 import { CONTRACT, IKUSEI_OFFER } from '../../config/contract';
-import { ROSTER_LIMIT } from '../../config/league';
+import { LINEUP_KEEP_MIN, ROSTER_LIMIT } from '../../config/league';
 import { phaseFrom, phaseTo } from '../calendar';
 import { advanceDraft, beginRound1, ensureDraftCandidates, submitRound1, todayOf } from '../draft';
 import { dropTalks, processTalks, termsProblem } from '../negotiation';
@@ -540,7 +540,7 @@ function opening(w: World): void {
   setOwnerGoals(w);
 }
 
-/** 一軍の登録を、今の選手で選び直す（開幕前だけ）。打順の設定が一軍にいない選手を指していたら自動に戻す（投手の空いた枠は、試合のたびに自動で埋まる） */
+/** 一軍の登録を、今の選手で選び直す（開幕前だけ）。打順の設定は、残っている選手が少なければ自動に戻す（空いた枠は、試合のたびに自動で埋まる） */
 function refreshFirstTeams(w: World): void {
   for (const t of w.teams) {
     const ft = selectFirstTeam(w.players.filter((p) => p.teamId === t.id && !p.retired), w.season.settings[t.id]?.priority);
@@ -549,7 +549,7 @@ function refreshFirstTeams(w: World): void {
     const reg = new Set(ids);
     for (const p of w.players) if (p.teamId === t.id) p.level = reg.has(p.id) ? 'first' : 'farm';
     const st = w.season.settings[t.id];
-    if (st?.lineup && st.lineup.some((x) => !reg.has(x.playerId))) st.lineup = null;
+    if (st?.lineup && st.lineup.filter((x) => reg.has(x.playerId)).length < LINEUP_KEEP_MIN) st.lineup = null;
   }
 }
 

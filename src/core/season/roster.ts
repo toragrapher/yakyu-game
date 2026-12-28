@@ -2,7 +2,7 @@
 import { FIRST_TEAM_MIN, FIRST_TEAM_SIZE, FOREIGN_FIRST_TEAM_LIMIT, PITCHER_MIN } from '../../config/league';
 import { ROSTER_MOVES } from '../../config/season';
 import { promised } from '../deal';
-import { keepBonus } from '../priority';
+import { isPriority, keepBonus } from '../priority';
 import { overall } from '../ratings';
 import type { FieldPos, Player } from '../types';
 import { addDays } from './dates';
@@ -79,7 +79,11 @@ export function demote(w: World, p: Player, date: string): void {
   ids.splice(ids.indexOf(p.id), 1);
   p.level = 'farm';
   w.season.recallAfter[p.id] = addDays(date, ROSTER_MOVES.recallDays);
+  if (p.foreign) noteForeignGap(w, p.teamId!);
 }
+
+/** 助っ人が一軍を外れた：枠の都合で二軍にいた助っ人を、上げられるか見直す */
+export const noteForeignGap = (w: World, teamId: number): void => { (w.season.foreignGap ??= {})[teamId] = true; };
 
 /** 入れ替えの区分：先発投手・中継ぎ（抑え含む）・野手 */
 function moveGroup(p: Player): 'SP' | 'RP' | 'F' {
@@ -89,6 +93,46 @@ function moveGroup(p: Player): 'SP' | 'RP' | 'F' {
 
 /** 今は一軍に上げられない選手か（育成・故障中・落としてから日が浅い） */
 const notReady = (w: World, p: Player, date: string) => p.contract !== 'roster' || !!p.injury || !!(w.season.recallAfter[p.id] && date < w.season.recallAfter[p.id]);
+
+/** 一軍へ上げる選手の代わりに落とす選手：同じ区分で、評価のいちばん低い選手（一軍確約の選手は落とさない。守備位置の人数と助っ人の枠も守る） */
+function weakestFor(w: World, teamId: number, up: Player, only: (p: Player) => boolean = () => true): Player | undefined {
+  const all = teamPlayers(w, teamId);
+  const ids = new Set(w.season.firstTeam[teamId]);
+  const first = all.filter((p) => ids.has(p.id));
+  const full = !!up.foreign && foreignOnFirst(w, teamId) >= FOREIGN_FIRST_TEAM_LIMIT;
+  const okPos = (p: Player) => p.mainPos === 'P' || p.mainPos === up.mainPos || first.filter((x) => x.mainPos === p.mainPos).length > FIRST_TEAM_MIN[p.mainPos as FieldPos];
+  return first.filter((p) => moveGroup(p) === moveGroup(up) && !promised(p) && (!full || p.foreign) && okPos(p) && only(p)).sort((a, b) => moveValue(w, a) - moveValue(w, b))[0];
+}
+
+/** けがで二軍に回っていた、優先して使う選手が戻ったとき：すぐ一軍に登録し直す。代わりに落とした選手を返す（枠が空いていれば null） */
+export function bringBack(w: World, p: Player, date: string): { ok: boolean; down: Player | null } {
+  const teamId = p.teamId!;
+  const ids = w.season.firstTeam[teamId];
+  if (!ids || ids.includes(p.id) || p.contract !== 'roster' || p.injury) return { ok: false, down: null };
+  const room = ids.length < FIRST_TEAM_SIZE && (!p.foreign || foreignOnFirst(w, teamId) < FOREIGN_FIRST_TEAM_LIMIT);
+  // 優先の選手どうしは、ほかにいないときだけ入れ替える
+  const down = room ? null : weakestFor(w, teamId, p, (x) => !isPriority(w, x)) ?? weakestFor(w, teamId, p, (x) => moveValue(w, x) < moveValue(w, p));
+  if (!room && !down) return { ok: false, down: null };
+  if (down) demote(w, down, date);
+  promote(w, p);
+  return { ok: true, down: down ?? null };
+}
+
+/** 助っ人の枠が空いたとき：二軍の助っ人のほうが力が上なら、同じ区分のいちばん評価の低い日本人選手と入れ替えて上げる */
+export function fillForeign(w: World, teamId: number, date: string): { up: Player; down: Player }[] {
+  const moves: { up: Player; down: Player }[] = [];
+  while (foreignOnFirst(w, teamId) < FOREIGN_FIRST_TEAM_LIMIT) {
+    const ids = new Set(w.season.firstTeam[teamId]);
+    const pair = teamPlayers(w, teamId).filter((p) => p.foreign && !ids.has(p.id) && !notReady(w, p, date)).sort((a, b) => moveValue(w, b) - moveValue(w, a))
+      .map((up) => ({ up, down: weakestFor(w, teamId, up, (x) => !x.foreign) })).find((x) => x.down && moveValue(w, x.up) > moveValue(w, x.down));
+    if (!pair) break;
+    demote(w, pair.down!, date);
+    promote(w, pair.up);
+    moves.push(pair as { up: Player; down: Player });
+  }
+  delete w.season.foreignGap?.[teamId];
+  return moves;
+}
 
 /** AIの入れ替え：二軍のほうが評価の高い選手がいれば、同じ区分（先発・中継ぎ・野手）で入れ替える */
 export function reviewRoster(w: World, teamId: number, date: string): { up: Player; down: Player }[] {

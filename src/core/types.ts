@@ -95,7 +95,7 @@ export interface Player {
   level: Level;
   retired: boolean;
   /** 故障中なら、その内容と復帰までの日数 */
-  injury?: { name: string; days: number };
+  injury?: { name: string; days: number ; first?: boolean };
   /** 前の年の終わりの総合評価（引退の判定に使う） */
   prevOverall?: number;
   /** 背番号（育成は100から）と、その番号を付けた球団 */

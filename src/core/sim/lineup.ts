@@ -127,6 +127,21 @@ export function assignDefense(fielders: Player[], dh = false, prefer?: Set<numbe
   return result.reverse();
 }
 
+/** 空いている枠を、残りの選手の中でその位置にいちばん合う選手で埋める（難しい守備位置から）。足りなければ null */
+export function fillSlots(slots: { player: Player | null; pos: LineupSlot['pos'] }[], pool: Player[], prefer?: Set<number>): { player: Player; pos: LineupSlot['pos'] }[] | null {
+  const used = new Set(slots.flatMap((s) => (s.player ? [s.player.id] : [])));
+  const out = slots.map((s) => ({ ...s }));
+  const hard = (pos: LineupSlot['pos']) => { const i = FILL_ORDER.indexOf(pos as FieldPos); return i < 0 ? 99 : i; };
+  for (const s of out.filter((x) => !x.player).sort((a, b) => hard(a.pos) - hard(b.pos))) {
+    const score = (p: Player) => (s.pos === 'DH' ? offense(p) : valueAt(p, s.pos as FieldPos) - misfit(p, s.pos as FieldPos)) + (prefer?.has(p.id) ? PRIORITY_PLAY : 0);
+    const best = pool.filter((p) => !used.has(p.id)).sort((a, b) => score(b) - score(a))[0];
+    if (!best) return null;
+    s.player = best;
+    used.add(best.id);
+  }
+  return out as { player: Player; pos: LineupSlot['pos'] }[];
+}
+
 const pOverall = (p: Player) => (p.pitch ? pitcherOverall(p.pitch, p.role ?? 'RP') : 0);
 
 export interface BuildOptions {

@@ -9,7 +9,7 @@ import type { Player, Team } from '../types';
 import { prioritySet } from '../priority';
 import { relieverAvailable } from './firstTeam';
 import { pitchingPlan } from './pitchingPlan';
-import { lineupProblem } from './lineupCheck';
+import { lineupPlan } from './lineupPlan';
 import type { LevelKey, World } from './types';
 
 const spValue = (p: Player) => (p.pitch ? pitcherOverall(p.pitch, 'SP') : 0);
@@ -74,11 +74,9 @@ export function makeGameTeam(w: World, team: Team, level: LevelKey, dh: boolean)
     pen = [...pen, ...more.slice(0, 3 - pen.length)];
   }
 
-  // 野手：一軍で打順の設定があれば使う（登録外の選手がいれば自動に戻す）
-  let lineup: { player: Player; pos: NonNullable<NonNullable<typeof settings>['lineup']>[number]['pos'] }[] | undefined;
-  if (level === 'first' && settings?.lineup && !lineupProblem(settings.lineup, new Set(fielders.map((p) => p.id)))) {
-    lineup = settings.lineup.map((s) => ({ player: fielders.find((p) => p.id === s.playerId)!, pos: s.pos }));
-  }
+  // 野手：一軍で打順の設定があれば使う（抜けた選手の枠だけを、控えから埋める）
+  const prefer = level === 'first' ? prioritySet(w, team.id) : undefined;
+  const lineup = level === 'first' ? lineupPlan(settings?.lineup, fielders, prefer) ?? undefined : undefined;
   let usable = fielders;
   if (!lineup) {
     // 疲れている野手は休ませる（ただし9人と捕手1人は残す）
@@ -98,7 +96,7 @@ export function makeGameTeam(w: World, team: Team, level: LevelKey, dh: boolean)
     closer,
     setup,
     setupSize: plan?.setup.length || undefined,
-    prefer: level === 'first' ? prioritySet(w, team.id) : undefined,
+    prefer,
   });
   // ヘッドコーチとの相性は一軍だけ。名前は自球団だけ渡す（他球団の内情は出さない）
   if (level === 'first') {

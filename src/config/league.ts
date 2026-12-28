@@ -54,6 +54,8 @@ export const SETUP_SIZE = 2;
 export const SETUP_MIN = 1;
 /** 自動の入れ替えで守る、一軍の本職の人数（先発、中継ぎ・抑え） */
 export const PITCHER_MIN = { SP: 6, RP: 5 } as const; // SP は、ローテーションを5人にしている球団では5
+/** 手で決めた打順は、この人数以上が一軍に残っている間は守る（それより減ったら、自動で組み直す） */
+export const LINEUP_KEEP_MIN = 5;
 /** 一軍の外国人選手の上限 */
 export const FOREIGN_FIRST_TEAM_LIMIT = 4;
 

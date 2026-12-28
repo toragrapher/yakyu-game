@@ -33,7 +33,7 @@ import { addGate, awayGoods, computeGate, initFans, updateFans } from '../gate';
 import { initClub, noteFacilityDay, recoveryFactor } from '../facilities';
 import { chooseAiTactics } from '../tactics';
 import { initCoaches, monthlyTraining } from '../training';
-import { coverInjuries, healInjuries, rollInjuries } from '../injury';
+import { coverInjuries, healInjuries, reviewForeign, rollInjuries } from '../injury';
 import { aiForeignMonthly } from '../foreign';
 import { monthlyTradeOffers } from '../trade';
 import { payAccum, payMonthlySalary } from '../finance';
@@ -358,6 +358,8 @@ export function advanceDay(w: World, keepResult = false): DayOutcome | null {
   }
 
   for (const t of w.teams) coverInjuries(w, t.id, day.date);
+  // 入れ替えで助っ人が一軍を外れた球団は、二軍の助っ人を見直す（自球団は、自動の入れ替えがオンのとき）
+  for (const t of w.teams) if (s.foreignGap?.[t.id]) { if (t.id !== w.userTeamId || s.settings[t.id].autoRoster) reviewForeign(w, t.id, day.date); else delete s.foreignGap[t.id]; }
 
   const players = new Map(w.players.map((p) => [p.id, p]));
   const teamById = new Map(w.teams.map((t) => [t.id, t]));

@@ -214,6 +214,8 @@ export interface SeasonState {
   todayPitches: Record<number, number>;
   /** 二軍に落とした選手が一軍に戻れる日 */
   recallAfter: Record<number, string>;
+  /** 助っ人が一軍を外れ、枠の見直しを待っている球団 */
+  foreignGap?: Record<number, boolean>;
   /** 最後に入れ替えを見直した日 */
   lastRosterReview: Record<number, string>;
   /** 自球団の直近の試合 */
@@ -297,6 +299,8 @@ export interface DraftLottery {
 /** 画面で演出するための出来事（入札の発表、抽選の結果） */
 export type DraftEvent =
   | { kind: 'bids'; bids: { teamId: number; playerId: number }[] }
+  /** 2位以降と育成の指名（playerId が null なら、指名を終えた） */
+  | { kind: 'pick'; round: number; ikusei: boolean; teamId: number; playerId: number | null }
   | { kind: 'lottery'; playerId: number; teams: number[]; winnerId: number; winning: number; choices: Record<number, number>; user: boolean };
 
 export interface DraftState {
@@ -684,6 +688,8 @@ export interface AllstarLeague {
 }
 export interface AllstarState {
   leagues: [AllstarLeague, AllstarLeague];
+  /** 画面のカードを閉じたか（出場選手の発表、試合の結果） */
+  closed?: 'before' | 'after';
   games?: { date: string; park: string; teams: [string, string]; score: [number, number]; line: GameResult['line']; hits: [number, number]; errors: [number, number]; mvp: { id: number; name: string; teamId: number; line: string } }[];
 }
 

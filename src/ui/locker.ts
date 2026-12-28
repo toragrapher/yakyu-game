@@ -10,7 +10,7 @@ import { todayOf } from '../core/draft';
 import { fullName, POS_LABEL, ROLE_LABEL, shortName } from '../core/labels';
 import {
   brokenPromises,
-  benchOf, commitLocker, farmOf, lockerProblem, openLocker, reliefOf, resetToAuto, setLineupPos, swapSlots,
+  benchOf, commitLocker, lineupSubs, farmOf, lockerProblem, openLocker, reliefOf, resetToAuto, setLineupPos, swapSlots,
   type LockerState, type Slot,
 } from '../core/locker';
 import { ownSort } from '../core/playerSort';
@@ -165,10 +165,12 @@ export function renderLocker(el: HTMLElement): void {
     </div>`;
   } else if (tab === 'fielders') {
     const bench = order.sort(benchOf(w, L).map(pp));
+    const subs = lineupSubs(w, L);
     const farmF = farm.filter((p) => p.mainPos !== 'P');
     body = `<div class="lk-cols">
       <div>
         <div class="lk-head">スタメン ${L.lineupManual ? '' : '<span class="muted">（自動）</span>'}</div>
+        ${subs.length ? `<div class="small muted lk-subs">${subs.map((x) => `${esc(shortName(x.out, mates))}${x.out.injury ? '（けが）' : '（二軍）'}の代わりに<b>${esc(shortName(x.inn, mates))}</b>`).join('<br>')}<br>戻ってきたら、元の打順に戻ります</div>` : ''}
         ${L.lineup.map((x, i) => {
           const q = x.playerId != null ? pp(x.playerId) : null;
           const sel = `<span class="lk-order">${i + 1}</span><select class="lk-pos ${q && x.pos && x.pos !== 'DH' && x.pos !== 'P' && x.pos !== 'PH' ? misfitCls(fitAt(q, x.pos)) : ''}" data-pos="${i}">${POS_OPTIONS.map(([v, l]) => `<option value="${v}" ${v === x.pos ? 'selected' : ''}>${l}</option>`).join('')}</select>`;

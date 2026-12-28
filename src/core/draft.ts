@@ -15,7 +15,7 @@ import { fullName } from './labels';
 import { NameRegistry } from './names';
 import { batterOverall, overall, pitcherOverall, potentialOverall } from './ratings';
 import { Rng } from './rng';
-import { winPct } from './season/standings';
+import { standingsTable } from './season/standings';
 import { extraVisits, scoutWidthFactor } from './facilities';
 import { regionOf, regionWidth } from './scouts';
 import { noteMove } from './career';
@@ -321,6 +321,12 @@ function addPick(w: World, teamId: number, p: Player, round: number, ikusei: boo
   if (teamId === w.userTeamId) pay(w, `ドラフト契約金（${fullName(p)}）`, -bonus);
   else clubPay(w, teamId, 'draft', -bonus);
   d.log.push(`${ikusei ? `育成${round}位` : `${round}位`}：${teamName(w, teamId)} → ${fullName(p)}`);
+  if (ikusei || round > 1) noteTurn(d, teamId, p.id);
+}
+
+/** 2位以降の指名（playerId が null なら、指名を終えた）を、画面の指名ボードで見せるためにためる */
+function noteTurn(d: DraftState, teamId: number, playerId: number | null): void {
+  (d.events ??= []).push({ kind: 'pick', round: d.round, ikusei: d.phase === 'ikusei', teamId, playerId });
 }
 
 /** 1位指名を始める */
@@ -420,11 +426,21 @@ export function lotteryOdds(n: number): number[] {
   return weights.map((x) => x / sum);
 }
 
-/** 弱い球団から並べる（レギュラーシーズンの勝率の低い順）。球団設立の年は、新球団が最初で、ほかはくじで決める */
+/** 今年の2位指名を先に始めるリーグ（1年ごとに入れ替わる） */
+export const priorityLeague = (d: Pick<DraftState, 'year'>): 0 | 1 => (d.year % 2) as 0 | 1;
+
+/**
+ * 弱い球団から並べる（本物のドラフトと同じウェーバーの順）：各リーグの最下位から、優先のリーグを先にして交互に。
+ * 球団の数が違うリーグどうしは、順位の割合で混ぜる。球団設立の年は、新球団が最初で、ほかはくじで決める
+ */
 function weakOrder(w: World, rng: Rng, ids: number[]): number[] {
   if (w.draft!.firstYear) return [...ids.filter((t) => t === w.userTeamId), ...rng.shuffle(ids.filter((t) => t !== w.userTeamId))];
-  const pct = (t: number) => winPct(w.season.standings.first[t]);
-  return ids.slice().sort((a, b) => pct(a) - pct(b) || a - b);
+  const top = priorityLeague(w.draft!);
+  const rows = ([0, 1] as const).flatMap((lg) => {
+    const list = standingsTable(w, 'first', lg).reverse();
+    return list.map((r, i) => ({ id: r.teamId, at: (i + 0.5) / list.length, second: lg === top ? 0 : 1 }));
+  });
+  return rows.sort((a, b) => a.at - b.at || a.second - b.second).map((r) => r.id).filter((id) => ids.includes(id));
 }
 
 /** まだ誰も選んでいない封筒を1枚選ぶ */
@@ -476,8 +492,8 @@ export function takeDraftEvents(w: World): DraftEvent[] {
 }
 
 /**
- * 2位以降の順番：レギュラーシーズンの勝率の低い球団から。
- * 球団設立の年は新球団が最初、ほかの球団はくじで決める。巡ごとに折り返す
+ * 2位以降の順番：2位は弱い球団から（ウェーバー）、3位は強い球団から（逆ウェーバー）と、巡ごとに折り返す。
+ * 球団設立の年は新球団が最初、ほかの球団はくじで決める
  */
 function beginRegular(w: World): void {
   const d = w.draft!;
@@ -490,7 +506,7 @@ function beginRegular(w: World): void {
 }
 
 /** 今の巡の指名順（巡ごとに折り返す） */
-function sequence(d: DraftState): number[] {
+export function sequence(d: Pick<DraftState, 'phase' | 'round' | 'order'>): number[] {
   const firstRound = d.phase === 'regular' ? 2 : 1;
   return (d.round - firstRound) % 2 === 0 ? d.order : d.order.slice().reverse();
 }
@@ -543,7 +559,7 @@ export function advanceDraft(w: World): void {
       const poor = !ik && have >= AI_MIN_PICKS && availableFunds(w, t) < bonusFor(d.round, ik);
       const p = have < target && !poor ? aiChoose(w, rng, t) : null;
       if (p) addPick(w, t, p, ik ? have + 1 : d.round, ik);
-      else d.passed.push(t);
+      else { d.passed.push(t); noteTurn(d, t, null); }
       nextTurn(w);
     }
   });
@@ -570,6 +586,7 @@ export function userPass(w: World): void {
   const d = w.draft!;
   if (currentTeam(d) !== w.userTeamId) return;
   d.passed.push(w.userTeamId);
+  noteTurn(d, w.userTeamId, null);
   d.log.push(`${teamName(w, w.userTeamId)}は${d.phase === 'ikusei' ? '育成' : ''}指名を終えました`);
   nextTurn(w);
   advanceDraft(w);

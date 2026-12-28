@@ -14,8 +14,8 @@ export const VOTE = { fame: 1, perf: 90, fans: 0.35, scale: 55 } as const;
 /** 出た選手の疲労（野手は出場、投手は球数 × perPitch）、選ばれた選手の人気と愛着、MVPの人気 */
 export const ALLSTAR_FATIGUE = { fielder: 4, perPitch: 0.15 } as const;
 export const ALLSTAR_REWARD = { fame: 5, attachment: 2, mvpFame: 10 } as const;
-/** 結果をメインに出しておく日数 */
-export const ALLSTAR_DAYS = 10;
+/** 結果をメインに出しておく日数（「閉じる」を押せば、すぐ消える） */
+export const ALLSTAR_DAYS = 3;
 
 // ---------- 因縁の対戦 ----------
 /** 因縁の強さ（0〜100）が増える出来事 */

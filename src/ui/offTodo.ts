@@ -11,6 +11,7 @@ import { coachCost } from '../core/training';
 import { app } from './app';
 import { openClubTab, type ClubTab } from './club';
 import { esc } from './common';
+import { fold } from './fold';
 import { moneyLabel } from './money';
 import { readMoney } from './moneyInput';
 
@@ -46,20 +47,18 @@ function nowText(w: World, key: OffTodoKey): string {
 const nameHtml = (x: OffTodo) => x.name.replace(/・/g, '・<wbr>');
 const btn = (x: OffTodo) => (x.done ? `<button class="sub" data-ot-undo="${x.key}">戻す</button>` : `<button data-ot-done="${x.key}">完了</button>`);
 
-/** ホームの一覧 */
+/** ホームの一覧：残っているものだけを出す（全部完了したら消える） */
 export function offTodoCard(w: World): string {
-  const list = offTodos(w);
+  const list = offTodoLeft(w);
   if (!list.length) return '';
-  const n = list.filter((x) => !x.done).length;
-  return `<div class="card ot-card"><div class="ot-head"><b>オフの準備</b>${n ? `<span class="ot-left">残り<b>${n}</b>件</span>` : '<span class="ot-ok">✓ 全部完了</span>'}</div>
-    <p class="muted small">オフの間にしかできないことです。変えなくてよいものも、確かめて「完了」を押してください。全部押すと開幕へ進めます。</p>
-    ${list.map((x) => `<div class="ot-row ${x.done ? 'ot-done' : ''}"><div class="ot-body"><b>${x.done ? '✓ ' : ''}${nameHtml(x)}</b><div class="small muted">${nowText(w, x.key)}</div></div>
-      <div class="ot-btns"><button class="sub" data-ot-open="${x.key}">開く</button>${btn(x)}</div></div>`).join('')}</div>`;
+  return fold('offTodo', 'オフの準備', `<p class="muted small">オフの間にしかできないことです。変えなくてよいものも、確かめて「完了」を押してください。完了したものは消え、全部終わると開幕へ進めます。</p>
+    ${list.map((x) => `<div class="ot-row"><div class="ot-body"><b>${nameHtml(x)}</b><div class="small muted">${nowText(w, x.key)}</div></div>
+      <div class="ot-btns"><button class="sub" data-ot-open="${x.key}">開く</button>${btn(x)}</div></div>`).join('')}`, { open: true, note: `残り${list.length}件`, cls: 'ot-card' });
 }
 
 /** 球団の画面に置く完了ボタン */
 export function offTodoBar(w: World, ...keys: OffTodoKey[]): string {
-  return offTodos(w).filter((x) => keys.includes(x.key)).map((x) => `<div class="card ot-bar ${x.done ? 'ot-done' : ''}"><div class="ot-body"><span class="small muted">オフの準備</span><div><b>${x.done ? '✓ ' : ''}${nameHtml(x)}</b></div></div>${btn(x)}</div>`).join('');
+  return offTodos(w).filter((x) => keys.includes(x.key)).map((x) => (x.done ? `<div class="small muted ot-fin">✓ ${nameHtml(x)}は完了済み ${btn(x)}</div>` : `<div class="card ot-bar"><div class="ot-body"><span class="small muted">オフの準備</span><div><b>${nameHtml(x)}</b></div></div>${btn(x)}</div>`)).join('');
 }
 /** そのタブに属する項目の完了ボタン */
 export const offTabBar = (w: World, tab: ClubTab) => offTodoBar(w, ...(Object.keys(TAB) as OffTodoKey[]).filter((k) => TAB[k] === tab));

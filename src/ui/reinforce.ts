@@ -21,21 +21,26 @@ import { visitAndShow } from './visitResult';
 import { bindTradeTab, renderTradeTab } from './trade';
 import { briefingHtml, showBriefing } from './briefing';
 import { rosterSummary } from './rosterSummary';
-import { runDraftShow } from './draftShow';
+import { draftShowing, runDraftShow } from './draftShow';
+import { boardHtml, boardRounds, resultCells, roundName } from './draftBoard';
+import { fold } from './fold';
+import { LEAGUE_NAMES } from '../config/league';
+import { priorityLeague } from '../core/draft';
 import { syncFirstYear } from '../core/offseason/offseason';
 import { bindContractTab, renderContractTab } from './contracts';
 import { seenSort, then, type Cmp, type SeenRow } from '../core/playerSort';
 import { abilityItems, sorter } from './sortBar';
 import { availableFunds } from '../core/finance';
 import { moneyLabel } from './money';
-import { esc, teamChip } from './common';
+import { esc } from './common';
 
 const CAREER_LABEL = { highSchool: '高校', college: '大学', industrial: '社会人' } as const;
 
 let career: 'all' | 'highSchool' | 'college' | 'industrial' = 'all';
 let pos: 'all' | 'P' | 'C' | 'IF' | 'OF' = 'all';
 let shown = 40;
-let showAllLog = false;
+/** 指名ボードで見ている巡（なければ、いちばん新しい巡） */
+let boardAt: string | null = null;
 /** 補強ポイントを開いているか */
 let briefOpen = true;
 let tab: 'draft' | 'market' | 'contract' | 'trade' | 'foreign' | 'scout' = 'draft';
@@ -167,15 +172,20 @@ function renderDraft(el: HTMLElement, w: World, tabs: string): void {
   const seg = <T extends string>(name: string, cur: T, items: [T, string][]) =>
     `<div class="seg">${items.map(([k, l]) => `<button class="${cur === k ? 'on' : ''}" data-${name}="${k}">${l}</button>`).join('')}</div>`;
 
-  const logs = showAllLog ? d.log : d.log.slice(-8);
+  // ---- 指名ボード（巡ごとに、全球団の指名） ----
+  const rounds = boardRounds(d);
+  const at = rounds.find((x) => roundName(x) === boardAt) ?? rounds.at(-1)!;
+  const board = d.phase === 'scouting' ? '' : fold(d.phase === 'done' ? 'boardDone' : 'boardNow', '指名ボード', `<label class="sort-bar small"><span>見る巡</span><select id="dr-round">${rounds.map((x) => `<option ${x === at ? 'selected' : ''}>${roundName(x)}</option>`).join('')}</select></label>
+    ${boardHtml(w, at, resultCells(w, at))}
+    ${d.phase === 'round1' ? '' : `<p class="muted small">右上の数字は、その巡で指名する順番です。${d.firstYear ? '最初の年は新球団が最初で、ほかはくじで決めました。' : `2位は下位の球団から、両リーグ交互に指名します（今年は${LEAGUE_NAMES[priorityLeague(d)]}が先）。`}巡ごとに、順番が逆になります。</p>`}`, { open: d.phase === 'done', note: `${roundName(at)}・全球団の指名` })
+    + `${d.log.length ? fold('draftLog', '指名の経過', `<div class="small">${d.log.map((l) => `<div>${esc(l)}</div>`).join('')}</div>`, { note: `${d.log.length}件` }) : ''}`;
   el.innerHTML = `
     ${tabs}
     <h2>${d.year}年 ドラフト会議${d.firstYear ? '（球団設立の年）' : ''}</h2>
     <div class="card">${status}</div>
     ${d.phase !== 'done' ? `<details class="card" id="bf" ${briefOpen ? 'open' : ''}><summary><b>補強ポイント（スカウト部長の報告）</b></summary>${briefingHtml(w, d, { visit: d.phase === 'scouting', pick: myTurn })}</details>` : ''}
     ${pickedList}
-    ${d.log.length ? `<h2>指名の経過</h2><div class="card small">${logs.map((l) => `<div>${esc(l)}</div>`).join('')}
-      ${d.log.length > 8 ? `<button class="sub" id="dr-log" style="margin-top:6px">${showAllLog ? '最近だけ表示' : `すべて表示（${d.log.length}件）`}</button>` : ''}</div>` : ''}
+    ${board}
     ${d.phase !== 'done' ? `
     <h2>候補（${list.length}人）</h2>
     <p class="muted small">能力はスカウト報告の幅です（本当の値はこの幅の中）。${d.phase === 'scouting' ? `今月の視察 残り${visitsLeftThisMonth(w)}回。` : ''}${SEEN_NOTE}</p>
@@ -184,10 +194,6 @@ function renderDraft(el: HTMLElement, w: World, tabs: string): void {
     ${order.html}
     <div class="card">${list.slice(0, shown).map((p) => candidateRow(w, d, p, myTurn)).join('') || '<p class="muted">該当する候補はいません</p>'}
       ${list.length > shown ? `<button class="sub" id="dr-more" style="width:100%;margin-top:8px">もっと見る（残り${list.length - shown}人）</button>` : ''}</div>` : ''}
-    ${d.phase === 'done' ? `<h2>各球団の1位</h2><div class="card small">${d.picks.filter((x) => x.round === 1 && !x.ikusei).map((x) => {
-      const p = w.players.find((c) => c.id === x.playerId)!;
-      return `<div>${teamChip(w.teams.find((t) => t.id === x.teamId))} ${esc(fullName(p))}</div>`;
-    }).join('')}</div>` : ''}
   `;
 
   const on = (sel: string, fn: (b: HTMLElement) => void) => el.querySelectorAll<HTMLElement>(sel).forEach((b) => b.addEventListener('click', () => fn(b)));
@@ -206,9 +212,9 @@ function renderDraft(el: HTMLElement, w: World, tabs: string): void {
   });
   on('#dr-home', () => { app.screen = 'home'; app.refresh(); });
   on('[data-tab]', (b) => { tab = b.dataset.tab as typeof tab; app.refresh(); });
-  on('#dr-log', () => { showAllLog = !showAllLog; app.refresh(); });
   on('#dr-more', () => { shown += 40; app.refresh(); });
   on('[data-visit]', (b) => visitAndShow(w, Number(b.dataset.visit)));
+  el.querySelector('#dr-round')?.addEventListener('change', (e) => { const v = (e.target as HTMLSelectElement).value; boardAt = v === roundName(rounds.at(-1)!) ? null : v; app.refresh(); });
   on('[data-pick]', (b) => {
     const id = Number(b.dataset.pick);
     const p = d.candidates.find((c) => c.id === id)!;
@@ -220,6 +226,7 @@ function renderDraft(el: HTMLElement, w: World, tabs: string): void {
   on('[data-career]', (b) => { career = b.dataset.career as typeof career; shown = 40; app.refresh(); });
   // 入札の発表とくじの演出
   const startShow = () => {
+    if (draftShowing()) return;
     const evs = takeDraftEvents(w);
     if (evs.length || d.lottery) {
       void runDraftShow(w, evs, d.lottery, (i) => {

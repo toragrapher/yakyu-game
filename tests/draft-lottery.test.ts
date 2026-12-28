@@ -42,8 +42,11 @@ describe('1位指名の入札とくじ', () => {
       }
       for (const e of x.draft!.events!) {
         if (e.kind !== 'lottery') continue;
-        const pct = e.teams.map((t) => winPct(x.season.standings.first[t]));
-        expect(pct).toEqual(pct.slice().sort((a, b) => a - b));
+        // 同じリーグの中では、弱い球団が先（両リーグの交互の並びは draft-order.test.ts で確かめる）
+        for (const lg of [0, 1]) {
+          const pct = e.teams.filter((t) => x.teams.find((y) => y.id === t)!.league === lg).map((t) => winPct(x.season.standings.first[t]));
+          expect(pct).toEqual(pct.slice().sort((a, b) => a - b));
+        }
         expect(e.choices[e.winnerId]).toBe(e.winning);
         lots++;
         expected += lotteryOdds(e.teams.length)[0];

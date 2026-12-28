@@ -10,6 +10,7 @@ import type { World } from '../core/season/types';
 import { app } from './app';
 import { esc, posShort, teamChip } from './common';
 import { faceOf } from './face';
+import { fold } from './fold';
 import { showLiveGame } from './liveGame';
 import { playerLink } from './playerPage';
 import { starsOf } from './sales';
@@ -30,7 +31,7 @@ function roster(w: World, lg: 0 | 1): string {
 export function allstarCard(w: World): string {
   const a = w.season.allstar;
   const dates = w.season.schedule.allstar;
-  if (!a || !dates || w.offseason || w.season.finished || (a.games && daysBetween(dates[1], currentDate(w)) > ALLSTAR_DAYS)) return '';
+  if (!a || !dates || w.offseason || w.season.finished || (a.games && daysBetween(dates[1], currentDate(w)) > ALLSTAR_DAYS) || a.closed === (a.games ? 'after' : 'before')) return '';
   const mine = allstarsOf(w, w.userTeamId);
   const hosts = allstarHosts(w);
   const club = mine.find((x) => x.how === '球団推薦');
@@ -42,17 +43,20 @@ export function allstarCard(w: World): string {
       <div class="small">MVP　${teamChip(t)} <b>${esc(g.mvp.name)}</b>　${esc(g.mvp.line)}</div>
       ${app.allstar?.[i] && app.allstar[i].result.score.join() === g.score.join() ? `<button class="sub" data-as-live="${i}" style="width:100%;margin-top:6px">試合速報を見る</button>` : ''}</div>`;
   }).join('');
-  return `<h2>オールスター</h2><div class="card as-card">
+  const note = a.games ? `第2戦まで終了・自球団${mine.length}人` : `${dateLabel(dates[0])}から・自球団${mine.length}人${club ? '（推薦を選べます）' : ''}`;
+  return fold(a.games ? 'allstarAfter' : 'allstarBefore', a.games ? 'オールスターの結果' : 'オールスター', `
     ${a.games ? games : `<p class="small"><b>${dateLabel(dates[0])}</b> ${esc(hosts[0].stadium.name)}／<b>${dateLabel(dates[1])}</b> ${esc(hosts[1].stadium.name)}</p>`}
     <b class="small">自球団の出場選手（${mine.length}人）</b>
     ${mine.map((x) => `<div class="prow">${faceOf(x.p)}<div class="grow"><b>${playerLink(x.p)}</b> <span class="muted small">${posShort(x.p)}</span><div class="small">${starsOf(x.p)}　${x.how === '投票' ? `ファン投票 ${x.votes!.toLocaleString()}票` : x.how === '推薦' ? '成績による推薦' : '球団の推薦'}</div></div></div>`).join('') || '<p class="muted small">今年は選ばれませんでした。</p>'}
     ${!a.games && club ? `<label class="pk-field"><span>球団の推薦</span><select id="as-nominee">${nominees(w).map((p) => `<option value="${p.id}" ${p.id === club.p.id ? 'selected' : ''}>${fullName(p)}（${posShort(p)}）</option>`).join('')}</select></label>
       <p class="muted small">1人だけ、あなたが選べます。選ばれた選手は人気と愛着が上がりますが、疲れが少したまります。成績には数えません。</p>` : ''}
     <p class="muted small">ファン投票か成績で選ばれた選手は、他球団の選手と交流し、成長のきっかけをつかむことがあります。3年の間、一緒に出た選手との移籍の交渉もまとまりやすくなります（球団推薦の選手は含みません）。</p>
-    <details id="as-all" ${open ? 'open' : ''}><summary class="small">すべての出場選手</summary>${roster(w, 0)}${roster(w, 1)}</details></div>`;
+    <details id="as-all" ${open ? 'open' : ''}><summary class="small">すべての出場選手</summary>${roster(w, 0)}${roster(w, 1)}</details>
+    <button class="sub" id="as-close" style="width:100%;margin-top:8px">確認したので、このカードを消す</button>`, { open: !!a.games, note, cls: 'as-card' });
 }
 
 export function bindAllstar(el: HTMLElement, w: World): void {
+  el.querySelector('#as-close')?.addEventListener('click', () => { const a = w.season.allstar!; a.closed = a.games ? 'after' : 'before'; app.refresh(); });
   el.querySelector<HTMLDetailsElement>('#as-all')?.addEventListener('toggle', (e) => { open = (e.target as HTMLDetailsElement).open; });
   el.querySelector('#as-nominee')?.addEventListener('change', (e) => { const why = nominate(w, Number((e.target as HTMLSelectElement).value)); if (why) alert(why); app.refresh(); });
   el.querySelectorAll<HTMLElement>('[data-as-live]').forEach((b) => b.addEventListener('click', () => {

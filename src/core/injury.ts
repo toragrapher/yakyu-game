@@ -6,8 +6,10 @@ import { healFactor, injuryFactor } from './facilities';
 import { abilitiesOf } from './abilities';
 import { describeChange } from './abilityNews';
 import { fullName } from './labels';
+import { isPriority } from './priority';
 import { overall } from './ratings';
 import { Rng } from './rng';
+import { bringBack, fillForeign, noteForeignGap } from './season/roster';
 import type { World } from './season/types';
 import { pickReplacement } from './transfer';
 import type { GameResult } from './sim/types';
@@ -60,7 +62,12 @@ export function healInjuries(w: World, days: number, date: string): void {
     p.injury.days -= days;
     if (p.injury.days > 0) continue;
     if (p.teamId === w.userTeamId && !p.retired) w.season.news.unshift({ date, text: `${fullName(p)}が${p.injury.name}から復帰しました` });
+    const was = p.injury.first;
     delete p.injury;
+    // 優先して使う選手は、けがで外れたときと同じように、自動で一軍に戻す
+    if (!was || p.retired || p.teamId == null || !isPriority(w, p)) continue;
+    const r = bringBack(w, p, date);
+    if (r.ok && p.teamId === w.userTeamId) w.season.news.unshift({ date, text: `優先して使う${fullName(p)}を一軍に登録し直しました${r.down ? `（${fullName(r.down)}は二軍へ）` : ''}` });
   }
 }
 
@@ -80,7 +87,16 @@ export function coverInjuries(w: World, teamId: number, date: string): void {
     if (!up) continue;
     ids.splice(ids.indexOf(down.id), 1, up.id);
     down.level = 'farm';
+    down.injury!.first = true;
+    if (down.foreign) noteForeignGap(w, teamId);
     up.level = 'first';
     if (teamId === w.userTeamId) w.season.news.unshift({ date, text: `${fullName(down)}の離脱で、${fullName(up)}を一軍に登録しました` });
   }
+  // 助っ人が抜けたら、枠の都合で二軍にいた助っ人を見直す
+  if (hurt.some((p) => p.foreign)) reviewForeign(w, teamId, date);
+}
+
+/** 助っ人の枠を見直し、自球団の分は知らせる */
+export function reviewForeign(w: World, teamId: number, date: string): void {
+  for (const m of fillForeign(w, teamId, date)) if (teamId === w.userTeamId) w.season.news.unshift({ date, text: `助っ人の枠が空いたので、${fullName(m.up)}を一軍に登録し、${fullName(m.down)}を二軍に落としました` });
 }

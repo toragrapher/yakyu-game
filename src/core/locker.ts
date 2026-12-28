@@ -3,6 +3,7 @@ import { FIRST_TEAM_SIZE, FOREIGN_FIRST_TEAM_LIMIT, ROTATION_SIZE, SETUP_SIZE } 
 import { breakPromise, promised } from './deal';
 import { prioritySet } from './priority';
 import { lineupProblem } from './season/lineupCheck';
+import { lineupPlan } from './season/lineupPlan';
 import { pitchingPlan, type PitchingSetting } from './season/pitchingPlan';
 import { demote, promote } from './season/roster';
 import type { World } from './season/types';
@@ -24,6 +25,8 @@ export interface LockerState {
   /** 手で動かした（確定すると手動の設定になる） */
   lineupManual: boolean;
   pitchManual: boolean;
+  /** 打順を動かしたか（動かしていなければ、確定しても元の設定を変えない。けがの選手が戻れば、元の打順に戻る） */
+  lineupChanged: boolean;
   /** 投手の枠を動かしたか（動かしていなければ、確定しても元の設定を変えない） */
   pitchChanged: boolean;
   /** 先発・勝ちパターン・抑えから、手で外した投手（空きを自動で埋めるとき、後回しにする） */
@@ -48,7 +51,9 @@ const isP = (p: Player) => p.mainPos === 'P';
 /** 自動で組んだ場合の打順 */
 function autoLineup(w: World, teamId: number, first: number[]): LockerState['lineup'] {
   const team = w.teams.find((t) => t.id === teamId)!;
-  const players = first.map((id) => pById(w, id));
+  // 試合と同じ並びで渡す（同じ力の選手がいるとき、画面と試合で打順が変わらないように）
+  const reg = new Set(first);
+  const players = w.players.filter((p) => reg.has(p.id));
   const gt = buildGameTeam(team, players, { dh: true, prefer: prioritySet(w, teamId) });
   return gt.lineup.map((s) => ({ playerId: s.player.id, pos: s.pos }));
 }
@@ -69,19 +74,33 @@ export function openLocker(w: World, teamId = w.userTeamId): LockerState {
   const s = w.season;
   const first = [...(s.firstTeam[teamId] ?? [])];
   const st = s.settings[teamId];
-  const lineupOk = st.lineup && !lineupProblem(st.lineup, new Set(first.filter((id) => !isP(pById(w, id)))));
-  const lineup = lineupOk ? st.lineup!.map((x) => ({ ...x })) : autoLineup(w, teamId, first);
+  // 手で決めた打順は、抜けた選手の枠だけを控えから埋めて出す
+  const all = w.players.filter((p) => first.includes(p.id) && !isP(p));
+  const fit = all.filter((p) => !p.injury);
+  const plan = lineupPlan(st.lineup, fit.length >= 9 ? fit : all, prioritySet(w, teamId));
+  const lineup = plan ? plan.map((x) => ({ playerId: x.player.id, pos: x.pos })) : autoLineup(w, teamId, first);
   return {
     teamId,
     first,
     lineup,
     ...fillPitching(w, teamId, first, st),
-    lineupManual: !!lineupOk,
+    lineupManual: !!plan,
+    lineupChanged: false,
     pitchManual: !!(st.rotation || st.setup || st.closer != null),
     pitchChanged: false,
     dropped: [],
     dirty: false,
   };
+}
+
+/** 手で決めた打順から今抜けている選手と、代わりに入っている選手 */
+export function lineupSubs(w: World, L: LockerState): { out: Player; inn: Player }[] {
+  const st = w.season.settings[L.teamId]?.lineup;
+  if (!st || L.lineupChanged || !L.lineupManual) return [];
+  return st.flatMap((x, i) => {
+    const [out, inn] = [w.players.find((p) => p.id === x.playerId && p.teamId === L.teamId && !p.retired), L.lineup[i]?.playerId];
+    return out && inn != null && inn !== out.id ? [{ out, inn: pById(w, inn) }] : [];
+  });
 }
 
 /** 控え野手（一軍でスタメンにいない野手） */
@@ -172,7 +191,7 @@ export function swapSlots(w: World, L: LockerState, a: Slot, b: Slot, date: stri
   if (a.k === 'lineup' && b.k === 'lineup') {
     // スタメンどうしは打順だけを入れ替える（守備位置は選手に付いていく）
     [L.lineup[a.i], L.lineup[b.i]] = [L.lineup[b.i], L.lineup[a.i]];
-    L.lineupManual = true;
+    L.lineupManual = L.lineupChanged = true;
     L.dirty = true;
     return null;
   }
@@ -191,7 +210,7 @@ export function swapSlots(w: World, L: LockerState, a: Slot, b: Slot, date: stri
   putAt(L, a, idb);
   for (const s of [a, b]) {
     const k = placeKind(s);
-    if (k === 'fielder' || (k === 'farm' && [ida, idb].some((id) => id != null && !isP(pById(w, id))))) L.lineupManual = true;
+    if (k === 'fielder' || (k === 'farm' && [ida, idb].some((id) => id != null && !isP(pById(w, id))))) L.lineupManual = L.lineupChanged = true;
     if (k === 'pitcher' || (k === 'farm' && [ida, idb].some((id) => id != null && isP(pById(w, id))))) { L.pitchManual = true; L.pitchChanged = true; }
   }
   // 一軍から外れた選手がスタメン・役割に残らないように
@@ -203,7 +222,7 @@ export function swapSlots(w: World, L: LockerState, a: Slot, b: Slot, date: stri
 /** スタメンの守備位置を変える（仮） */
 export function setLineupPos(L: LockerState, i: number, pos: LineupPos): void {
   L.lineup[i].pos = pos;
-  L.lineupManual = true;
+  L.lineupManual = L.lineupChanged = true;
   L.dirty = true;
 }
 
@@ -212,6 +231,7 @@ export function resetToAuto(w: World, L: LockerState, part: 'lineup' | 'pitching
   if (part === 'lineup') {
     L.lineup = autoLineup(w, L.teamId, L.first);
     L.lineupManual = false;
+    L.lineupChanged = true;
   } else {
     Object.assign(L, fillPitching(w, L.teamId, L.first, null));
     L.pitchManual = false;
@@ -254,7 +274,7 @@ export function commitLocker(w: World, L: LockerState, date: string): string | n
   for (const id of before) if (!after.has(id)) demote(w, pById(w, id), date);
   for (const id of after) if (!before.has(id)) promote(w, pById(w, id));
   const st = w.season.settings[L.teamId];
-  st.lineup = L.lineupManual ? L.lineup.map((x) => ({ playerId: x.playerId!, pos: x.pos })) : null;
+  if (L.lineupChanged) st.lineup = L.lineupManual ? L.lineup.map((x) => ({ playerId: x.playerId!, pos: x.pos })) : null;
   if (L.pitchChanged) {
     if (L.pitchManual) {
       // 空けた枠の分だけ人数を減らす。最低の人数（先発5人・セットアッパー1人・守護神）に足りなければ、自動で埋める
