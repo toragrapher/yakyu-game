@@ -383,7 +383,9 @@ export interface ContractTalk {
   /** 断られた回数 */
   refused: number;
   /** released は、交渉せずに自由契約にした選手 */
-  status: 'pending' | 'agreed' | 'left' | 'released';
+  status: 'pending' | 'agreed' | 'left' | 'released' | 'retired';
+  /** この冬に、もう引退を勧めた */
+  advised?: boolean;
   /** 合意した年俸 */
   salary: number | null;
 }

@@ -174,16 +174,13 @@ describe('引退試合と、引退した選手のコーチ', () => {
     expect([no.n, no.love, no.fans]).toEqual([0, 0, 0]);
   });
 
-  it('実績のある引退選手は、翌年からコーチの候補に出る。元自球団の選手は年俸が安い。雇うと候補から消える', () => {
+  it('実績のある引退選手は、その冬からコーチの候補に出る。元自球団の選手は年俸が安い。雇うと候補から消える', () => {
     const w = world(11);
     const p = veteran(w);
     const twin = { ...structuredClone(p), id: 999999 };
     addAlumni(w, new Rng(1), [{ player: p, team: 1 }, { player: twin, team: 2 }]);
     expect(w.alumni).toHaveLength(2);
     const n = w.club!.coachPool!.length;
-    joinAlumni(w);
-    expect(w.club!.coachPool!.length).toBe(n);
-    w.season.year = 2028;
     joinAlumni(w);
     expect(w.club!.coachPool!.length).toBe(n + 2);
     const c = w.club!.coachPool!.find((x) => x.ex?.playerId === p.id)!;

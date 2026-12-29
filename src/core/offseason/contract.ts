@@ -1,10 +1,11 @@
 // 契約更改：希望額、提示、合意・決裂
 import { MAX_SALARY, MIN_SALARY_IKUSEI, MIN_SALARY_ROSTER } from '../../config/budget';
 import { FA_WISH_PREMIUM } from '../../config/fa';
-import { CONTRACT } from '../../config/contract';
+import { BARGAIN, CONTRACT } from '../../config/contract';
 import { STAY_PER_YEAR, STAY_PROMISE } from '../../config/negotiation';
 import { stayLimit } from '../fa';
 import { termsOnly } from '../negotiation';
+import { bargain } from '../bargain';
 import type { Rng } from '../rng';
 import { salaryFor } from '../salary';
 import { era, holdPoints, ops } from '../season/stats';
@@ -12,6 +13,7 @@ import type { ContractTalk, Terms, World } from '../season/types';
 import type { Player } from '../types';
 
 const round10 = (v: number) => Math.round(v / 10) * 10;
+const mix = ([a, b]: [number, number], t: number) => a + (b - a) * t;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /** その年の成績による倍率（打者は OPS、投手は防御率とセーブ・ホールド） */
@@ -50,13 +52,14 @@ export function maxRaise(salary: number): number {
   return x + ((y - x) * Math.log(salary / a)) / Math.log(b / a);
 }
 
-/** 希望額（万円）：能力と在籍年数の相場 × その年の成績。今の年俸から大きく離れない。一軍の出番が少ないほど昇給の幅は小さく、出ていなければ今の年俸まで */
+/** 希望額（万円）：能力と在籍年数の相場 × その年の成績 × 交渉力。今の年俸から大きく離れない。一軍の出番が少ないほど昇給の幅は小さく、出ていなければ今の年俸まで */
 export function computeWish(w: World, p: Player, faRight = false): number {
   if (p.contract === 'ikusei') return MIN_SALARY_IKUSEI;
   const u = usage(w, p);
-  const market = salaryFor(p) * performance(w, p) * (faRight ? FA_WISH_PREMIUM : 1);
+  const power = bargain(p);
+  const market = salaryFor(p) * performance(w, p) * mix(BARGAIN.market, power) * (faRight ? FA_WISH_PREMIUM : 1);
   const lo = p.salary * CONTRACT.wishMinRatio;
-  const hi = p.salary * (1 + (maxRaise(p.salary) - 1) * u) + CONTRACT.wishMaxAdd * u;
+  const hi = p.salary * (1 + (maxRaise(p.salary) - 1) * mix(BARGAIN.raise, power) * u) + CONTRACT.wishMaxAdd * u;
   return round10(clamp(market, Math.max(MIN_SALARY_ROSTER, lo), Math.min(MAX_SALARY, hi)));
 }
 
@@ -76,12 +79,15 @@ export function minOffer(current: number): number {
   return Math.max(MIN_SALARY_ROSTER, round10(current * (1 - rate)));
 }
 
-/** 合意する確率。played は一軍の出番の割合（少ないほど強く出ない） */
+/** 合意する確率。played は一軍の出番の割合（少ないほど強く出ない）。交渉力の強い選手ほど、安い提示を受けない */
 export function acceptChance(p: Player, offer: number, wish: number, played = 1): number {
   const ratio = offer / wish;
   if (ratio >= 1) return 1;
-  const below = CONTRACT.refuseBelowNoPlay + (CONTRACT.refuseBelow - CONTRACT.refuseBelowNoPlay) * played;
-  let c = (ratio - below) / (1 - below) + CONTRACT.noPlayBonus * (1 - played);
+  const power = bargain(p);
+  // 実績のある選手は、出番が少ない年でも簡単には折れない
+  const use = Math.max(played, power * BARGAIN.playFloor);
+  const below = CONTRACT.refuseBelowNoPlay + (mix(CONTRACT.refuseBelow, power) - CONTRACT.refuseBelowNoPlay) * use;
+  let c = (ratio - below) / (1 - below) + CONTRACT.noPlayBonus * (1 - use);
   if (p.personality === 'money') c -= CONTRACT.moneyPenalty;
   if (p.personality === 'loyal') c += CONTRACT.loyalBonus;
   c += (p.attachment - 50) * CONTRACT.attachmentWeight;

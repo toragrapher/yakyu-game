@@ -1,6 +1,6 @@
 // オフシーズンの流れ：年度を締める（表彰・引退・成長）→ 契約更改 → 戦力の整理 → キャンプ → 翌年のシーズン
 import { logOpening } from '../abilityLog';
-import { addAlumni, joinAlumni } from '../farewell';
+import { addAlumni, careerLine, joinAlumni } from '../farewell';
 import { setIncentive, settleIncentives } from '../incentive';
 import { closeContractRequests, openingRequests } from '../requests';
 import { refreshFame } from '../fame';
@@ -22,7 +22,7 @@ import { ROSTER_TEMPLATE } from '../../config/generate';
 import {
   AI_KEEP_ROOKIE, AI_ROSTER_TARGET,
 } from '../../config/growth';
-import { CONTRACT, IKUSEI_OFFER } from '../../config/contract';
+import { ADVISE, CONTRACT, IKUSEI_OFFER } from '../../config/contract';
 import { dueIkusei, ikuseiDue, noteIkuseiLimit, promoteIkusei, startIkusei, toRoster } from '../ikusei';
 import { isRecentPick, lockedReason, noteEarlyCut } from '../keep';
 import { LINEUP_KEEP_MIN, ROSTER_LIMIT } from '../../config/league';
@@ -171,8 +171,9 @@ export function closeYear(w: World): OffseasonState {
   noteIkuseiLimit(w, w.offseason.date!);
   withRng(w, (rng) => {
     refreshCoachPool(w, rng);
-    joinAlumni(w);
+    // 今年引退した選手も、この冬からコーチの候補に出る
     addAlumni(w, rng, left);
+    joinAlumni(w);
     refreshForeignPool(w, rng);
     // 海外リーグ：いる選手が1つ年をとり、帰る選手と、新しく行く選手が決まる
     yearOverseas(w, rng);
@@ -677,6 +678,48 @@ export function bulkOffer(w: World, cut: number, withFa = false): { agreed: numb
     else (r.result === 'agreed' ? agreed : refused).push(c.playerId);
   }
   return { agreed, refused, error };
+}
+
+/** 引退を勧められる相手か（契約更改の間、まだ勧めていないベテラン） */
+export function canAdvise(w: World, p: Player): boolean {
+  const off = w.offseason;
+  const talk = off?.contracts[p.id];
+  return off?.phase === 'contracts' && p.teamId === w.userTeamId && !p.retired && !p.foreign && p.age >= ADVISE.age && !!talk && talk.status === 'pending' && !talk.advised;
+}
+/** 引退の勧めを受ける見込み（0〜1）：年をとり、力が落ち、出番が少なく、球団への愛着が強いほど受ける */
+export function adviseChance(w: World, p: Player): number {
+  const A = ADVISE;
+  const now = overall(p);
+  const drop = Math.max(0, (w.offseason?.growth?.find((g) => g.playerId === p.id)?.before ?? now) - now);
+  const v = A.base + (p.age - A.age) * A.perAge + Math.max(0, A.overall - now) * A.perOverall + drop * A.perDrop + usage(w, p) * A.usage + (p.attachment - 50) * A.perAttachment;
+  return Math.max(A.range[0], Math.min(A.range[1], v));
+}
+/** 引退を勧める。受ければこの冬に引退し、すぐにコーチの候補に出る。断られると愛着が下がり、この冬はもう勧められない */
+export function adviseRetire(w: World, id: number): { result: 'retired' | 'refused' } | { error: string } {
+  const p = w.players.find((x) => x.id === id);
+  if (!p || !canAdvise(w, p)) return { error: '今は引退を勧められない選手です' };
+  const off = w.offseason!;
+  const talk = off.contracts[id];
+  talk.advised = true;
+  if (!withRng(w, (rng) => rng.chance(adviseChance(w, p)))) {
+    p.attachment = Math.max(0, p.attachment - ADVISE.attachmentDown);
+    return { result: 'refused' };
+  }
+  talk.status = 'retired';
+  const st = w.season.stats.first[p.id];
+  off.retired.push({ name: fullName(p), teamId: w.userTeamId, age: p.age, note: st ? (p.mainPos === 'P' ? `一軍${st.pitch.g}登板` : `一軍${st.bat.g}試合`) : '一軍出場なし' });
+  p.retired = true;
+  p.teamId = null;
+  if (off.faInfo) delete off.faInfo[p.id];
+  const date = todayOf(w);
+  w.season.news.unshift({ date, text: `【引退】${fullName(p)}（${p.age}歳）が、球団の勧めを受けて現役を引退しました（${careerLine(w, p)}）。この冬から、コーチの候補に入ります` });
+  if (nominateHall(w, p)) w.season.news.unshift({ date, text: `【殿堂】引退した${fullName(p)}が、名選手の殿堂の候補になりました` });
+  withRng(w, (rng) => addAlumni(w, rng, [{ player: p, team: w.userTeamId }], true));
+  const a = w.alumni?.find((x) => x.coach.ex?.playerId === p.id);
+  if (a) (w.club!.coachPool ??= []).push(a.coach);
+  refreshFame(w);
+  noteFanLoss(w, `${fullName(p)}の引退`, fanPenalty(w, 'retire', { proYears: p.proYears, attachment: p.attachment, releasesThisYear: 0 }));
+  return { result: 'retired' };
 }
 
 /** 引き留めずに、FA宣言を認める */

@@ -2,16 +2,16 @@
 
 /** 希望額：今年の年俸に対する割合の基準と範囲 */
 export const FREE_WISH = {
-  base: 0.6,
+  base: 0.5,
   /** 関心のある球団1つごと */
-  perClub: 0.1,
+  perClub: 0.12,
   /** 若い（この年齢以下）・年齢が高い（この年齢以上） */
   youngAge: 27, young: 0.08, oldAge: 33, old: -0.1,
   /** 一軍の出番の割合1つ分 */
   usage: 0.12,
   /** 選手ごとのぶれ（±） */
   noise: 0.08,
-  range: [0.4, 0.9] as [number, number],
+  range: [0.3, 0.9] as [number, number],
   /** 1週間たつごとに下がる割合 */
   weekly: 0.06,
 };
@@ -19,7 +19,7 @@ export const FREE_WISH = {
 export const FREE_YEARS: readonly (readonly [number, number])[] = [[1, 80], [2, 20]];
 export const FREE_PROMISE = 0.15;
 /** 関心のある球団がないとき、満足度に足す分（少し低い条件でも受ける） */
-export const FREE_UNPOPULAR = 0.2;
+export const FREE_UNPOPULAR = 0.25;
 
 /** 関心を持つ球団の数の上限、力の見誤り（標準偏差）、比べる相手（主力の人数の何倍の順位の選手か）と、上回っていてほしいポイント */
 export const FREE_FANS_MAX = 3;

@@ -203,7 +203,7 @@ export function yearEndFans(w: World): number {
 /** 年度を締めるときに、ライト層からコア層へ移る見込みの人数 */
 export const moveForecast = (w: World): number => Math.round(fansOf(w, w.userTeamId).light * LIGHT_TO_CORE);
 
-export type FanPenaltyKind = 'trade' | 'release' | 'ikusei' | 'contractBreak';
+export type FanPenaltyKind = 'trade' | 'release' | 'ikusei' | 'contractBreak' | 'retire';
 
 /** 選手の扱いでコア層が離れる（自球団のオフシーズン）。離れた人数を返す */
 export function fanPenalty(w: World, kind: FanPenaltyKind, info: { proYears: number; attachment: number; releasesThisYear: number }): number {
@@ -213,6 +213,8 @@ export function fanPenalty(w: World, kind: FanPenaltyKind, info: { proYears: num
   if (kind === 'release') {
     if (info.releasesThisYear > FAN_PENALTY.freeReleases) rate += FAN_PENALTY.perExtraRelease;
     if (info.proYears >= FAN_PENALTY.veteranYears || info.attachment >= FAN_PENALTY.lovedAttachment) rate += FAN_PENALTY.perVeteran;
+  } else if (kind === 'retire') {
+    if (info.proYears >= FAN_PENALTY.veteranYears || info.attachment >= FAN_PENALTY.lovedAttachment) rate += FAN_PENALTY.perAdvised;
   } else if (kind === 'ikusei') {
     rate += info.proYears <= FAN_PENALTY.youngYears ? FAN_PENALTY.perYoungIkusei : FAN_PENALTY.perIkusei;
   } else if (kind === 'trade') {

@@ -68,13 +68,16 @@ export function holdFarewell(w: World, date: string): void {
 
 // ---------- コーチ ----------
 
-/** 年度を締めるとき：引退した選手の中から、翌年からコーチの候補になる人を選ぶ（自球団の功労者と、実績のある選手） */
-export function addAlumni(w: World, rng: Rng, retired: { player: Player; team: number }[]): void {
+/**
+ * 引退した選手の中から、その冬からコーチの候補になる人を選ぶ（自球団の功労者と、実績のある選手）。
+ * advised は、こちらから引退を勧めた選手（実績に関係なく候補になる）
+ */
+export function addAlumni(w: World, rng: Rng, retired: { player: Player; team: number }[], advised = false): void {
   const c = w.club;
   if (!c) return;
-  const pick = retired.filter(({ player: p }) => p.proYears >= ALUMNI_YEARS && !p.foreign)
+  const pick = retired.filter(({ player: p }) => (advised || p.proYears >= ALUMNI_YEARS) && !p.foreign)
     .map((x) => ({ ...x, own: x.team === w.userTeamId, s: hallScore(w, x.player) }))
-    .filter((x) => x.s >= ALUMNI_SCORE[x.own ? 0 : 1])
+    .filter((x) => advised || x.s >= ALUMNI_SCORE[x.own ? 0 : 1])
     .sort((a, b) => Number(b.own) - Number(a.own) || b.s - a.s).slice(0, ALUMNI_PER_YEAR);
   for (const { player: p, team, own, s } of pick) {
     const ab = abilitiesOf(p);
@@ -84,7 +87,7 @@ export function addAlumni(w: World, rng: Rng, retired: { player: Player; team: n
     const skill = Math.max(30, Math.min(95, Math.round(ALUMNI_SKILL.base + s * ALUMNI_SKILL.perScore + rng.normal(0, ALUMNI_SKILL.sd))));
     c.nextCoachId = (c.nextCoachId ?? 1) + 1;
     (w.alumni ??= []).push({
-      from: w.season.year + 1,
+      from: w.season.year,
       coach: { id: c.nextCoachId, name: `${p.familyName} ${p.givenName}`, kind, skill, focus, age: p.age, salary: Math.round((coachSalary(skill) * (own ? ALUMNI_HOME_DISCOUNT : 1)) / 100) * 100, ex: { playerId: p.id, team, line: careerLine(w, p) } },
     });
   }

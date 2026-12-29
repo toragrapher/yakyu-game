@@ -27,10 +27,10 @@ export const CONTRACT = {
   bigSalary: 10000,
   cutLimit: 0.25,
   bigCutLimit: 0.4,
-  /** 提示額÷希望額がこれ以下だと必ず断る */
-  refuseBelow: 0.8,
+  /** 提示額÷希望額がこれ以下だと必ず断る：主力の、交渉力が最も弱い選手と、最も強い選手 */
+  refuseBelow: [0.62, 0.9] as [number, number],
   /** 一軍の出番がまったくない選手の、上の値と、合意のしやすさの上乗せ */
-  refuseBelowNoPlay: 0.65,
+  refuseBelowNoPlay: 0.6,
   noPlayBonus: 0.2,
   /** 出番の少ないFA権の選手が、希望どおりなら残る確率に近づく割合 */
   noPlayStay: 0.7,
@@ -42,6 +42,31 @@ export const CONTRACT = {
   attachmentUp: 3,
   /** この回数断られたら退団（自由契約） */
   maxRefusals: 3,
+};
+
+/** 交渉力（0〜1）：プロの年数と、主力だった年の数がこの値で満額。言葉の境目 */
+export const BARGAIN = {
+  proYears: 10,
+  proWeight: 0.35,
+  regularYears: 4,
+  /** 1年の主力と数える打席・投球回・救援の登板 */
+  pa: 420, ip: 110, relief: 45,
+  weak: 0.3, strong: 0.65,
+  /** 希望額：相場に掛ける倍率と、1年で上がる幅に掛ける倍率（最も弱い選手、最も強い選手） */
+  market: [0.95, 1.1] as [number, number],
+  raise: [0.6, 1] as [number, number],
+  /** 出番が少ない年でも、実績のある選手は強く出る（交渉力 × この値を、出番の割合の下限にする） */
+  playFloor: 0.6,
+};
+
+/** 引退を勧める：この年齢から。受ける見込みの計算と、断られたときの愛着の低下 */
+export const ADVISE = {
+  age: 32,
+  base: 0.12, perAge: 0.07,
+  /** 総合がこの値を下回った1ポイントごと、前の年から落ちた1ポイントごと、出番の割合1つ分、愛着1ポイントごと */
+  overall: 62, perOverall: 0.03, perDrop: 0.03, usage: -0.45, perAttachment: 0.004,
+  range: [0.02, 0.95] as [number, number],
+  attachmentDown: 10,
 };
 
 /** 育成契約の提示を受ける見込み（契約更改・戦力の整理） */

@@ -8,7 +8,8 @@ import { fold } from './fold';
 import { fullName, POS_LABEL, ROLE_LABEL } from '../core/labels';
 import { minOffer, usage } from '../core/offseason/contract';
 import { bindMarketPhase, renderMarketPhase } from './fa';
-import { bulkAmount, bulkOffer, bulkTargets, letDeclareFa, finishContracts, finishRoster, ikuseiChance, makeOffer, offerIkusei, releaseCost, releasePlayer, userRosterCount } from '../core/offseason/offseason';
+import { bargainWord } from '../core/bargain';
+import { adviseChance, adviseRetire, bulkAmount, bulkOffer, bulkTargets, canAdvise, letDeclareFa, finishContracts, finishRoster, ikuseiChance, makeOffer, offerIkusei, releaseCost, releasePlayer, userRosterCount } from '../core/offseason/offseason';
 import { FAN_PENALTY, SEATS, type SeatKey } from '../config/gate';
 import { canChangePrices, defaultPrices, fansOf } from '../core/gate';
 import { ownSort, then, type Cmp } from '../core/playerSort';
@@ -209,7 +210,7 @@ export function renderContractTab(w: World): string {
       <div class="card">
         <p><b>契約更改</b>　残り${pending.length}人 / ${talks.length}人</p>
         <p class="small">使える資金：<b>${moneyLabel(funds)}</b></p>
-        <p class="muted small">一軍の出番が少ない選手は、大きな昇給を求めず、提示も受けやすくなります。希望額より低い提示は断られることがあります。断られるたびに愛着が下がり、<b>${CONTRACT.maxRefusals}回断られると退団</b>（自由契約）します。減額は1億円以下で25%、1億円超で40%までです。</p>
+        <p class="muted small">一軍の出番が少ない選手は、大きな昇給を求めず、提示も受けやすくなります。希望額より低い提示は断られることがあります。<b>交渉力</b>は、プロの年数と主力だった年の数で決まり、強い選手ほど高く求め、安い提示を受けません。断られるたびに愛着が下がり、<b>${CONTRACT.maxRefusals}回断られると退団</b>（自由契約）します。減額は1億円以下で25%、1億円超で40%までです。</p>
         <p class="muted small"><b>FA権</b>の印がある選手は希望額が高く、希望どおりでも保留することがあります。3回断られるか「宣言を認める」を押すと、FAを宣言します。</p>
         <p class="muted small">どの並べ方でも、まだ決まっていない選手が上に出ます。</p>
         <button id="ct-done" style="width:100%" ${pending.length || openAsks(w).length ? 'disabled' : ''}>契約更改を終える</button>
@@ -217,19 +218,19 @@ export function renderContractTab(w: World): string {
       ${abroadCards(w)}${supportCard(w)}${autumnCard(w)}${pending.length ? bulkCard(w) : ''}
       ${order.html}<div class="card">${order.sort(rows).map(({ c, p }) => {
         const val = offers.get(p.id) ?? c.wish;
-        const status = c.status === 'agreed' ? `<span class="win">合意 ${moneyLabel(c.salary!)}</span>` : c.status === 'released' ? '<span class="lose">自由契約</span>' : c.status === 'left' ? `<span class="lose">${off.faInfo?.[p.id] ? 'FA宣言' : '決裂・退団'}</span>` : c.refused ? `<span class="lose">保留（${c.refused}回）</span>` : '';
+        const status = c.status === 'agreed' ? `<span class="win">合意 ${moneyLabel(c.salary!)}</span>` : c.status === 'released' ? '<span class="lose">自由契約</span>' : c.status === 'retired' ? '<span class="muted">引退（コーチの候補に入りました）</span>' : c.status === 'left' ? `<span class="lose">${off.faInfo?.[p.id] ? 'FA宣言' : '決裂・退団'}</span>` : c.refused ? `<span class="lose">保留（${c.refused}回）</span>` : '';
         return `<div class="prow" style="flex-wrap:wrap">
           ${faceOf(p)}<div class="grow"><b>${esc(fullName(p))}</b>${p.foreign ? ' <span class="fgn">助</span>' : ''} <span class="muted small">${posOf(p)} ${p.age}歳</span>${off.faInfo?.[p.id] ? ` <span class="fa-mark">FA権・${off.faInfo[p.id].rank}</span>` : ''} ${status}
             <div class="abil">${abilityLine(p)} <span class="ab1">将来性${rankBadge(potentialOverall(p))}</span></div>
             <div class="small muted">${w.season.year}年 ${seasonLine(w, p)}${farmLine(w, p)}</div>
-            <div class="small">今 ${moneyLabel(c.current)} → 希望 <b>${moneyLabel(c.wish)}</b>${usage(w, p) < 0.1 ? ' <span class="muted">一軍の出番が少ない</span>' : ''}</div></div>
+            <div class="small">今 ${moneyLabel(c.current)} → 希望 <b>${moneyLabel(c.wish)}</b>${usage(w, p) < 0.1 ? ' <span class="muted">一軍の出番が少ない</span>' : ''}</div>${c.status === 'pending' ? `<div class="small">交渉力 <b class="${bargainWord(p) === '強い' ? 'win' : ''}">${bargainWord(p)}</b></div>` : ''}</div>
           ${c.status === 'pending' ? `<div class="row" style="width:100%;gap:4px;margin-top:4px">
             ${moneyStepper(`data-offer="${p.id}"`, val, minOffer(c.current), MAX_OFFER)}
             <div class="small ct-note" data-offer-note="${p.id}">${offerNote(c, val)}</div>
             <button class="sub" data-adj="${p.id}" data-rate="-0.1">-10%</button>
             <button class="sub" data-adj="${p.id}" data-rate="0">希望額</button>
             <button data-send="${p.id}">提示</button>${off.faInfo?.[p.id] ? `<button class="sub" data-fa-let="${p.id}">宣言を認める</button>` : ''}
-          </div>${p.deal ? '' : `<div class="row ct-sub">${p.contract === 'roster' && !p.foreign && !off.faInfo?.[p.id] ? `<button class="sub" data-ikusei="${p.id}">育成契約を提示（受ける見込み：${chanceWord(ikuseiChance(w, p))}）</button>` : ''}<button class="sub" data-release="${p.id}">自由契約</button></div>`}${off.faInfo?.[p.id] ? `<div style="width:100%">${wishHtml(w, p.id)}<div class="ng-box">${termsInputs(w, p.id, false)}${outlookHtml(w, p.id, val)}<div class="muted small">FA権を持つ選手は、複数年や一軍確約を付けると残りやすくなります。</div></div></div>` : ''}` : ''}
+          </div>${p.deal ? '' : `<div class="row ct-sub">${p.contract === 'roster' && !p.foreign && !off.faInfo?.[p.id] ? `<button class="sub" data-ikusei="${p.id}">育成契約を提示（受ける見込み：${chanceWord(ikuseiChance(w, p))}）</button>` : ''}<button class="sub" data-release="${p.id}">自由契約</button></div>`}${canAdvise(w, p) ? `<div class="row ct-sub"><button class="sub" data-advise="${p.id}">引退を勧める（受ける見込み：${chanceWord(adviseChance(w, p))}）</button></div>` : ''}${off.faInfo?.[p.id] ? `<div style="width:100%">${wishHtml(w, p.id)}<div class="ng-box">${termsInputs(w, p.id, false)}${outlookHtml(w, p.id, val)}<div class="muted small">FA権を持つ選手は、複数年や一軍確約を付けると残りやすくなります。</div></div></div>` : ''}` : ''}
         </div>`;
       }).join('')}</div>`;
   }
@@ -333,6 +334,13 @@ export function bindContractTab(el: HTMLElement, w: World): void {
     if (!confirm(`${fullName(p)}を自由契約にしますか？（退団します）${cost ? `\n${p.deal ? '契約が残っているので、残りの年俸' : '獲ったばかりなので、1年分の年俸'} ${moneyLabel(cost)}を今払います。` : ''}`)) return;
     const why = releasePlayer(w, p.id);
     if (why) alert(why);
+    app.refresh();
+  });
+  on('[data-advise]', 'click', (b) => {
+    const p = w.players.find((x) => x.id === Number(b.dataset.advise))!;
+    if (!confirm(`${fullName(p)}（${p.age}歳）に引退を勧めますか？（受ける見込み：${chanceWord(adviseChance(w, p))}）\n受ければこの冬に引退し、すぐにコーチの候補に入ります。断られると愛着が下がり、この冬はもう勧められません。`)) return;
+    const r = adviseRetire(w, p.id);
+    alert('error' in r ? r.error : r.result === 'retired' ? `${fullName(p)}は勧めを受けて、引退を決めました。「球団」のコーチの候補に入っています` : `${fullName(p)}は「まだやれます」と、現役を続ける考えです（愛着が下がりました）`);
     app.refresh();
   });
   on('[data-promote]', 'click', (b) => {

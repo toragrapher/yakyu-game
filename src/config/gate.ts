@@ -82,6 +82,8 @@ export const FAN_PENALTY = {
   veteranYears: 10,
   lovedAttachment: 70,
   perVeteran: 0.01,
+  /** 引退を勧めて受けてもらった、在籍の長い選手・愛着の強い選手（自由契約より小さい） */
+  perAdvised: 0.003,
   /** 育成落ち：プロ youngYears 年以内なら大きく */
   youngYears: 3,
   perYoungIkusei: 0.008,
