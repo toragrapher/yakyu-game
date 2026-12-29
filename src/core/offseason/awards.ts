@@ -53,8 +53,8 @@ export function computeAwards(w: World): Award[] {
     if (x && x.s.pitch.k > 0) add('最多奪三振', x, `${x.s.pitch.k}奪三振`);
     x = best(list, (y) => valueScore(y.p, y.s));
     if (x) add('MVP', x, '');
-    // 新人王：プロ1年目（年度を締める前なので proYears が0）
-    const rookies = list.filter((y) => y.p.proYears === 0);
+    // 新人王：プロ1年目の日本人選手（年度を締める前なので proYears が0）。助っ人は、海外でプロの経験があるので対象外
+    const rookies = list.filter((y) => y.p.proYears === 0 && !y.p.foreign);
     x = best(rookies, (y) => valueScore(y.p, y.s));
     if (x && valueScore(x.p, x.s) > 0) add('新人王', x, '');
   }
