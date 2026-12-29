@@ -53,6 +53,12 @@ export function upgradeWorld(w: World): World {
     refreshForeignPool(w, rng);
     w.rngState = rng.state;
   }
+  // 育成の年数を数え始める前のセーブ：育成で入団した選手は入団の次の年から、ほかは今の年から数える
+  const now = w.offseason ? w.offseason.year + 1 : w.season.year;
+  for (const p of w.players) if (p.contract === 'ikusei' && p.ikuseiFrom == null && p.teamId != null) {
+    const join = p.moves?.filter((m) => m.t === p.teamId && /^育成\d+位で入団/.test(m.how)).at(-1);
+    p.ikuseiFrom = join ? Math.min(now, join.y + 1) : now;
+  }
   initCareer(w);
   if (!w.fameSum) refreshFame(w);
   // 球団設立の年の開幕前は、開幕のときに控え始める

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ROSTER_LIMIT } from '../src/config/league';
 import { autoPick, chooseMethod, finishFounding, startFounding, type NewTeamInput } from '../src/core/founding';
-import { autoActive, autoFa, closeYear, finishCamp, finishContracts, finishRoster, releasePlayer, syncFirstYear } from '../src/core/offseason/offseason';
+import { autoRoster, autoActive, autoFa, closeYear, finishCamp, finishContracts, finishRoster, releasePlayer, syncFirstYear } from '../src/core/offseason/offseason';
 import { advanceDays, createWorld } from '../src/core/season/advance';
 import { runPostseason } from '../src/core/season/postseason';
 import { TRYOUT_MIN_CATCHERS } from '../src/config/founding';
@@ -83,6 +83,7 @@ describe('毎年の合同トライアウト', () => {
     autoActive(w);
     expect(w.tryout!.pool.length).toBeGreaterThan(0);
     expect(finishRoster(w)).not.toBeNull();
+    autoRoster(w);
     autoFillTryout(w);
     expect(finishRoster(w)).toBeNull();
     expect(finishCamp(w, 'home-farm')).toBeNull();

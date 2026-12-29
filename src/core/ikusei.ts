@@ -1,6 +1,7 @@
 // 育成選手の支配下登録：シーズン中は7月31日まで（現実の制度と同じ）。オフはドラフトの後ならいつでも
 import { MIN_SALARY_ROSTER } from '../config/budget';
 import { IKUSEI_PROMOTE } from '../config/contract';
+import { IKUSEI_YEARS } from '../config/growth';
 import { SIGNING_DEADLINE } from '../config/foreign';
 import { ROSTER_LIMIT } from '../config/league';
 import { noteMove } from './career';
@@ -11,6 +12,36 @@ import { rosterValue } from './season/roster';
 import type { World } from './season/types';
 import { rosterOf } from './transfer';
 import type { Player } from './types';
+
+/** 育成契約を始める（これから始まる年、シーズン中なら今の年を1年目と数える） */
+export function startIkusei(w: World, p: Player): void {
+  p.contract = 'ikusei';
+  p.ikuseiFrom = w.offseason ? w.offseason.year + 1 : w.season.finished ? w.season.year + 1 : w.season.year;
+}
+/** 支配下の選手にする */
+export function toRoster(p: Player): void {
+  p.contract = 'roster';
+  p.salary = Math.max(p.salary, MIN_SALARY_ROSTER);
+  delete p.ikuseiFrom;
+}
+/** 育成契約で終えたシーズンの数（始まりの記録がない選手は、プロの年数で数える） */
+export function ikuseiYears(w: World, p: Player): number {
+  if (p.contract !== 'ikusei') return 0;
+  const last = w.offseason ? w.offseason.year : w.season.finished ? w.season.year : w.season.year - 1;
+  return p.ikuseiFrom == null ? p.proYears : Math.max(0, last - p.ikuseiFrom + 1);
+}
+/** 育成の期限（3年）を終えて、支配下にするか自由契約にするかを決める選手か */
+export const ikuseiDue = (w: World, p: Player): boolean => ikuseiYears(w, p) >= IKUSEI_YEARS;
+export const dueIkusei = (w: World, teamId: number): Player[] => w.players.filter((p) => p.teamId === teamId && !p.retired && p.contract === 'ikusei' && ikuseiDue(w, p));
+
+/** 自球団の育成の期限を知らせる：開幕と7月は今年が最後の選手、年度を締めたときは期限を終えた選手 */
+export function noteIkuseiLimit(w: World, date: string): void {
+  const list = w.offseason ? dueIkusei(w, w.userTeamId) : w.players.filter((p) => p.teamId === w.userTeamId && !p.retired && p.contract === 'ikusei' && ikuseiYears(w, p) === IKUSEI_YEARS - 1);
+  if (!list.length) return;
+  const names = list.map(fullName).join('、');
+  w.season.news.unshift({ date, text: w.offseason ? `【育成】${names}が、育成契約の${IKUSEI_YEARS}年を終えました。戦力の整理を終えるまでに、支配下にするか自由契約にするかを決めてください`
+    : `【育成】${names}は、今年が育成契約の最後の年です（支配下に上げられるのは7月31日まで。その後は、シーズンが終わってから決めます）` });
+}
 
 /** 今は支配下に上げられない理由（時期だけを見る） */
 export function promoteClosed(w: World): string | null {
@@ -25,8 +56,7 @@ export function promoteProblem(w: World, p: Player): string | null {
 }
 
 function register(w: World, p: Player): void {
-  p.contract = 'roster';
-  p.salary = Math.max(p.salary, MIN_SALARY_ROSTER);
+  toRoster(p);
   p.attachment = Math.min(100, p.attachment + IKUSEI_PROMOTE.attachment);
   noteMove(w, p, p.teamId!, '育成から支配下へ');
 }
@@ -38,6 +68,7 @@ export function promoteIkusei(w: World, id: number): string | null {
   const why = promoteProblem(w, p);
   if (why) return why;
   register(w, p);
+  if (w.offseason) (w.offseason.promoted ??= []).push(p.id);
   ensureNumbers(w);
   w.season.news.unshift({ date: todayOf(w), text: `【支配下】${fullName(p)}を育成から支配下に登録しました（背番号${p.no}）` });
   return null;

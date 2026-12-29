@@ -20,9 +20,11 @@ import { careerOpening, closeCareerYear, nominateHall, noteMove, updateCareerRec
 import { MIN_SALARY_IKUSEI, MIN_SALARY_ROSTER } from '../../config/budget';
 import { ROSTER_TEMPLATE } from '../../config/generate';
 import {
-  AI_ROSTER_TARGET, IKUSEI_YEARS,
+  AI_KEEP_ROOKIE, AI_ROSTER_TARGET,
 } from '../../config/growth';
 import { CONTRACT, IKUSEI_OFFER } from '../../config/contract';
+import { dueIkusei, ikuseiDue, noteIkuseiLimit, promoteIkusei, startIkusei, toRoster } from '../ikusei';
+import { isRecentPick, lockedReason, noteEarlyCut } from '../keep';
 import { LINEUP_KEEP_MIN, ROSTER_LIMIT } from '../../config/league';
 import { phaseFrom, phaseTo } from '../calendar';
 import { advanceDraft, beginRound1, ensureDraftCandidates, submitRound1, todayOf } from '../draft';
@@ -166,6 +168,7 @@ export function closeYear(w: World): OffseasonState {
   if (w.trade) w.trade = { offers: [], refused: {}, moved: [] };
   w.talks = {};
   w.offseason = { year: s.year, phase: 'contracts', date: later(addDays(s.postseason.date, 1), phaseFrom({ year: s.year }, 'contracts')), awards, retired, contracts, released: [], growth, faInfo };
+  noteIkuseiLimit(w, w.offseason.date!);
   withRng(w, (rng) => {
     refreshCoachPool(w, rng);
     joinAlumni(w);
@@ -180,7 +183,9 @@ export function closeYear(w: World): OffseasonState {
 
 /** 選手を残す価値（AIの戦力の整理用）。複数年契約の途中の選手は残す */
 function keepValue(p: Player): number {
-  return (p.deal ? 100 : 0) + overall(p) * 0.6 + potentialOverall(p) * 0.4 - Math.max(0, p.age - 30) * 1.5;
+  // 獲って間もない新人を手放すと、次のドラフトで指名を拒否されやすくなる
+  const rookie = isRecentPick(p) ? AI_KEEP_ROOKIE : 0;
+  return (p.deal ? 100 : 0) + rookie + overall(p) * 0.6 + potentialOverall(p) * 0.4 - Math.max(0, p.age - 30) * 1.5;
 }
 
 const slotOf = (p: { mainPos: MainPos; role: PitcherRole | null }) => (p.mainPos === 'P' ? (p.role === 'SP' ? 'SP' : 'RP') : p.mainPos === 'OF' ? 'OF' : p.mainPos === 'C' ? 'C' : 'IF');
@@ -191,6 +196,7 @@ const MIN_SLOTS: Record<string, number> = { SP: 9, RP: 13, C: 3, IF: 9, OF: 9 };
 export function aiRosterManage(w: World, rng: Rng, teamId: number): void {
   const off = w.offseason;
   const release = (p: Player) => {
+    noteEarlyCut(w, p, teamId);
     // 複数年契約の途中なら、残りの年俸を払う
     clubPay(w, teamId, 'market', -buyout(w, p));
     delete p.deal;
@@ -200,14 +206,15 @@ export function aiRosterManage(w: World, rng: Rng, teamId: number): void {
     if (off && !p.foreign) (off.cutIds ??= []).push(p.id);
   };
   // 力の付いた育成選手は、まず支配下に上げる（枠を超えた分は、この後で残す価値の低い順に外れる）
-  for (const p of active(w, teamId)) if (p.contract === 'ikusei' && worthKeeping(p)) { p.contract = 'roster'; p.salary = Math.max(p.salary, MIN_SALARY_ROSTER); }
-  // 育成は一定年数で自由契約
-  for (const p of active(w, teamId).filter((x) => x.contract === 'ikusei' && x.proYears >= IKUSEI_YEARS)) release(p);
+  for (const p of active(w, teamId)) if (p.contract === 'ikusei' && worthKeeping(p)) toRoster(p);
+  // 育成は3年で支配下か自由契約（力の付いた選手は、上で支配下にしている）
+  for (const p of active(w, teamId).filter((x) => x.contract === 'ikusei' && ikuseiDue(w, x))) release(p);
   // 力の落ちた助っ人は手放す
   for (const p of active(w, teamId).filter(aiDropsForeigner)) release(p);
   // 支配下が多すぎれば、残す価値の低い順に自由契約
-  let roster = active(w, teamId).filter((x) => x.contract === 'roster').sort((a, b) => keepValue(a) - keepValue(b));
-  while (roster.length > ROSTER_LIMIT) release(roster.shift()!);
+  let roster = active(w, teamId).filter((x) => x.contract === 'roster');
+  const extra = roster.filter((x) => !lockedReason(w, x)).sort((a, b) => keepValue(a) - keepValue(b));
+  for (let n = roster.length; n > ROSTER_LIMIT && extra.length; n--) release(extra.shift()!);
   // 足りないポジションは、自由契約の選手を獲った扱いで補う（第1段階の簡易版）
   const names = new NameRegistry(w.usedNames);
   for (const [slot, min] of Object.entries(MIN_SLOTS)) {
@@ -218,7 +225,7 @@ export function aiRosterManage(w: World, rng: Rng, teamId: number): void {
         // 多いポジションから、残す価値の低い選手を外す
         const counts = new Map<string, number>();
         for (const x of roster) counts.set(slotOf(x), (counts.get(slotOf(x)) ?? 0) + 1);
-        const victim = roster.filter((x) => slotOf(x) !== slot && (counts.get(slotOf(x)) ?? 0) > (MIN_SLOTS[slotOf(x)] ?? 0)).sort((a, b) => keepValue(a) - keepValue(b))[0];
+        const victim = roster.filter((x) => slotOf(x) !== slot && !lockedReason(w, x) && (counts.get(slotOf(x)) ?? 0) > (MIN_SLOTS[slotOf(x)] ?? 0)).sort((a, b) => keepValue(a) - keepValue(b))[0];
         if (!victim) break;
         release(victim);
       }
@@ -236,8 +243,7 @@ export function aiRosterManage(w: World, rng: Rng, teamId: number): void {
   const ikusei = active(w, teamId).filter((x) => x.contract === 'ikusei').sort((a, b) => keepValue(b) - keepValue(a));
   while (roster.length < AI_ROSTER_TARGET && ikusei.length) {
     const p = ikusei.shift()!;
-    p.contract = 'roster';
-    p.salary = Math.max(p.salary, MIN_SALARY_ROSTER);
+    toRoster(p);
     roster.push(p);
   }
 }
@@ -410,6 +416,8 @@ export function ikuseiChance(w: World, p: Player): number {
 export function offerIkusei(w: World, id: number): { result: 'agreed' | 'left' } | { error: string } {
   const p = w.players.find((x) => x.id === id)!;
   if (p.contract === 'ikusei' || p.deal || p.teamId !== w.userTeamId) return { error: demoteToIkusei(w, id) ?? '' };
+  const locked = lockedReason(w, p) ?? promotedReason(w, p);
+  if (locked) return { error: locked };
   if (!withRng(w, (rng) => rng.chance(ikuseiChance(w, p)))) {
     releasePlayer(w, id);
     return { result: 'left' };
@@ -421,15 +429,22 @@ export function offerIkusei(w: World, id: number): { result: 'agreed' | 'left' }
   return { result: 'agreed' };
 }
 
-/** 自球団の選手を自由契約にする（オフシーズンの戦力の整理）。扱いによってはコア層のファンが離れる */
-export function releasePlayer(w: World, id: number): void {
+/** この冬に育成から上げた選手は、育成に戻せない（育成の期限をやり直させないため） */
+const promotedReason = (w: World, p: Player): string | null => (w.offseason?.promoted?.includes(p.id) ? 'この冬に支配下へ上げた選手は、育成契約に戻せません' : null);
+
+/** 自球団の選手を自由契約にする（オフシーズンの戦力の整理）。扱いによってはコア層のファンが離れる。できないときは理由 */
+export function releasePlayer(w: World, id: number): string | null {
   const p = w.players.find((x) => x.id === id)!;
-  if (p.teamId !== w.userTeamId) return;
+  if (p.teamId !== w.userTeamId) return '自球団の選手ではありません';
+  const locked = lockedReason(w, p);
+  if (locked) return locked;
+  noteEarlyCut(w, p, w.userTeamId);
   const fresh = justSigned(w, id);
   const cost = releaseCost(w, p);
   if (cost > 0) pay(w, `${fresh ? '獲ったばかりの選手の年俸' : '契約の残りの支払い'}（${fullName(p)}）`, -cost);
   delete p.deal;
   delete p.incentive;
+  delete p.ikuseiFrom;
   p.retired = true;
   p.teamId = null;
   w.offseason?.released.push({ name: fullName(p), teamId: w.userTeamId });
@@ -449,6 +464,7 @@ export function releasePlayer(w: World, id: number): void {
   const count = w.offseason?.released.filter((x) => x.teamId === w.userTeamId).length ?? 0;
   const lost = fanPenalty(w, 'release', { proYears: p.proYears, attachment: p.attachment, releasesThisYear: count });
   noteFanLoss(w, `${fullName(p)}の自由契約`, lost);
+  return null;
 }
 
 /** 自球団の支配下選手を育成契約に切り替える（育成落ち）。プロ年数が浅いほど、コア層のファンが離れる */
@@ -457,17 +473,29 @@ export function demoteToIkusei(w: World, id: number): string | null {
   if (p.teamId !== w.userTeamId) return '自球団の選手ではありません';
   if (p.contract !== 'roster') return 'すでに育成選手です';
   if (p.deal) return '契約の途中の選手は、育成契約にできません';
-  p.contract = 'ikusei';
+  const locked = lockedReason(w, p) ?? promotedReason(w, p);
+  if (locked) return locked;
+  noteEarlyCut(w, p, w.userTeamId);
+  startIkusei(w, p);
   p.salary = MIN_SALARY_IKUSEI;
   const lost = fanPenalty(w, 'ikusei', { proYears: p.proYears, attachment: p.attachment, releasesThisYear: 0 });
   noteFanLoss(w, `${fullName(p)}の育成落ち`, lost);
   return null;
 }
 
+/** 戦力の整理をおまかせで行う（検証ツールとテスト用）：育成の期限を終えた選手を決め、支配下が多すぎれば力の低い順に外す */
+export function autoRoster(w: World): void {
+  for (const p of dueIkusei(w, w.userTeamId)) if (!worthKeeping(p) || promoteIkusei(w, p.id)) releasePlayer(w, p.id);
+  const list = active(w, w.userTeamId).filter((p) => p.contract === 'roster' && !p.deal && !lockedReason(w, p)).sort((x, y) => overall(x) - overall(y));
+  while (userRosterCount(w).roster > ROSTER_LIMIT && list.length) releasePlayer(w, list.shift()!.id);
+}
+
 /** 戦力の整理を終える（支配下70人以内でないと進めない） */
 export function finishRoster(w: World): string | null {
   const n = userRosterCount(w).roster;
   if (w.teams.some((t) => t.id === w.userTeamId)) {
+    const due = dueIkusei(w, w.userTeamId);
+    if (due.length) return `育成契約の期限を終えた選手がいます：${due.map(fullName).join('、')}。支配下にするか、自由契約にしてください`;
     if (n > ROSTER_LIMIT) return `支配下が${n}人います。${ROSTER_LIMIT}人以内にしてください`;
     const short = openingShortfall(w);
     if (short.length) return `開幕に必要な人数が足りません：${short.map((s) => `${s.label} ${s.have}/${s.need}人`).join('、')}`;
@@ -534,6 +562,7 @@ function opening(w: World): void {
   aiPromo(w);
   logAcademy(w);
   openingRequests(w, w.season.schedule.days[0].date);
+  noteIkuseiLimit(w, w.season.schedule.days[0].date);
   withRng(w, (rng) => chooseAiTactics(w, rng));
   logOpening(w);
   makePredictions(w);

@@ -1,4 +1,5 @@
 // 補強の画面：ドラフト候補（シーズン中の視察とドラフト会議）、助っ人外国人、スカウト配置
+import { reputationNote } from './reputation';
 import { faceOf } from './face';
 import { MAX_IKUSEI_PICKS, MAX_REGULAR_PICKS, SCOUT_VISITS_PER_MONTH } from '../config/draft';
 import { regionOf } from '../core/scouts';
@@ -136,11 +137,12 @@ function renderDraft(el: HTMLElement, w: World, tabs: string): void {
     status = `<p><b>${ik ? `育成ドラフト ${d.round}巡目` : `${d.round}位指名`}</b>　自球団の番です（${ik ? '育成' : '支配下'} ${count}/${ik ? MAX_IKUSEI_PICKS : MAX_REGULAR_PICKS}人）。</p>
       <button class="sub" id="dr-pass" style="width:100%">${ik ? '育成の指名を終える' : '支配下の指名を終える（育成ドラフトへ）'}</button>`;
   } else {
-    status = `<p><b>ドラフト会議が終わりました。</b>指名した選手は入団しました。${d.firstYear ? '次は「メイン」から戦力の整理とキャンプへ進みます。' : '次は「メイン」で年度を締めます。'}</p>
+    status = `<p><b>ドラフト会議が終わりました。</b>${mine.some((x) => x.refused) ? '入団を拒否された選手がいます（契約金は戻りました）。ほかの' : ''}指名した選手は入団しました。${d.firstYear ? '次は「メイン」から戦力の整理とキャンプへ進みます。' : '次は「メイン」で年度を締めます。'}</p>
       <button id="dr-home" style="width:100%">メインへ</button>`;
   }
 
   if (w.finance && d.phase !== 'done') status += `<p class="muted small">使える資金：${moneyLabel(availableFunds(w))}（契約金は指名のときに払います）</p>`;
+  if (!d.firstYear) status += reputationNote(w);
 
   // ---- 自球団の指名 ----
   const pickedList = mine.length
@@ -148,9 +150,9 @@ function renderDraft(el: HTMLElement, w: World, tabs: string): void {
       ${mine.map((x) => {
         const p = d.candidates.find((c) => c.id === x.playerId) ?? w.players.find((c) => c.id === x.playerId)!;
         const posL = p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos];
-        return `<tr><td class="tl">${x.ikusei ? '育成' : ''}${x.round}位</td><td class="tl">${esc(fullName(p))} <span class="muted small">${posL}・${CAREER_LABEL[p.career]}</span></td><td>${x.bonus.toLocaleString()}万</td><td>${x.salary.toLocaleString()}万</td></tr>`;
+        return `<tr><td class="tl">${x.ikusei ? '育成' : ''}${x.round}位</td><td class="tl">${esc(fullName(p))} <span class="muted small">${posL}・${CAREER_LABEL[p.career]}</span>${x.refused ? ' <b class="lose small">入団拒否</b>' : ''}</td><td>${x.bonus.toLocaleString()}万</td><td>${x.salary.toLocaleString()}万</td></tr>`;
       }).join('')}</table>
-      <p class="muted small">契約金の合計 ${mine.reduce((s, x) => s + x.bonus, 0).toLocaleString()}万円（指名のときに残高から払いました）</p></div>`
+      <p class="muted small">契約金の合計 ${mine.filter((x) => !x.refused).reduce((s, x) => s + x.bonus, 0).toLocaleString()}万円（指名のときに残高から払いました）</p></div>`
     : '';
 
   // ---- 候補一覧 ----

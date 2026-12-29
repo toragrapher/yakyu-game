@@ -48,7 +48,9 @@ export const RETIRE_DROP_RATE = 0.08;
 /** この年齢で必ず引退 */
 export const RETIRE_MAX_AGE = 42;
 
-/** AI球団：育成は何年で自由契約にするか */
+/** 育成契約の最長の年数（終えたら、支配下にするか自由契約にする。全球団同じ） */
 export const IKUSEI_YEARS = 3;
+/** 他球団：戦力の整理で、獲って3年以内の新人を残す価値の上乗せ */
+export const AI_KEEP_ROOKIE = 14;
 /** AI球団：支配下の人数（この人数まで育成から昇格させる） */
 export const AI_ROSTER_TARGET = 68;

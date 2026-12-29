@@ -6,7 +6,7 @@ import { availableFunds } from '../src/core/finance';
 import { marketClosed, refreshForeignPool } from '../src/core/foreign';
 import { commitLocker, openLocker, brokenPromises, swapSlots } from '../src/core/locker';
 import { autoBonus, knowledge, processTalks, satisfaction, sendOffer, waitingTalks, wishOf, wishView, withdrawOffer } from '../src/core/negotiation';
-import { autoActive, autoFa, closeYear, finishCamp, finishContracts, finishRoster, makeOffer, passWeek, releasePlayer } from '../src/core/offseason/offseason';
+import { autoRoster, autoActive, autoFa, closeYear, finishCamp, finishContracts, finishRoster, makeOffer, passWeek, releasePlayer } from '../src/core/offseason/offseason';
 import { Rng } from '../src/core/rng';
 import { advanceDay, advanceDays, createWorld } from '../src/core/season/advance';
 import { daysBetween } from '../src/core/season/dates';
@@ -210,7 +210,7 @@ describe('ストーブリーグの日付', () => {
     while (!passWeek(w)) n++;
     expect(off.date).toBe('2028-01-31');
     expect(n).toBeLessThan(9);
-    while (mineOf(w).filter((x) => x.contract === 'roster').length > 70) releasePlayer(w, mineOf(w).filter((x) => x.contract === 'roster' && !x.deal).sort((a, b) => a.salary - b.salary)[0].id);
+    autoRoster(w);
     autoFillTryout(w);
     expect(finishRoster(w)).toBeNull();
     expect(off.date).toBe('2028-02-01');

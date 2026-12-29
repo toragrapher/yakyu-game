@@ -127,6 +127,7 @@ details summary { cursor: pointer; padding: 4px 0; }
 .ps-team { display: flex; align-items: center; gap: 6px; padding: 4px 0; }
 .ps-team .grow { flex: 1; min-width: 0; }
 .ps-wins { font-size: 20px; min-width: 1.2em; text-align: right; }
+.ct-acts { display: flex; width: 100%; justify-content: flex-end; align-items: center; gap: 6px; }
 .ps-marks span { margin-right: 4px; font-size: 16px; font-weight: 900; }
 .ps-marks .m-W { color: var(--gold); }
 .ps-marks .m-L { color: #a9d6ff; }

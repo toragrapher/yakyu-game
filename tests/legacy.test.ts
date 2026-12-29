@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { yearEndFans } from '../src/core/gate';
 import { answerAbroad, openAsks } from '../src/core/overseas';
-import { autoActive, autoFa, closeYear, finishCamp, finishContracts, finishRoster, makeOffer } from '../src/core/offseason/offseason';
+import { autoRoster, autoActive, autoFa, closeYear, finishCamp, finishContracts, finishRoster, makeOffer } from '../src/core/offseason/offseason';
 import { advanceDays, createWorld } from '../src/core/season/advance';
 import { runPostseason } from '../src/core/season/postseason';
 import { autoFillTryout } from '../src/core/tryout';
@@ -26,6 +26,7 @@ const finishOff = (w: World) => {
   refuseAbroad(w); expect(finishContracts(w)).toBeNull();
   autoFa(w);
   autoActive(w);
+  autoRoster(w);
   autoFillTryout(w);
   expect(finishRoster(w) ?? finishCamp(w, 'home-farm')).toBeNull();
 };

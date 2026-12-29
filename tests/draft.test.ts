@@ -94,7 +94,7 @@ describe('ドラフト', () => {
     for (const t of w.teams) expect(d.picks.filter((x) => x.teamId === t.id && x.round === 1 && !x.ikusei).length).toBe(1);
     const ids = d.picks.map((x) => x.playerId);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(w.players.length).toBe(before + d.picks.length);
+    expect(w.players.length).toBe(before + d.picks.filter((x) => !x.refused).length);
     const mine = d.picks.filter((x) => x.teamId === w.userTeamId);
     expect(mine.filter((x) => !x.ikusei).length).toBe(5);
     expect(mine.filter((x) => x.ikusei).length).toBe(2);

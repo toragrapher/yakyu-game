@@ -19,7 +19,8 @@ import { playAllstar, selectAllstars, type AllstarGame } from '../allstar';
 import { rivalFans, rivalGame, rivalMonth } from '../rivalry';
 import { setLeagueLevel } from '../leagueLevel';
 import { noteFans, openFanLog } from '../fanLog';
-import { aiPromote } from '../ikusei';
+import { IKUSEI_YEARS } from '../../config/growth';
+import { aiPromote, noteIkuseiLimit } from '../ikusei';
 import { monthlyFame, refreshFame } from '../fame';
 import { aiPromo, eventOn, logAcademy, monthlyPromo } from '../promo';
 import { announceRetirements, holdFarewell } from '../farewell';
@@ -63,6 +64,8 @@ export const defaultSettings = (): TeamSettings => ({
 
 /** 新しいシーズンの状態を作る（一軍の登録はAIの選び方で初期化） */
 export function newSeason(rng: Rng, teams: Team[], players: Player[], config: LeagueConfig, year: number, prevSettings?: Record<number, TeamSettings>): SeasonState {
+  // 初めからいる育成選手：プロの年数から、育成の何年目かを決める
+  for (const p of players) if (p.contract === 'ikusei') p.ikuseiFrom ??= year - Math.min(p.proYears, IKUSEI_YEARS - 1);
   const divisions = assignDivisions(teams, config);
   const schedule = makeSchedule(rng, teams, config, year, divisions);
   const standings: Record<LevelKey, Record<number, Standing>> = { first: {}, farm: {} };
@@ -337,6 +340,7 @@ export function advanceDay(w: World, keepResult = false): DayOutcome | null {
     aiPromote(w, day.date);
     monthlyRequest(w, rng, day.date);
     announceRetirements(w, day.date);
+    if (monthOf(day.date) === 7) noteIkuseiLimit(w, day.date);
     rivalMonth(w, day.date);
     if (monthOf(day.date) === ALLSTAR_VOTE_MONTH) selectAllstars(w, day.date);
   }

@@ -1,5 +1,6 @@
 // ストーブリーグの合同トライアウト（毎年、戦力の整理の間）：自由契約の候補から、足りない選手を獲る
 // あわせて、開幕に必要な人数（一軍と二軍の試合が組める人数）を確かめる
+import { startIkusei, toRoster } from './ikusei';
 import { MIN_SALARY_IKUSEI, MIN_SALARY_ROSTER } from '../config/budget';
 import { TRYOUT_AGE, TRYOUT_CAP_SHIFT, TRYOUT_MAX_OVERALL, TRYOUT_MIN_CATCHERS, TRYOUT_SALARY_BLUR, YEARLY_TRYOUT_POOL } from '../config/founding';
 import { ROSTER_TEMPLATE } from '../config/generate';
@@ -58,7 +59,8 @@ export function signTryout(w: World, id: number, contract: 'roster' | 'ikusei', 
   const needed = openingShortfall(w).some((s) => !s.group || s.group === groupOf(p));
   if (!agreed && contract === 'roster' && !needed && !canAfford(w, Math.max(p.salary, MIN_SALARY_ROSTER))) return '使える資金が足りません（年俸の分が必要です）';
   p.teamId = w.userTeamId;
-  p.contract = contract;
+  if (contract === 'ikusei') startIkusei(w, p);
+  else toRoster(p);
   p.level = 'farm';
   p.salary = contract === 'ikusei' ? MIN_SALARY_IKUSEI : Math.max(p.salary, MIN_SALARY_ROSTER);
   w.tryout!.signed.push(id);
@@ -206,6 +208,7 @@ export function openYearlyTryout(w: World, rng: Rng): void {
     if (!cut.has(p.id) || p.teamId != null) continue;
     p.retired = false;
     p.contract = 'roster';
+    delete p.ikuseiFrom;
     info[p.id] = { last: Math.max(MIN_SALARY_ROSTER, p.salary), fans: [], ...(own.has(p.id) ? { own: true } : {}) };
     pool.push(p.id);
   }

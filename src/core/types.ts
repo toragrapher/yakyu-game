@@ -72,6 +72,8 @@ export interface Player {
   // 契約・経歴
   salary: number; // 年俸（万円）
   contract: ContractType;
+  /** 育成契約になって最初のシーズンの年（育成の間だけ） */
+  ikuseiFrom?: number;
   career: Career;
   proYears: number; // プロ在籍年数
   firstTeamDays: number; // 一軍登録日数の累計

@@ -71,3 +71,13 @@ export const SIGNING_BONUS = [10000, 7000, 5000, 4000, 3000, 2500];
 export const ROOKIE_SALARY = [1600, 1300, 1100, 1000, 900, 800];
 export const IKUSEI_BONUS = 300;
 export const IKUSEI_SALARY = 300;
+
+/** 指名拒否：ドラフトで獲った選手を、入団からこの年数のうちに自由契約や育成落ちにすると数える。何年前まで覚えているか */
+export const EARLY_CUT_YEARS = 3;
+export const EARLY_CUT_MEMORY = 3;
+/** 指名した選手が入団を拒否する確率：ふだん、早くに手放した1人ごと、上限 */
+export const REFUSE_BASE = 0.01;
+export const REFUSE_PER_CUT = 0.04;
+export const REFUSE_MAX = 0.4;
+/** 評判の言葉が変わる人数 */
+export const REPUTATION = { normal: 1, bad: 4 } as const;

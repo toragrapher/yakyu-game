@@ -16,6 +16,7 @@ import { availableFunds } from './finance';
 import { friendScore } from './honors';
 import { fullName } from './labels';
 import { RETURN_HOME } from '../config/overseas';
+import { isRecentPick, lockedReason, noteEarlyCut } from './keep';
 import { ensureNumbers } from './numbers';
 import { noteReturn, returneeOf } from './overseas';
 import { usage } from './offseason/contract';
@@ -107,9 +108,8 @@ function take(w: World, rng: Rng, p: Player, teamId: number): void {
   // 枠がいっぱいなら、いちばん力の落ちる選手を外す
   const roster = rosterOf(w, teamId);
   if (roster.length >= ROSTER_LIMIT) {
-    const rookies = new Set((w.draft?.picks ?? []).map((x) => x.playerId));
-    const out = roster.filter((x) => !x.deal && !x.foreign && x.mainPos !== 'C' && !rookies.has(x.id) && x.age >= 24).sort((a, b) => overall(a) - overall(b))[0];
-    if (out) { out.teamId = null; out.retired = true; }
+    const out = roster.filter((x) => !x.deal && !x.foreign && x.mainPos !== 'C' && !lockedReason(w, x) && x.age >= 24).sort((a, b) => Number(isRecentPick(a)) - Number(isRecentPick(b)) || overall(a) - overall(b))[0];
+    if (out) { noteEarlyCut(w, out, teamId); out.teamId = null; out.retired = true; }
   }
   p.salary = freeWish(w, p);
   p.teamId = teamId;

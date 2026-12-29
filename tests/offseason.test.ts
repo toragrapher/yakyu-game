@@ -6,9 +6,8 @@ import { ROSTER_LIMIT } from '../src/config/league';
 import { availableFunds } from '../src/core/finance';
 import { acceptChance, computeWish, minOffer, offer } from '../src/core/offseason/contract';
 import {
-  autoActive, autoFa, closeYear, finishCamp, finishContracts, finishRoster, makeOffer, releasePlayer, runOffseasonAuto, userRosterCount,
+  autoActive, autoFa, autoRoster, closeYear, finishCamp, finishContracts, finishRoster, makeOffer, runOffseasonAuto, userRosterCount,
 } from '../src/core/offseason/offseason';
-import { overall } from '../src/core/ratings';
 import { Rng } from '../src/core/rng';
 import { advanceDays, createWorld } from '../src/core/season/advance';
 import { emptyBat, emptySeason } from '../src/core/season/stats';
@@ -111,11 +110,8 @@ describe('オフシーズン', () => {
       expect(w.players.filter((p) => p.teamId === t.id && !p.retired && p.contract === 'roster').length).toBeLessThanOrEqual(ROSTER_LIMIT);
     }
     // 自球団：70人を超えていれば進めない
-    while (userRosterCount(w).roster > ROSTER_LIMIT) {
-      expect(finishRoster(w)).not.toBeNull();
-      const worst = w.players.filter((p) => p.teamId === w.userTeamId && !p.retired && p.contract === 'roster').sort((a, b) => overall(a) - overall(b))[0];
-      releasePlayer(w, worst.id);
-    }
+    if (userRosterCount(w).roster > ROSTER_LIMIT) expect(finishRoster(w)).not.toBeNull();
+    autoRoster(w);
     expect(finishRoster(w)).toBeNull();
     const site = CAMP_SITES.find((s) => s.rank === 'B')!;
     const bal = w.finance!.balance;

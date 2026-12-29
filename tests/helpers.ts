@@ -1,8 +1,7 @@
 // テスト用：ドラフトや球団設立の年を自動で進める
-import { ROSTER_LIMIT } from '../src/config/league';
 import { advanceDraft, available, beginRound1, currentTeam, drawLottery, passRound1, scoutReport, submitRound1, userPass, userPick, widthFactor } from '../src/core/draft';
-import { finishCamp, finishRoster, releasePlayer, syncFirstYear, userRosterCount } from '../src/core/offseason/offseason';
-import { overall, potentialOverall } from '../src/core/ratings';
+import { autoRoster, finishCamp, finishRoster, syncFirstYear } from '../src/core/offseason/offseason';
+import { potentialOverall } from '../src/core/ratings';
 import { availableFunds } from '../src/core/finance';
 import type { Player } from '../src/core/types';
 import type { World } from '../src/core/season/types';
@@ -44,10 +43,7 @@ export function completeFirstYear(w: World, siteId = 'kagoshima', byReport = fal
   playDraft(w, 5, 1, byReport);
   syncFirstYear(w);
   autoFillTryout(w);
-  while (userRosterCount(w).roster > ROSTER_LIMIT) {
-    const worst = w.players.filter((p) => p.teamId === w.userTeamId && !p.retired && p.contract === 'roster').sort((a, b) => overall(a) - overall(b))[0];
-    releasePlayer(w, worst.id);
-  }
+  autoRoster(w);
   // 資金が足りなければ、費用の安い地元でキャンプを行う
   const site = availableFunds(w) >= 15000 ? siteId : 'home-farm';
   const why = finishRoster(w) ?? finishCamp(w, site);

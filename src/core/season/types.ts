@@ -294,6 +294,8 @@ export interface DraftPick {
   playerId: number;
   bonus: number; // 契約金（万円）
   salary: number;
+  /** 入団を拒否された（契約金は戻り、枠は空いたまま） */
+  refused?: boolean;
 }
 
 /** ドラフトの1位のくじ（自球団が競合したとき、ユーザーが引く） */
@@ -480,6 +482,8 @@ export interface OffseasonState {
   cutIds?: number[];
   /** 他球団が、年俸を減らすために譲りたい選手（金銭トレードの打診になる） */
   forSale?: number[];
+  /** この冬に、育成から支配下に上げた選手（この冬は育成に戻せない） */
+  promoted?: number[];
   /** 自球団が自由契約にした選手（市場に出るが、自球団は獲り直せない） */
   ownCut?: number[];
   /** まだ画面で発表していない、交渉の結果 */
@@ -826,6 +830,8 @@ export interface World {
   stops?: Partial<Record<StopKey, boolean>> & { untilEnd?: boolean };
   /** 助っ人・FAとの交渉（選手ID → 交渉） */
   talks?: Record<number, Talk>;
+  /** 球団ごとの、早くに手放した新人（y はその年。指名拒否の起きやすさに効く） */
+  earlyCuts?: Record<number, { y: number; id: number }[]>;
   /** 一軍確約を破った日 */
   broken?: string[];
   /** トレード */

@@ -55,7 +55,7 @@ export function resultCells(w: World, r: BoardRound): Map<number, BoardCell> {
   const over = (r.ikusei ? 'ikusei' : 'regular') !== d.phase;
   return new Map(boardTeams(w, d, r).map((id): [number, BoardCell] => {
     const x = d.picks.find((k) => k.teamId === id && k.ikusei === r.ikusei && k.round === r.round);
-    if (x) return [id, { state: 'done', playerId: x.playerId }];
+    if (x) return [id, { state: 'done', playerId: x.playerId, ...(x.refused ? { note: '入団拒否' } : {}) }];
     if (!r.ikusei && r.round === 1) return [id, d.round1Pending.includes(id) && d.phase === 'round1' ? { state: 'empty' } : { state: 'end', word: '見送り' }];
     return [id, over || d.passed.includes(id) ? { state: 'end' } : { state: 'empty' }];
   }));

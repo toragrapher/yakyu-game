@@ -10,7 +10,7 @@ import { GROWTH_LAG_CLEAR } from '../src/config/newClub';
 import { facilityLevel, upgradeFacility } from '../src/core/facilities';
 import { availableFunds, payroll } from '../src/core/finance';
 import { autoPick, chooseMethod, finishFounding, startFounding, type MemberMethod } from '../src/core/founding';
-import { autoActive, autoFa, closeYear, finishCamp, finishContracts, finishRoster, makeOffer, passWeek, releasePlayer, syncFirstYear, userRosterCount } from '../src/core/offseason/offseason';
+import { autoRoster, autoActive, autoFa, closeYear, finishCamp, finishContracts, finishRoster, makeOffer, passWeek, syncFirstYear } from '../src/core/offseason/offseason';
 import { overall } from '../src/core/ratings';
 import { advanceDays } from '../src/core/season/advance';
 import { runPostseason } from '../src/core/season/postseason';
@@ -78,7 +78,7 @@ let supports = 0;
 playDraft(w, 5, 1, true);
 syncFirstYear(w);
 negotiateFree();
-while (userRosterCount(w).roster > 70) releasePlayer(w, w.players.filter((p) => p.teamId === w.userTeamId && !p.retired && p.contract === 'roster').sort((a, b) => overall(a) - overall(b))[0].id);
+autoRoster(w);
 {
   if (activeMode) autoPromo(w);
   const why = finishRoster(w) ?? finishCamp(w, availableFunds(w) >= 15000 ? 'kagoshima' : 'home-farm');
@@ -169,9 +169,7 @@ for (let y = 0; y < years; y++) {
   }
   if (takeSupport(w) === null) supports++;
   negotiateFree();
-  while (userRosterCount(w).roster > 70) {
-    releasePlayer(w, w.players.filter((p) => p.teamId === w.userTeamId && !p.retired && p.contract === 'roster').sort((a, b) => overall(a) - overall(b))[0].id);
-  }
+  autoRoster(w);
   // けがや引退で足りないポジションがあれば、もう一度埋める
   if (openingShortfall(w).length) emergencyFill(w, new Rng(seed));
   const why = finishRoster(w) ?? finishCamp(w, availableFunds(w) > 15000 ? 'kagoshima' : 'home-farm');

@@ -5,7 +5,7 @@ import { autoPick, chooseMethod, finishFounding, startFounding } from '../src/co
 import { freeIkuseiChance, freePlayers, freeWish, interest, isOwnCut, lastSalary, refreshInterest, settleFree } from '../src/core/freeAgents';
 import { bulkTerms, processTalks, sendBulk, sendOffer, target, waitingTalks } from '../src/core/negotiation';
 import { minOffer } from '../src/core/offseason/contract';
-import { autoActive, autoFa, bulkAmount, bulkOffer, bulkTargets, closeYear, finishCamp, finishContracts, finishRoster, letDeclareFa, makeOffer, passWeek, releasePlayer, syncFirstYear, userRosterCount } from '../src/core/offseason/offseason';
+import { autoRoster, autoActive, autoFa, bulkAmount, bulkOffer, bulkTargets, closeYear, finishCamp, finishContracts, finishRoster, letDeclareFa, makeOffer, passWeek, releasePlayer, syncFirstYear } from '../src/core/offseason/offseason';
 import { overall } from '../src/core/ratings';
 import { Rng } from '../src/core/rng';
 import { advanceDays, createWorld } from '../src/core/season/advance';
@@ -151,7 +151,7 @@ describe('最初の年と、期限の日', () => {
       }
       if (openingShortfall(w).length) { expect(lastCall(w)).toBe(true); emergencyFill(w, rng); }
       expect(openingShortfall(w)).toEqual([]);
-      while (userRosterCount(w).roster > 70) releasePlayer(w, w.players.find((p) => p.teamId === w.userTeamId && !p.retired && p.contract === 'roster')!.id);
+      autoRoster(w);
       expect(finishRoster(w) ?? finishCamp(w, 'home-farm')).toBeNull();
     }
   });

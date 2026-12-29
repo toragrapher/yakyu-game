@@ -20,6 +20,8 @@ import { extraVisits, scoutWidthFactor } from './facilities';
 import { regionOf, regionWidth } from './scouts';
 import { noteMove } from './career';
 import { availableFunds, pay, registerJoin } from './finance';
+import { startIkusei } from './ikusei';
+import { refuseChance } from './keep';
 import { ensureNumbers } from './numbers';
 import { canAffordMember } from './tryout';
 import type { DraftEvent, DraftLottery, DraftState, World } from './season/types';
@@ -601,11 +603,21 @@ export function userPass(w: World): void {
 function finishDraft(w: World): void {
   const d = w.draft!;
   d.phase = 'done';
+  const refused: string[] = [];
   for (const pk of d.picks) {
     const p = d.candidates.find((x) => x.id === pk.playerId)!;
+    // 入団の拒否：獲った新人を早くに手放している球団ほど起きやすい
+    if (new Rng((w.seed ^ Math.imul(p.id, 2654435761) ^ 0x2ef1) >>> 0).chance(refuseChance(w, pk.teamId))) {
+      pk.refused = true;
+      if (pk.teamId === w.userTeamId) pay(w, `入団を拒否された選手の契約金の戻り（${fullName(p)}）`, pk.bonus);
+      else clubPay(w, pk.teamId, 'draft', pk.bonus);
+      refused.push(`${w.teams.find((t) => t.id === pk.teamId)!.shortName}に${pk.ikusei ? '育成' : ''}${pk.round}位で指名された${fullName(p)}`);
+      continue;
+    }
     p.teamId = pk.teamId;
     p.draftTeamId = pk.teamId;
-    p.contract = pk.ikusei ? 'ikusei' : 'roster';
+    if (pk.ikusei) startIkusei(w, p);
+    else p.contract = 'roster';
     p.salary = pk.salary;
     p.level = 'farm';
     const home = d.scout[p.id]?.academy === pk.teamId;
@@ -616,12 +628,13 @@ function finishDraft(w: World): void {
     registerJoin(w, p.id, pk.teamId);
   }
   ensureNumbers(w);
-  const mine = d.picks.filter((x) => x.teamId === w.userTeamId);
+  const mine = d.picks.filter((x) => x.teamId === w.userTeamId && !x.refused);
   const total = mine.reduce((s, x) => s + x.bonus, 0);
   w.season.news.unshift({
     date: w.season.postseason?.date ?? (d.firstYear ? w.season.schedule.days[0].date : w.season.schedule.days[w.season.schedule.days.length - 1].date),
     text: `ドラフトで${mine.filter((x) => !x.ikusei).length}人（育成${mine.filter((x) => x.ikusei).length}人）が入団しました。契約金の合計は${total.toLocaleString()}万円です`,
   });
+  if (refused.length) w.season.news.unshift({ date: w.season.news[0].date, text: `【ドラフト】${refused.join('、')}が、入団を拒否しました` });
   // 指名されなかった候補は消える（名前は使用済みのまま）
   d.candidates = d.candidates.filter((p) => d.picks.some((x) => x.playerId === p.id));
 }

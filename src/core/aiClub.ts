@@ -12,6 +12,7 @@ import { clubPay } from './clubs';
 import { estimateParkGain } from './gate';
 import { filled } from './facilities';
 import { availableFunds, expectedIncome, pendingCosts } from './finance';
+import { lockedReason, noteEarlyCut } from './keep';
 import { fullName } from './labels';
 import { minOffer } from './offseason/contract';
 import { overall, potentialOverall } from './ratings';
@@ -87,7 +88,6 @@ function buyerFor(w: World, p: Player, gain = AI_PICKUP_GAIN): number | null {
 export function aiCutPayroll(w: World, teamId: number): void {
   const c = w.clubs?.[teamId];
   if (!c) return;
-  const rookies = new Set((w.draft?.picks ?? []).map((x) => x.playerId));
   const settled = new Set<number>();
   let released = 0;
   for (let i = 0; i < AI_CUT_STEPS; i++) {
@@ -97,7 +97,7 @@ export function aiCutPayroll(w: World, teamId: number): void {
     const rank = new Map<number, number>();
     for (const g of ['SP', 'RP', 'C', 'IF', 'OF'] as const) roster.filter((p) => tradeGroup(p) === g).sort((a, b) => overall(b) - overall(a)).forEach((p, k) => rank.set(p.id, k));
     const canRelease = released < AI_CUT_MAX && roster.length > AI_CUT_FLOOR;
-    const worst = roster.filter((p) => !settled.has(p.id) && !rookies.has(p.id) && !p.deal && !(p.mainPos === 'C' && rank.get(p.id)! < 3) && (canRelease || worthKeeping(p))).map((p) => {
+    const worst = roster.filter((p) => !settled.has(p.id) && !lockedReason(w, p) && !p.deal && !(p.mainPos === 'C' && rank.get(p.id)! < 3) && (canRelease || worthKeeping(p))).map((p) => {
       const main = rank.get(p.id)! < TOP[tradeGroup(p)];
       // 主力は相場より高い分だけ、控えは年俸の全部を無駄と見る
       return { p, waste: main ? p.salary - salaryFor(p) : p.salary - 1500 };
@@ -126,6 +126,7 @@ export function aiCutPayroll(w: World, teamId: number): void {
       continue;
     }
     released++;
+    noteEarlyCut(w, p, teamId);
     p.teamId = null;
     p.retired = true;
     const off = w.offseason;

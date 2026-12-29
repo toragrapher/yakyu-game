@@ -81,7 +81,7 @@ describe('少年野球アカデミー', () => {
     d.scout[p.id].academy = w.userTeamId;
     p.attachment = 30;
     playDraft(w, 1, 0, true);
-    for (const x of w.draft!.picks) {
+    for (const x of w.draft!.picks.filter((k) => !k.refused)) {
       const q = w.players.find((y) => y.id === x.playerId)!;
       if (w.draft!.scout[q.id]?.academy === x.teamId) { expect(q.attachment).toBeGreaterThanOrEqual(ACADEMY.attachment); expect(q.moves!.at(-1)!.how).toContain('アカデミー出身'); }
     }
