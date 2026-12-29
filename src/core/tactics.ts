@@ -1,11 +1,12 @@
 // 采配方針とヘッドコーチの相性。他球団も同じ計算で、方針とヘッドコーチを選ぶ（他球団の分は画面に出さない）
 import { TACTIC_FIT } from '../config/balance';
 import { AI_TACTIC, HEAD_FIT, OFFENSE_NAME, PITCHING_NAME, STYLES, type HeadStyle } from '../config/tactics';
+import { AI_OPS, OP_NORMAL, OPS, type OpKey, type OpLevel } from '../config/ops';
 import { clubOf } from './clubs';
 import { overall } from './ratings';
 import type { Rng } from './rng';
 import type { Coach, World } from './season/types';
-import type { OffenseTactic, PitchingTactic, Tactics } from './types';
+import type { OffenseTactic, PitchingTactic, Player, Tactics } from './types';
 
 export const isPitchingStyle = (s: HeadStyle): s is 'quickHook' | 'longStart' => s === 'quickHook' || s === 'longStart';
 export const styleName = (s: HeadStyle): string => (isPitchingStyle(s) ? PITCHING_NAME[s] : OFFENSE_NAME[s]);
@@ -45,8 +46,28 @@ export function headWorth(w: World, teamId: number): (c: Coach | undefined) => n
   return (c) => (!c?.style ? 0 : goodFit(c.skill) + (isPitchingStyle(c.style) ? v[c.style] - Math.max(v.quickHook, v.longStart) : v[c.style] - best));
 }
 
+/** 顔ぶれから見た、作戦ごとの向き（主力9人と控えの、いちばん効く能力） */
+function opTraits(w: World, teamId: number): Record<OpKey, number> {
+  const ps = w.players.filter((p) => p.teamId === teamId && !p.retired && p.mainPos !== 'P').sort((a, b) => overall(b) - overall(a));
+  const mean = (list: Player[], f: (p: Player) => number) => list.reduce((s, p) => s + f(p), 0) / Math.max(1, list.length);
+  const [main, bench] = [ps.slice(0, 9), ps.slice(9, 15)];
+  const bat = (p: Player) => p.bat.contact * 0.55 + p.bat.power * 0.45;
+  return {
+    bunt: -mean(main, (p) => p.bat.power), steal: mean(main, (p) => p.bat.speed), hnr: mean(main, (p) => (p.bat.contact + p.bat.speed) / 2),
+    ph: mean(bench, bat) - mean(main, bat), pr: mean(bench, (p) => p.bat.speed), def: mean(bench, (p) => p.bat.defense) - mean(main, (p) => p.bat.defense), ibb: 0,
+  };
+}
+
+/** 他球団の作戦の頻度：リーグの平均より向いているほど多めにする */
+function chooseAiOps(w: World, rng: Rng): Map<number, Partial<Record<OpKey, OpLevel>>> {
+  const all = new Map(w.teams.map((t) => [t.id, opTraits(w, t.id)]));
+  const mid = Object.fromEntries(OPS.map(({ key }) => [key, [...all.values()].reduce((s, x) => s + x[key], 0) / all.size])) as Record<OpKey, number>;
+  return new Map([...all].map(([id, x]) => [id, Object.fromEntries(OPS.map(({ key }) => [key, AI_OPS.fixed.includes(key) ? OP_NORMAL : Math.max(AI_OPS.range[0], Math.min(AI_OPS.range[1], Math.round(OP_NORMAL + (x[key] - mid[key]) / AI_OPS.perLevel + rng.normal(0, AI_OPS.noise))))]))]));
+}
+
 /** 他球団の采配を、選手の顔ぶれとヘッドコーチで決める（開幕のとき） */
 export function chooseAiTactics(w: World, rng: Rng): void {
+  const ops = chooseAiOps(w, rng);
   for (const t of w.teams) {
     const st = w.season.settings[t.id];
     if (t.id === w.userTeamId || !st) continue;
@@ -57,6 +78,7 @@ export function chooseAiTactics(w: World, rng: Rng): void {
     st.tactics = {
       offense: pick<OffenseTactic>(['normal', ...STYLES.filter((s) => !isPitchingStyle(s))] as OffenseTactic[], (x) => (x === 'normal' ? 0 : worth(x))),
       pitching: pick<PitchingTactic>(['normal', 'quickHook', 'longStart'], (x) => (x === 'normal' ? 0 : worth(x))),
+      ops: ops.get(t.id),
     };
   }
 }

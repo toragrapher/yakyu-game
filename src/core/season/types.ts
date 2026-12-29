@@ -1,4 +1,5 @@
 // ペナントの状態（セーブするデータ）
+import type { OpsLog } from '../sim/types';
 import type { RoundKey } from '../../config/postseason';
 import type { PolicyKey } from '../../config/aiClub';
 import type { AbilityKey } from '../../config/camp';
@@ -231,6 +232,8 @@ export interface SeasonState {
   lastRosterReview: Record<number, string>;
   /** 自球団の直近の試合 */
   recentGames: GameLog[];
+  /** 自球団の一軍の、今年の作戦の回数 */
+  ops?: OpsLog;
   /** お知らせ（新しい順）。kind は能力の変化（ability＝人数のまとめ、up＝伸びた、down＝衰えた）。なければそのほか */
   news: { date: string; text: string; kind?: 'ability' | 'up' | 'down' }[];
   /** 開幕前の順位予想（解説者ごと。リーグごとの球団IDの順） */

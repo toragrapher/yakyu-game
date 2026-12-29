@@ -1,12 +1,15 @@
 // 試合シミュレーションで使うデータの形
 import type { LevelShift } from '../../config/balance';
+import type { OpKey } from '../../config/ops';
 import type { FieldPos, Player, Tactics, Team } from '../types';
 
-export type LineupPos = FieldPos | 'DH' | 'P' | 'PH'; // PH＝投手の打順に入った代打
+export type LineupPos = FieldPos | 'DH' | 'P' | 'PH' | 'PR'; // PH＝代打、PR＝代走
 
 export interface LineupSlot {
   player: Player;
   pos: LineupPos;
+  /** 代打・代走で入った選手の、退いた選手の守備位置（次の守りで、だれが守るかを決める） */
+  field?: LineupPos;
 }
 
 /** 1試合に出るチームの編成 */
@@ -14,7 +17,7 @@ export interface GameTeam {
   team: Team;
   /** 打順（9人）。DHなしの試合では投手が 'P' で入る */
   lineup: LineupSlot[];
-  /** 控え野手（代打用） */
+  /** 控え野手（代打・代走・守備固め用） */
   bench: Player[];
   starter: Player;
   /** 勝ちパターン（7回・8回の順） */
@@ -44,6 +47,8 @@ export interface BatLine {
   playerId: number;
   pos: LineupPos;
   order: number; // 打順（1〜9）
+  /** 途中から出た選手（代打・代走・守備） */
+  sub?: 'ph' | 'pr' | 'def';
   pa: number;
   ab: number;
   h: number;
@@ -87,7 +92,7 @@ export interface PitchLine {
  * 試合速報の1つの出来事。half＝回の始まり、pitcher＝投手交代、ph＝代打、SB/CS＝盗塁の成功/失敗、
  * SH/BF＝送りバントの成功/失敗、S/D/T/HR＝安打、E＝失策、GO/FO＝ゴロ/フライのアウト、GDP＝併殺、SF＝犠牲フライ
  */
-export type PlayKind = 'half' | 'pitcher' | 'ph' | 'SB' | 'CS' | 'SH' | 'BF' | 'K' | 'BB' | 'HBP' | 'S' | 'D' | 'T' | 'HR' | 'E' | 'GO' | 'FO' | 'GDP' | 'SF';
+export type PlayKind = 'half' | 'pitcher' | 'ph' | 'pr' | 'def' | 'SB' | 'CS' | 'SH' | 'BF' | 'K' | 'BB' | 'HBP' | 'S' | 'D' | 'T' | 'HR' | 'E' | 'GO' | 'FO' | 'GDP' | 'SF';
 
 export interface PlayEvent {
   inning: number;
@@ -101,7 +106,17 @@ export interface PlayEvent {
   outs: number;
   bases: [number | null, number | null, number | null];
   score: [number, number];
+  /** 申告敬遠（kind は BB） */
+  ibb?: boolean;
+  /** エンドランを仕掛けた打席 */
+  hnr?: boolean;
+  /** 代打・代走・守備固めで退いた選手と、守る位置 */
+  out?: number;
+  pos?: LineupPos;
 }
+
+/** 作戦を使った回数 n と、うまくいった数 ok（バント＝成功、盗塁＝成功、エンドラン＝走者が残って進んだ、代打＝安打、代走＝得点）。ab は代打の打数 */
+export type OpsLog = Partial<Record<OpKey, { n: number; ok: number; ab?: number }>>;
 
 export interface GameResult {
   awayId: number;
@@ -126,6 +141,8 @@ export interface GameResult {
   loseReasons: string[];
   /** 試合速報用の記録（記録するよう頼んだときだけ。セーブしない） */
   plays?: PlayEvent[];
+  /** 作戦の回数（ビジター・ホーム） */
+  ops: [OpsLog, OpsLog];
 }
 
 export interface GameOptions {

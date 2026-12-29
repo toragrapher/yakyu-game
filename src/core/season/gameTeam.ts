@@ -91,7 +91,8 @@ export function makeGameTeam(w: World, team: Team, level: LevelKey, dh: boolean)
   const gt = buildGameTeam(team, [...usable, starter, ...pen], {
     dh,
     starter,
-    tactics: settings?.tactics,
+    // 作戦の頻度は一軍だけ（二軍はふつう）
+    tactics: settings && level !== 'first' ? { offense: settings.tactics.offense, pitching: settings.tactics.pitching } : settings?.tactics,
     lineup,
     closer,
     setup,

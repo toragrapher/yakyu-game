@@ -6,7 +6,7 @@ import { shortName } from '../core/labels';
 import type { Player } from '../core/types';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-const POS: Record<LineupPos, string> = { P: '投', C: '捕', '1B': '一', '2B': '二', '3B': '三', SS: '遊', OF: '外', DH: '指', PH: '打' };
+const POS: Record<LineupPos, string> = { P: '投', C: '捕', '1B': '一', '2B': '二', '3B': '三', SS: '遊', OF: '外', DH: '指', PH: '打', PR: '走' };
 const ip = (outs: number) => `${Math.floor(outs / 3)}${outs % 3 ? ` ${outs % 3}/3` : ''}`;
 
 function allPlayers(gt: GameTeam): Player[] {
@@ -44,7 +44,7 @@ export function renderGameResult(r: GameResult, away: GameTeam, home: GameTeam, 
 
   const batTable = (side: 0 | 1) => `
     <table class="box"><tr><th class="tl">打者</th><th>打</th><th>安</th><th>本</th><th>点</th><th>四</th><th>振</th><th>盗</th></tr>
-    ${r.batting[side].slice().sort((a, b) => a.order - b.order).map((b) => `<tr><td class="tl">${b.order}${POS[b.pos]} ${name(b.playerId)}</td><td>${b.ab}</td><td>${b.h}</td><td>${b.hr || ''}</td><td>${b.rbi || ''}</td><td>${b.bb + b.hbp || ''}</td><td>${b.k || ''}</td><td>${b.sb || ''}</td></tr>`).join('')}
+    ${r.batting[side].slice().sort((a, b) => a.order - b.order).map((b) => `<tr class="${b.sub ? 'bx-sub' : ''}"><td class="tl">${b.sub ? '' : b.order}${POS[b.pos]} ${name(b.playerId)}</td><td>${b.ab}</td><td>${b.h}</td><td>${b.hr || ''}</td><td>${b.rbi || ''}</td><td>${b.bb + b.hbp || ''}</td><td>${b.k || ''}</td><td>${b.sb || ''}</td></tr>`).join('')}
     </table>`;
   const pitTable = (side: 0 | 1) => `
     <table class="box"><tr><th class="tl">投手</th><th>回</th><th>球</th><th>安</th><th>振</th><th>四</th><th>失</th><th>責</th></tr>

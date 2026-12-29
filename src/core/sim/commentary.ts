@@ -81,11 +81,16 @@ function scoreTag(e: PlayEvent, prev: [number, number], walkoff: boolean): strin
   return before > 0 ? '追加点' : null;
 }
 
+const POS_NAME: Partial<Record<string, string>> = { C: '捕手', '1B': '一塁', '2B': '二塁', '3B': '三塁', SS: '遊撃', OF: '外野' };
+
 /** 1つのプレーを文にする。prev は直前のスコア、last は試合の最後のプレーか */
 export function playText(e: PlayEvent, index: number, prev: [number, number], last: boolean, name: (id: number) => string, teams: [string, string]): PlayText {
   if (e.kind === 'half') return { type: 'half', text: `${e.inning}回${e.half === 0 ? '表' : '裏'}　${teams[e.half]}の攻撃`, tag: null, level: 0 };
   if (e.kind === 'pitcher') return { type: 'change', text: `${teams[1 - e.half]} 投手交代：${name(e.pitcher)}`, tag: null, level: 0 };
-  if (e.kind === 'ph') return { type: 'change', text: `代打 ${name(e.player)}`, tag: null, level: 0 };
+  const from = e.out != null ? `（${name(e.out)}に代えて）` : '';
+  if (e.kind === 'ph') return { type: 'change', text: `代打 ${name(e.player)}${from}`, tag: null, level: 0 };
+  if (e.kind === 'pr') return { type: 'change', text: `代走 ${name(e.player)}${from}`, tag: null, level: 0 };
+  if (e.kind === 'def') return { type: 'change', text: `${teams[1 - e.half]} 守備交代：${name(e.player)}が${e.pos && POS_NAME[e.pos] ? POS_NAME[e.pos] : '守備'}に入る${from}`, tag: null, level: 0 };
 
   const runs = e.score[e.half] - prev[e.half];
   const tag = scoreTag(e, prev, last && e.half === 1 && e.inning >= 9 && e.score[1] > e.score[0]);
@@ -96,7 +101,7 @@ export function playText(e: PlayEvent, index: number, prev: [number, number], la
   else if (e.kind === 'CS') text = `${who}が盗塁失敗、アウト`;
   else if (e.kind === 'SH') text = `${who}　送りバント成功`;
   else if (e.kind === 'BF') text = `${who}　送りバント失敗、走者がアウト`;
-  else if (e.kind === 'BB') text = `${who}　${runs ? '押し出しのフォアボール' : 'フォアボール'}`;
+  else if (e.kind === 'BB') text = `${who}　${e.ibb ? '申告敬遠' : runs ? '押し出しのフォアボール' : 'フォアボール'}`;
   else if (e.kind === 'HBP') text = `${who}　${runs ? '押し出しのデッドボール' : 'デッドボール'}`;
   else if (e.kind === 'HR') {
     const what = runs === 4 ? '満塁ホームラン' : runs === 1 ? 'ソロホームラン' : `${runs}ランホームラン`;
@@ -106,6 +111,7 @@ export function playText(e: PlayEvent, index: number, prev: [number, number], la
     text = `${who}　${e.kind === 'K' ? pick(STRIKEOUTS, index) : phraseOf(e, index)![0]}`;
     if (e.kind === 'S' || e.kind === 'D' || e.kind === 'T' || e.kind === 'E') level = 1;
   }
+  if (e.hnr) text = text.replace('　', '　エンドラン、');
   if (runs && e.kind !== 'HR') {
     text += `　${runs}点が入る`;
     level = 2;

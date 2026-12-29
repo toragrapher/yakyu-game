@@ -19,8 +19,8 @@ export function fitAt(p: Player, pos: FieldPos): number {
 
 /** 適性が足りないときに、その試合で能力から引くポイント */
 export const fitDrop = (fit: number): number => (fit >= FIT.ok ? 0 : FIT.base + (FIT.ok - fit) * FIT.per);
-/** その守備位置で出たときに、巧打・長打・走塁から引くポイント（指名打者・代打・投手は0） */
-export const posDrop = (p: Player, pos: LineupSlot['pos'] | 'PH'): number => (p.pitch || pos === 'DH' || pos === 'P' || pos === 'PH' ? 0 : fitDrop(fitAt(p, pos)));
+/** その守備位置で出たときに、巧打・長打・走塁から引くポイント（指名打者・代打・代走・投手は0） */
+export const posDrop = (p: Player, pos: LineupSlot['pos'] | 'PH'): number => (p.pitch || pos === 'DH' || pos === 'P' || pos === 'PH' || pos === 'PR' ? 0 : fitDrop(fitAt(p, pos)));
 
 /** 投手の役割の適性（0〜100。本職は100） */
 export function roleFit(p: Player, role: PitcherRole): number {

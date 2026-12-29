@@ -13,6 +13,7 @@ export type MainPos = 'P' | FieldPos;
 export type PitcherRole = 'SP' | 'RP' | 'CL';
 
 export type GrowthType = 'superEarly' | 'early' | 'normal' | 'late' | 'veryLate' | 'steady';
+import type { OpKey, OpLevel } from '../config/ops';
 import type { IncentiveKind } from '../config/relations';
 export type Personality = 'loyal' | 'ambitious' | 'money' | 'local' | 'mypace';
 /** 入団前の経歴 */
@@ -187,6 +188,8 @@ export type PitchingTactic = 'normal' | 'quickHook' | 'longStart';
 export interface Tactics {
   offense: OffenseTactic;
   pitching: PitchingTactic;
+  /** 作戦の頻度（なければ「ふつう」。config/ops.ts） */
+  ops?: Partial<Record<OpKey, OpLevel>>;
 }
 
 /** リーグ設定（ゲーム開始時に選ぶ） */

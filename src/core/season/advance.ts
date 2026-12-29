@@ -20,6 +20,7 @@ import { rivalFans, rivalGame, rivalMonth } from '../rivalry';
 import { setLeagueLevel } from '../leagueLevel';
 import { noteFans, openFanLog } from '../fanLog';
 import { IKUSEI_YEARS } from '../../config/growth';
+import { SUB_LOAD, type OpKey } from '../../config/ops';
 import { aiPromote, noteIkuseiLimit } from '../ikusei';
 import { monthlyFame, refreshFame } from '../fame';
 import { aiPromo, eventOn, logAcademy, monthlyPromo } from '../promo';
@@ -191,9 +192,9 @@ export function applyGameLoad(w: World, r: GameResult, date: string, players: Ma
   for (const s of [0, 1] as const) {
     for (const b of r.batting[s]) {
       const p = players.get(b.playerId);
-      // 先発出場した野手は疲れる
-      if (p && p.mainPos !== 'P' && b.pos !== 'PH' && b.pa > 0) {
-        p.fatigue = Math.min(FATIGUE.max, p.fatigue + (b.pos === 'C' ? FATIGUE.catcherPerGame : FATIGUE.fielderPerGame));
+      // 出場した野手は疲れる（途中から出た選手は軽い。代打だけなら疲れない）
+      if (p && p.mainPos !== 'P' && b.pos !== 'PH' && (b.pa > 0 || b.sub)) {
+        p.fatigue = Math.min(FATIGUE.max, p.fatigue + (b.pos === 'C' ? FATIGUE.catcherPerGame : FATIGUE.fielderPerGame) * (b.sub ? SUB_LOAD : 1));
       }
     }
     for (const pl of r.pitching[s]) {
@@ -226,6 +227,16 @@ function recordGame(w: World, level: LevelKey, r: GameResult, date: string, play
     }
   }
   applyGameLoad(w, r, date, players, level);
+  // 自球団の一軍：作戦の回数を数える
+  if (level === 'first' && ids.includes(w.userTeamId)) {
+    const all = (w.season.ops ??= {});
+    for (const [k, x] of Object.entries(r.ops[ids.indexOf(w.userTeamId) as 0 | 1]) as [OpKey, { n: number; ok: number; ab?: number }][]) {
+      const t = (all[k] ??= { n: 0, ok: 0 });
+      t.n += x.n;
+      t.ok += x.ok;
+      if (x.ab != null) t.ab = (t.ab ?? 0) + x.ab;
+    }
+  }
   const feats = level === 'first' ? checkFeats(w, r, date, players) : [];
   // 自球団の試合は記録を残す
   if (r.awayId === w.userTeamId || r.homeId === w.userTeamId) {

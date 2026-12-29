@@ -68,6 +68,12 @@ export function showLiveGame(g: LiveGame): void {
     return runs > 0 ? { runs, tag: texts[i].tag, teams: [g.away.team.shortName, g.home.team.shortName] } : undefined;
   };
 
+  /** その場面の打者（代走・守備交代・盗塁のときは、次に打つ選手） */
+  const batterAt = (i: number): number => {
+    for (let k = i; k < plays.length && (k === i || plays[k].kind !== 'half'); k++) if (!['pr', 'def', 'SB', 'CS'].includes(plays[k].kind)) return plays[k].player;
+    return plays[i].player;
+  };
+
   let at = -1;
   /** 1プレーずつ見て、今の場面に来たか（「結果まで」などで飛ばしていないか） */
   let stepped = true;
@@ -112,7 +118,7 @@ export function showLiveGame(g: LiveGame): void {
       ${!field ? '' : `<div class="lv-field" style="--d:${d}ms">${fieldSvg(e, i, name, scoring, before.bases, d)}
         <div class="lv-count"><b>${e.inning}回${e.half === 0 ? '表' : '裏'}</b><span id="lv-outs">${outsHtml(wait ? before.outs : e.outs)}</span></div>
         <div class="lv-key"><span class="hit">●ヒット</span><span class="out">✕アウト</span><span class="run">赤＝得点</span></div>
-        <div class="lv-who pit"><span class="bc-k">投手</span>${name(e.pitcher)}</div><div class="lv-who bat"><span class="bc-k">打者</span>${name(e.player)}</div></div>`}`;
+        <div class="lv-who pit"><span class="bc-k">投手</span>${name(e.pitcher)}</div><div class="lv-who bat"><span class="bc-k">打者</span>${name(batterAt(i))}</div></div>`}`;
     if (wait) boardTimer = window.setTimeout(() => {
       board.querySelector('#lv-table')!.innerHTML = tableHtml(i);
       board.querySelector('#lv-outs')!.innerHTML = outsHtml(e.outs);

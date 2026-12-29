@@ -1,4 +1,5 @@
 // 故障：試合の後に起きるかどうかを決め、一軍の代わりの選手を入れる
+import { SUB_LOAD } from '../config/ops';
 import {
   INJURY_AGE_FROM, INJURY_DROP_ABILITIES, INJURY_FATIGUE, INJURY_KINDS, INJURY_OFFSEASON_DAYS, INJURY_PER_AGE, INJURY_PER_GAME, INJURY_PER_PITCH, INJURY_TURF,
 } from '../config/injury';
@@ -46,7 +47,7 @@ export function rollInjuries(w: World, r: GameResult, date: string, players: Map
   for (const s of [0, 1] as const) {
     for (const b of r.batting[s]) {
       const p = players.get(b.playerId);
-      if (p && !p.injury && p.mainPos !== 'P' && b.pos !== 'PH' && b.pa > 0 && rng.chance(INJURY_PER_GAME * risk(p) * turf)) injure(w, rng, p, date);
+      if (p && !p.injury && p.mainPos !== 'P' && b.pos !== 'PH' && b.pa > 0 && rng.chance(INJURY_PER_GAME * (b.sub ? SUB_LOAD : 1) * risk(p) * turf)) injure(w, rng, p, date);
     }
     for (const x of r.pitching[s]) {
       const p = players.get(x.playerId);

@@ -87,7 +87,7 @@ function scoreSvg(e: PlayEvent, s: Scoring, ball: Ball | null): string {
  * before は、そのプレーの前の塁。打球が落ちるまでは前の走者を見せ、落ちてから今の走者に変える。ms は打球が落ちるまでの時間 */
 export function fieldSvg(e: PlayEvent, index: number, name: (id: number) => string, scoring?: Scoring, before: PlayEvent['bases'] = e.bases, ms = 400): string {
   const ball = ballOf(e, index);
-  const call = CALL[e.kind];
+  const call = e.ibb ? '敬遠' : CALL[e.kind];
   // 得点が入ったプレーは、本塁打と同じ赤にする（印の形は、ヒットの丸・アウトの×のまま）
   const cls = scoring ? 'fd-run' : ball ? `fd-${ball.result}` : e.kind === 'BB' || e.kind === 'HBP' || e.kind === 'SB' ? 'fd-hit' : 'fd-out';
   // 結果のあるプレーだけ、塁を後から変える（回の始まりや選手の交代は、すぐに今の塁を見せる）

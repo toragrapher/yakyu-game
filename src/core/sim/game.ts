@@ -3,12 +3,14 @@ import {
   ADVANCE, BUNT, CONDITION_POINTS, FATIGUE_POINTS, IN_PLAY, ORDER_FIT_SLOTS, ORDER_MISFIT_POINTS,
   PARK, PITCHES, PITCHING, PIVOT, STEAL, TACTIC_COACH, TACTIC_FIT, WEATHER, type LevelShift,
 } from '../../config/balance';
+import { OP_BUNT, OP_DEF, OP_HNR, OP_IBB, OP_NORMAL, OP_PH, OP_PR, OP_RATE, OP_STEAL, type OpKey } from '../../config/ops';
 import type { Rng } from '../rng';
 import type { FieldPos, Player, Team } from '../types';
 import { defenseAt, posDrop, roleDrop } from './lineup';
 import { resolvePA, type BatterEff, type ParkEff, type PitcherEff } from './pa';
+import { batValue, coverPlan, defenseUpgrades, fieldOf, safeToEnter, usable } from './subs';
 import { makeSummary } from './summary';
-import type { BatLine, GameOptions, GameResult, GameTeam, LineupSlot, PitchLine, PlayEvent, PlayKind, Weather } from './types';
+import type { BatLine, GameOptions, GameResult, GameTeam, LineupSlot, OpsLog, PitchLine, PlayEvent, PlayKind, Weather } from './types';
 import { makeWeather } from './weather';
 
 /** 塁上の走者 */
@@ -18,6 +20,8 @@ interface Runner {
   /** この走者を出した投手（失点の責任） */
   resp: number;
   earned: boolean;
+  /** 代走を考え終わった */
+  checked?: boolean;
 }
 
 interface Side {
@@ -40,14 +44,15 @@ interface Side {
   line: number[];
   defense: number;
   catcherDefense: number;
+  ops: OpsLog;
 }
 
 const NO_SHIFT: LevelShift = { contact: 0, power: 0, speed: 0, defense: 0, velocity: 0, control: 0, breaking: 0 };
 
 const clampP = (x: number) => Math.max(0, Math.min(1, x));
 
-function newBatLine(p: Player, pos: LineupSlot['pos'], order: number): BatLine {
-  return { playerId: p.id, pos, order, pa: 0, ab: 0, h: 0, d: 0, t: 0, hr: 0, rbi: 0, r: 0, bb: 0, hbp: 0, k: 0, sb: 0, cs: 0, sh: 0, sf: 0, gidp: 0 };
+function newBatLine(p: Player, pos: LineupSlot['pos'], order: number, sub?: BatLine['sub']): BatLine {
+  return { playerId: p.id, pos, order, ...(sub ? { sub } : {}), pa: 0, ab: 0, h: 0, d: 0, t: 0, hr: 0, rbi: 0, r: 0, bb: 0, hbp: 0, k: 0, sb: 0, cs: 0, sh: 0, sf: 0, gidp: 0 };
 }
 
 function newPitchLine(p: Player, starter: boolean, lead: number): PitchLine {
@@ -65,7 +70,7 @@ function pitcherLimit(p: Player, starter: boolean, gt: GameTeam): number {
 
 /** チームの守備力（守っている8人の平均） */
 function teamDefense(lineup: LineupSlot[], gt: GameTeam, lv: LevelShift): { defense: number; catcher: number } {
-  const fielders = lineup.filter((s) => s.pos !== 'DH' && s.pos !== 'P' && s.pos !== 'PH');
+  const fielders = lineup.filter((s) => s.pos !== 'DH' && s.pos !== 'P' && s.pos !== 'PH' && s.pos !== 'PR');
   let sum = 0;
   let catcher = PIVOT;
   for (const f of fielders) {
@@ -99,8 +104,10 @@ function batterEff(p: Player, slot: number, gt: GameTeam, pos: BatLine['pos'] | 
   // 投手の打撃は、リーグの水準（野手の平均）とは関係しない
   const lv = p.pitch ? NO_SHIFT : level;
   const own = { contact: p.bat.contact - lv.contact, power: p.bat.power - lv.power, speed: p.bat.speed - lv.speed };
-  let contact = own.contact + adj - misfit;
-  let power = own.power + adj - misfit;
+  // 代打は、途中から打つ難しさの分だけ力が落ちる（前からある、投手の打順への代打は除く）
+  const cold = pos === 'PH' && !gt.lineup.some((x) => x.pos === 'P') ? OP_PH.cold : 0;
+  let contact = own.contact + adj - misfit - cold;
+  let power = own.power + adj - misfit - cold;
   let speed = own.speed;
   const t = gt.tactics.offense;
   if (t === 'slugging' && own.power >= TACTIC_FIT.slugging.threshold) power += TACTIC_FIT.slugging.power;
@@ -149,7 +156,7 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
     return {
       gt, lineup, idx: 0, pitcher: gt.starter, pLine, limit: pitcherLimit(gt.starter, true, gt),
       usedPitchers: new Set([gt.starter.id]), usedBench: new Set(), needPitcherChange: false,
-      batLines, batMap, pitchLines: [pLine], runs: 0, hits: 0, errors: 0, line: [], defense, catcherDefense: catcher,
+      batLines, batMap, pitchLines: [pLine], runs: 0, hits: 0, errors: 0, line: [], defense, catcherDefense: catcher, ops: {},
     };
   };
   const sides: [Side, Side] = [makeSide(away), makeSide(home)];
@@ -164,13 +171,57 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
   let half: 0 | 1 = 0;
   let outs = 0;
   let bases: (Runner | null)[] = [null, null, null];
-  const note = (kind: PlayKind, player?: Player) => {
+  const note = (kind: PlayKind, player?: Player, more?: Partial<PlayEvent>) => {
     if (!plays) return;
     const off = sides[half];
     plays.push({
       inning, half, kind, player: (player ?? off.lineup[off.idx].player).id, pitcher: sides[1 - half].pitcher.id, outs,
-      bases: [bases[0]?.player.id ?? null, bases[1]?.player.id ?? null, bases[2]?.player.id ?? null], score: [sides[0].runs, sides[1].runs],
+      bases: [bases[0]?.player.id ?? null, bases[1]?.player.id ?? null, bases[2]?.player.id ?? null], score: [sides[0].runs, sides[1].runs], ...more,
     });
+  };
+
+  // ---- 作戦と選手の交代 ----
+  const level5 = (s: Side, k: OpKey) => s.gt.tactics.ops?.[k] ?? OP_NORMAL;
+  const rateOf = (s: Side, k: OpKey) => OP_RATE[level5(s, k)];
+  const count = (s: Side, k: OpKey, ok: boolean, ab?: number) => {
+    const x = (s.ops[k] ??= { n: 0, ok: 0 });
+    x.n++;
+    if (ok) x.ok++;
+    if (ab != null) x.ab = (x.ab ?? 0) + ab;
+  };
+  const squad = (s: Side) => ({ lineup: s.lineup, bench: s.gt.bench, used: s.usedBench });
+  const refreshDefense = (s: Side) => { const d = teamDefense(s.lineup, s.gt, level); s.defense = d.defense; s.catcherDefense = d.catcher; };
+  /** 控えを打順 order に入れる。退いた選手は戻れない */
+  const enter = (s: Side, order: number, p: Player, pos: LineupSlot['pos'], sub: NonNullable<BatLine['sub']>): BatLine => {
+    s.usedBench.add(p.id);
+    s.lineup[order] = pos === 'PH' || pos === 'PR' ? { player: p, pos, field: fieldOf(s.lineup[order]) } : { player: p, pos };
+    const bl = newBatLine(p, pos, order + 1, sub);
+    s.batLines.push(bl);
+    s.batMap.set(p.id, bl);
+    return bl;
+  };
+  /** 守りにつく前：代打・代走の後の守備位置を決め、リードしていれば守備固めを考える */
+  const setDefense = (s: Side, lead: number) => {
+    const before = s.lineup.slice();
+    for (const [i, p] of coverPlan(squad(s)) ?? []) {
+      const pos = s.lineup[i].field!;
+      if (p === s.lineup[i].player) s.lineup[i] = { player: p, pos };
+      else { const out = s.lineup[i].player.id; enter(s, i, p, pos, 'def'); note('def', p, { out, pos }); }
+    }
+    const rate = rateOf(s, 'def');
+    if (rate > 0 && inning >= OP_DEF.inning && lead >= 1 && lead <= OP_DEF.lead) {
+      let left = OP_DEF.max;
+      for (const [i, p, gain] of defenseUpgrades(squad(s), OP_DEF.gain)) {
+        if (!left) break;
+        if (s.usedBench.has(p.id) || !usable(squad(s)).includes(p) || !rng.chance(clampP(OP_DEF.base * rate * Math.min(1.5, gain / OP_DEF.full)))) continue;
+        const { player, pos } = s.lineup[i];
+        enter(s, i, p, pos, 'def');
+        count(s, 'def', false);
+        note('def', p, { out: player.id, pos });
+        left--;
+      }
+    }
+    if (before.some((x, i) => x !== s.lineup[i])) refreshDefense(s);
   };
 
   // ---- 継投 ----
@@ -206,7 +257,7 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
     s.limit = pitcherLimit(next, false, s.gt);
     s.needPitcherChange = false;
     // DHなしなら、投手（または代打）の打順に新しい投手が入る
-    const slot = s.lineup.findIndex((x) => x.pos === 'P' || x.pos === 'PH');
+    const slot = s.lineup.findIndex((x) => x.pos === 'P' || x.field === 'P');
     if (slot >= 0 && !opts.dh) s.lineup[slot] = { player: next, pos: 'P' };
     note('pitcher');
   };
@@ -258,6 +309,7 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
     outs = 0;
     bases = [null, null, null];
     note('half');
+    setDefense(def, def.runs - off.runs);
     considerChange(def, off, true);
     /** 失策がなければ取れていたアウトの数。アウト数との合計が3以上になった後の得点は自責点にしない */
     let errorOuts = 0;
@@ -272,25 +324,47 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
     while (outs < 3) {
       if (outs > 0 || bases.some((b) => b)) considerChange(def, off, false);
 
+      // 代走：追う終盤に、足の遅い走者を、足の速い控えに代える
+      const behind = def.runs - off.runs;
+      if (rateOf(off, 'pr') > 0 && inning >= OP_PR.inning && behind >= 0 && behind <= OP_PR.behind) {
+        const at = bases[2] ? -1 : bases[1] ? 1 : bases[0] ? 0 : -1;
+        const r = at >= 0 ? bases[at] : null;
+        const order = r ? off.lineup.findIndex((x) => x.player.id === r.player.id) : -1;
+        if (r && order >= 0 && !r.checked && !r.player.pitch && r.player.bat.speed <= OP_PR.maxSpeed) {
+          // 1人の走者について考えるのは1回だけ
+          r.checked = true;
+          const fast = usable(squad(off)).sort((a, b) => b.bat.speed - a.bat.speed)[0];
+          if (fast && fast.bat.speed - r.player.bat.speed >= OP_PR.gain && rng.chance(clampP(OP_PR.base * rateOf(off, 'pr'))) && safeToEnter(squad(off), order, fast, 'PR')) {
+            const line = enter(off, order, fast, 'PR', 'pr');
+            bases[at] = { player: fast, line, resp: r.resp, earned: r.earned, checked: true };
+            count(off, 'pr', false);
+            note('pr', fast, { out: r.player.id });
+          }
+        }
+      }
+
       // 盗塁
       const stealer = bases[0] && !bases[1] ? 0 : bases[1] && !bases[2] && outs < 2 ? 1 : -1;
       if (stealer >= 0) {
         const r = bases[stealer]!;
         const spd = speedOf(r.player) - posDrop(r.player, r.line.pos);
-        if (spd >= STEAL.minSpeed) {
+        const up = Math.max(0, level5(off, 'steal') - OP_NORMAL);
+        if (rateOf(off, 'steal') > 0 && spd >= STEAL.minSpeed + up * OP_STEAL.minSpeedPerLevel) {
           const t = off.gt.tactics.offense;
           const tm = t === 'speed' ? STEAL.speedTactic : t === 'small' ? STEAL.smallTactic : t === 'slugging' ? STEAL.sluggingTactic : 1;
-          let p = STEAL.attemptBase * Math.exp((STEAL.attemptElasticity * (spd - PIVOT)) / 10) * tm;
+          let p = STEAL.attemptBase * Math.exp((STEAL.attemptElasticity * (spd - PIVOT)) / 10) * tm * rateOf(off, 'steal');
           if (stealer === 1) p *= STEAL.thirdFactor;
           if (rng.chance(p)) {
-            const succ = clampP(STEAL.successBase + (spd - PIVOT) * STEAL.successPerSpeed + (def.catcherDefense - PIVOT) * STEAL.successPerCatcher);
+            const succ = clampP(STEAL.successBase + (spd - PIVOT) * STEAL.successPerSpeed + (def.catcherDefense - PIVOT) * STEAL.successPerCatcher + up * OP_STEAL.alertPerLevel);
             bases[stealer] = null;
             if (rng.chance(succ)) {
               bases[stealer + 1] = r;
               r.line.sb++;
+              count(off, 'steal', true);
               note('SB', r.player);
             } else {
               r.line.cs++;
+              count(off, 'steal', false);
               addOut();
               note('CS', r.player);
               if (outs >= 3) break;
@@ -303,15 +377,28 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
       let slot = off.lineup[off.idx];
       if (!opts.dh && slot.pos === 'P') {
         const tired = off.pLine.pitches >= off.limit * 0.85;
-        if ((inning >= PITCHING.pinchHitInning || tired) && availableRelievers(off).length > 0) {
-          const ph = off.gt.bench.find((p) => !off.usedBench.has(p.id));
+        if (rateOf(off, 'ph') > 0 && (inning >= PITCHING.pinchHitInning || tired) && availableRelievers(off).length > 0) {
+          const ph = usable(squad(off))[0];
           if (ph) {
-            off.usedBench.add(ph.id);
-            slot = { player: ph, pos: 'PH' };
-            off.lineup[off.idx] = slot;
+            const out = slot.player.id;
+            enter(off, off.idx, ph, 'PH', 'ph');
+            slot = off.lineup[off.idx];
             off.needPitcherChange = true;
-            note('ph', ph);
+            note('ph', ph, { out });
           }
+        }
+      }
+      // 代打：終盤に追う場面で、打力の落ちる打順に、打てる控えを送る
+      if (rateOf(off, 'ph') > 0 && inning >= OP_PH.inning && behind >= 0 && behind <= OP_PH.behind && slot.pos !== 'P' && slot.pos !== 'PH') {
+        // 今の投手と反対の手で打つ選手は、少し有利に見る
+        const now = (p: Player) => batValue(p) + (p.bats === 'S' || p.bats !== def.pitcher.throws ? OP_PH.platoon : 0);
+        const ph = usable(squad(off)).sort((a, b) => now(b) - now(a))[0];
+        const gain = ph ? now(ph) - OP_PH.cold - now(slot.player) : -99;
+        if (gain >= OP_PH.gain[level5(off, 'ph')] && rng.chance(clampP(OP_PH.base * rateOf(off, 'ph'))) && safeToEnter(squad(off), off.idx, ph, 'PH')) {
+          const out = slot.player.id;
+          enter(off, off.idx, ph, 'PH', 'ph');
+          slot = off.lineup[off.idx];
+          note('ph', ph, { out });
         }
       }
       const batter = slot.player;
@@ -327,20 +414,36 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
       const pl = def.pLine;
       pl.bf++;
       bl.pa++;
+      /** 代打の最初の打席か（代打の成績に数える） */
+      const asPh = slot.pos === 'PH' && bl.sub === 'ph' && bl.pa === 1;
+
+      // 敬遠：1点を争う終盤、一塁が空いて得点圏に走者がいるとき、次の打者よりはっきり強い打者を歩かせる
+      let ibb = false;
+      if (rateOf(def, 'ibb') > 0 && inning >= OP_IBB.inning && Math.abs(behind) <= OP_IBB.close && !bases[0] && (bases[1] || bases[2]) && !batter.pitch) {
+        const gap = batValue(batter) - batValue(off.lineup[off.idx].player);
+        ibb = gap >= OP_IBB.gain && rng.chance(clampP(OP_IBB.base * rateOf(def, 'ibb') * Math.min(1.5, gap / OP_IBB.full)));
+        if (ibb) count(def, 'ibb', false);
+      }
 
       // 送りバント
+      const moreBunt = Math.max(0, level5(off, 'bunt') - OP_NORMAL);
       const close = Math.abs(off.runs - def.runs) <= 2;
       const buntSituation = outs === 0 && (bases[0] || bases[1]) && !bases[2] && close;
       const pitcherBunt = slot.pos === 'P' && outs < 2 && (bases[0] || bases[1]) && !bases[2];
       let buntP = 0;
-      if (pitcherBunt) buntP = BUNT.pitcher;
-      else if (buntSituation && be.power <= BUNT.maxPower) {
+      const buntLimit = BUNT.maxPower + moreBunt * OP_BUNT.maxPowerPerLevel;
+      if (ibb || rateOf(off, 'bunt') === 0) buntP = 0;
+      else if (pitcherBunt) buntP = BUNT.pitcher;
+      else if (buntSituation && slot.pos !== 'PH' && be.power <= buntLimit) {
         const t = off.gt.tactics.offense;
         buntP = t === 'small' ? BUNT.smallTactic : t === 'slugging' ? BUNT.normal * 0.2 : BUNT.normal;
+        buntP = Math.min(OP_BUNT.max, buntP * rateOf(off, 'bunt') * Math.max(OP_BUNT.range[0], Math.min(OP_BUNT.range[1], (buntLimit - be.power) / OP_BUNT.weak)));
       }
       if (buntP > 0 && rng.chance(buntP)) {
         pl.pitches += PITCHES.bunt;
-        if (rng.chance(BUNT.success)) {
+        const made = rng.chance(BUNT.success);
+        count(off, 'bunt', made);
+        if (made) {
           bl.sh++;
           addOut();
           if (bases[1]) { bases[2] = bases[1]; bases[1] = null; }
@@ -358,9 +461,14 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
         continue;
       }
 
-      const res = resolvePA(rng, be, pitcherEff(def, level), def.defense, park);
+      // エンドラン：一塁走者が走り、打者はどんな球でも打ちにいく
+      const r0 = bases[0];
+      const hnr = !!r0 && !bases[1] && !bases[2] && outs < 2 && slot.pos !== 'P' && be.contact >= OP_HNR.contact && speedOf(r0.player) - posDrop(r0.player, r0.line.pos) >= OP_HNR.speed
+        && Math.abs(behind) <= OP_HNR.close && rateOf(off, 'hnr') > 0 && rng.chance(OP_HNR.base * rateOf(off, 'hnr'));
+      if (hnr) be.power += OP_HNR.power;
+      const res = ibb ? 'BB' : resolvePA(rng, be, pitcherEff(def, level), def.defense, park);
       const pc = res === 'K' ? PITCHES.K : res === 'BB' ? PITCHES.BB : res === 'HBP' ? PITCHES.HBP : PITCHES.inPlay;
-      pl.pitches += Math.max(1, Math.round(rng.normal(pc, PITCHES.sd)));
+      if (!ibb) pl.pitches += Math.max(1, Math.round(rng.normal(pc, PITCHES.sd)));
       const spdAdj = (r: Runner) => (speedOf(r.player) - posDrop(r.player, r.line.pos) - PIVOT) * ADVANCE.perSpeed;
       const twoOut = outs === 2 ? 0.15 : 0;
 
@@ -393,7 +501,7 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
             else bases[2] = r2;
           }
           if (r1) {
-            if (!bases[2] && rng.chance(clampP(ADVANCE.singleFirstToThird + spdAdj(r1) + twoOut))) bases[2] = r1;
+            if (!bases[2] && rng.chance(clampP(ADVANCE.singleFirstToThird + spdAdj(r1) + twoOut + (hnr ? OP_HNR.advance : 0)))) bases[2] = r1;
             else bases[1] = r1;
           }
           break;
@@ -405,7 +513,7 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
           if (r3) score(off, def, offIdx, r3, bl);
           if (r2) score(off, def, offIdx, r2, bl);
           if (r1) {
-            if (rng.chance(clampP(ADVANCE.doubleFirstScores + spdAdj(r1) + twoOut))) score(off, def, offIdx, r1, bl);
+            if (rng.chance(clampP(ADVANCE.doubleFirstScores + spdAdj(r1) + twoOut + (hnr ? OP_HNR.advance : 0)))) score(off, def, offIdx, r1, bl);
             else bases[2] = r1;
           }
           break;
@@ -440,7 +548,7 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
           const ground = rng.chance(clampP(IN_PLAY.groundBase + IN_PLAY.groundPerPower * (be.power - PIVOT)));
           if (ground) {
             const dpP = clampP(IN_PLAY.doublePlay + IN_PLAY.doublePlayPerSpeed * (be.speed - (be.drop ?? 0) - PIVOT) + IN_PLAY.doublePlayPerDefense * (def.defense - PIVOT));
-            if (bases[0] && outs < 2 && rng.chance(dpP)) {
+            if (bases[0] && outs < 2 && !hnr && rng.chance(dpP)) {
               what = 'GDP';
               bl.gidp++;
               bases[0] = null;
@@ -478,7 +586,20 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
           break;
         }
       }
-      note(what, batter);
+      if (asPh) count(off, 'ph', res === 'S' || res === 'D' || res === 'T' || res === 'HR', bl.ab);
+      note(what, batter, ibb ? { ibb } : hnr ? { hnr } : undefined);
+      if (hnr) {
+        // 三振なら、走っていた走者は二塁で刺されやすい
+        let kept = what !== 'GDP';
+        if (what === 'K' && outs < 3 && bases[0] === r0) {
+          const spd = speedOf(r0!.player) - posDrop(r0!.player, r0!.line.pos);
+          kept = rng.chance(clampP(STEAL.successBase + OP_HNR.caught + (spd - PIVOT) * STEAL.successPerSpeed + (def.catcherDefense - PIVOT) * STEAL.successPerCatcher));
+          bases[0] = null;
+          if (kept) { bases[1] = r0; r0!.line.sb++; note('SB', r0!.player); }
+          else { r0!.line.cs++; addOut(); note('CS', r0!.player); }
+        } else if (what === 'K' || what === 'FO') kept = false;
+        count(off, 'hnr', kept);
+      }
       if (walkoff()) return;
     }
   };
@@ -498,6 +619,9 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
     }
     inning++;
   }
+
+  // 代走の成功：代わった走者がかえった数
+  for (const s of sides) if (s.ops.pr) s.ops.pr.ok = s.batLines.filter((b) => b.sub === 'pr' && b.r > 0).length;
 
   // ---- 勝敗・セーブ・ホールド ----
   for (const [i, s] of sides.entries()) {
@@ -546,6 +670,7 @@ export function simulateGame(rng: Rng, away: GameTeam, home: GameTeam, opts: Gam
     dh: opts.dh,
     winReasons: [],
     loseReasons: [],
+    ops: [sides[0].ops, sides[1].ops],
   };
   if (plays) result.plays = plays;
   const sm = makeSummary(result, away, home);

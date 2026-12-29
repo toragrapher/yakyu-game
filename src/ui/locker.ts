@@ -23,6 +23,7 @@ import { swallowClick } from './longPress';
 import { showPlayer } from './playerPage';
 import { FIT } from '../config/balance';
 import { OFFENSE_NAME, PITCHING_NAME } from '../config/tactics';
+import { bindOps, opsCard } from './opsCard';
 import { fitMark, headCard } from './headCoach';
 import { fitAt, roleFit } from '../core/sim/lineup';
 import { promoteClosed } from '../core/ikusei';
@@ -162,7 +163,7 @@ export function renderLocker(el: HTMLElement): void {
       <p class="muted small">打て打て：長打の高い選手が力を発揮。機動力重視：盗塁が増え、走塁の高い選手が力を発揮。スモール：送りバントが増え、巧打の高い選手が力を発揮。守り勝つ：チームの守備が上がる。</p>
       <label>継投の方針<br><select id="pit" class="wide">${PITCHING.map(([v, l]) => `<option value="${v}" ${v === st.tactics.pitching ? 'selected' : ''}>${l}${fitMark(w, v)}</option>`).join('')}</select></label>
       <p class="muted small">方針はすぐに反映されます（確定は不要です）。</p>
-    </div>`;
+    </div>${opsCard(w, st.tactics)}`;
   } else if (tab === 'fielders') {
     const bench = order.sort(benchOf(w, L).map(pp));
     const subs = lineupSubs(w, L);
@@ -173,7 +174,7 @@ export function renderLocker(el: HTMLElement): void {
         ${subs.length ? `<div class="small muted lk-subs">${subs.map((x) => `${esc(shortName(x.out, mates))}${x.out.injury ? '（けが）' : '（二軍）'}の代わりに<b>${esc(shortName(x.inn, mates))}</b>`).join('<br>')}<br>戻ってきたら、元の打順に戻ります</div>` : ''}
         ${L.lineup.map((x, i) => {
           const q = x.playerId != null ? pp(x.playerId) : null;
-          const sel = `<span class="lk-order">${i + 1}</span><select class="lk-pos ${q && x.pos && x.pos !== 'DH' && x.pos !== 'P' && x.pos !== 'PH' ? misfitCls(fitAt(q, x.pos)) : ''}" data-pos="${i}">${POS_OPTIONS.map(([v, l]) => `<option value="${v}" ${v === x.pos ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+          const sel = `<span class="lk-order">${i + 1}</span><select class="lk-pos ${q && x.pos && x.pos !== 'DH' && x.pos !== 'P' && x.pos !== 'PH' && x.pos !== 'PR' ? misfitCls(fitAt(q, x.pos)) : ''}" data-pos="${i}">${POS_OPTIONS.map(([v, l]) => `<option value="${v}" ${v === x.pos ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
           return x.playerId != null ? card(pp(x.playerId), `lineup:${i}`, sel) : emptySlot(`lineup:${i}`, `${i + 1}番 空き`);
         }).join('')}
         <div class="lk-head">控え（${bench.length}人）</div>
@@ -254,6 +255,7 @@ export function renderLocker(el: HTMLElement): void {
   // ---- 操作 ----
   const after = () => app.refresh();
   el.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab as typeof tab; selected = null; message = ''; after(); }));
+  bindOps(el, w.season.settings[w.userTeamId].tactics);
   el.querySelector('#off')?.addEventListener('change', (e) => { st.tactics.offense = (e.target as HTMLSelectElement).value as OffenseTactic; after(); });
   el.querySelector('#pit')?.addEventListener('change', (e) => { st.tactics.pitching = (e.target as HTMLSelectElement).value as PitchingTactic; after(); });
   el.querySelector('#auto-roster')?.addEventListener('change', (e) => { st.autoRoster = (e.target as HTMLInputElement).checked; after(); });

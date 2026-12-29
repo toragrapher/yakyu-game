@@ -102,10 +102,10 @@ export const STEAL = {
 /** 送りバント */
 export const BUNT = {
   success: 0.85,
-  smallTactic: 0.55, // スモールのとき、条件を満たした打席で送る確率
-  normal: 0.15,
+  smallTactic: 0.8, // スモールのとき、条件を満たした打席で送る確率
+  normal: 0.55,
   pitcher: 0.85, // 投手の打席
-  maxPower: 55, // 長打がこれ以下の打者だけが送る（投手を除く）
+  maxPower: 64, // 長打がこれ以下の打者だけが送る（投手を除く）
 };
 
 /** 凡打の内訳と進塁 */

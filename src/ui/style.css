@@ -128,6 +128,11 @@ details summary { cursor: pointer; padding: 4px 0; }
 .ps-team .grow { flex: 1; min-width: 0; }
 .ps-wins { font-size: 20px; min-width: 1.2em; text-align: right; }
 .ct-acts { display: flex; width: 100%; justify-content: flex-end; align-items: center; gap: 6px; }
+.bx-sub td.tl { padding-left: 16px; color: var(--muted); }
+.op-row { padding: 10px 0 4px; border-top: 1px solid var(--line); }
+.op-row p { margin: 4px 0; }
+.op-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.op-seg button { padding-left: 2px; padding-right: 2px; font-size: 13px; white-space: nowrap; }
 .ps-marks span { margin-right: 4px; font-size: 16px; font-weight: 900; }
 .ps-marks .m-W { color: var(--gold); }
 .ps-marks .m-L { color: #a9d6ff; }
