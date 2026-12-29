@@ -41,22 +41,24 @@ function label(cls: string, text: string, x: number, y: number, size: number, ra
   return `<g class="${cls}"><rect x="${(cx - w / 2).toFixed(1)}" y="${(cy - h / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${h}"/><text x="${cx.toFixed(1)}" y="${(cy + size * 0.36).toFixed(1)}">${text}</text></g>`;
 }
 
-function ballSvg(b: Ball): string {
-  // フライは高く、ライナーは少し上がり、ゴロは途中で1回はずむ
-  const arc = (x0: number, y0: number, x1: number, y1: number, lift: number) =>
+function ballSvg(b: Ball, ms: number): string {
+  // フライは高く、ライナーは少し上がる。ゴロは低く飛んで1回小さくはずみ、残りは地面を転がる
+  const at = (k: number) => [Math.round(HOME.x + (b.x - HOME.x) * k), Math.round(HOME.y + (b.y - HOME.y) * k)] as const;
+  const arc = ([x0, y0]: readonly [number, number], [x1, y1]: readonly [number, number], lift: number) =>
     `Q${((x0 + x1) / 2).toFixed(1)} ${Math.max(-20, (y0 + y1) / 2 - lift).toFixed(1)} ${x1} ${y1}`;
   let d = `M${HOME.x} ${HOME.y} `;
   let bounce = '';
   if (b.path === 'ground') {
     // 短いゴロ（バントなど）ほど、小さくはずむ
-    const hop = Math.min(56, Math.hypot(b.x - HOME.x, b.y - HOME.y) * 0.7);
-    const bx = Math.round(HOME.x + (b.x - HOME.x) * 0.45);
-    const by = Math.round(HOME.y + (b.y - HOME.y) * 0.45);
-    bounce = `<ellipse class="fd-bounce" cx="${bx}" cy="${by}" rx="6" ry="3"/>`;
-    d += `${arc(HOME.x, HOME.y, bx, by, hop * 0.15)} ${arc(bx, by, b.x, b.y, hop)}`;
-  } else d += arc(HOME.x, HOME.y, b.x, b.y, b.path === 'fly' ? 70 : 22);
+    const hop = Math.min(18, Math.hypot(b.x - HOME.x, b.y - HOME.y) * 0.25);
+    const [p1, p2] = [at(0.34), at(0.66)];
+    d += `${arc(at(0), p1, hop * 0.3)} ${arc(p1, p2, hop)} L${b.x} ${b.y}`;
+    bounce = `<ellipse class="fd-bounce" cx="${p1[0]}" cy="${p1[1]}" rx="5" ry="2.5"/>`;
+  } else d += arc(at(0), at(1), b.path === 'fly' ? 70 : 22);
   const end = b.result === 'out' ? `<path d="M${b.x - 5} ${b.y - 5} l10 10 M${b.x + 5} ${b.y - 5} l-10 10"/>` : `<circle cx="${b.x}" cy="${b.y}" r="${b.result === 'hr' ? 8 : 6}"/>`;
-  return `<path class="fd-shadow" d="M${HOME.x} ${HOME.y} L${b.x} ${b.y}"/>${bounce}<path class="fd-ball" pathLength="1" d="${d}"/><g class="fd-end">${end}</g>`;
+  // 動くボール（線の先頭と同じ速さ）。落ちたら、結果の印に替わる
+  const move = ms > 0 ? `<circle class="fd-move" r="5"><animateMotion dur="${ms}ms" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines="0 0 .58 1" path="${d}"/></circle>` : '';
+  return `<path class="fd-shadow" d="M${HOME.x} ${HOME.y} L${b.x} ${b.y}"/>${bounce}<path class="fd-ball" pathLength="1" d="${d}"/>${move}<g class="fd-end">${end}</g>`;
 }
 
 /** 走者の説明（読み上げ用） */
@@ -82,8 +84,8 @@ function scoreSvg(e: PlayEvent, s: Scoring, ball: Ball | null): string {
 }
 
 /** そのプレーの後のグラウンド。index は、試合の何番目のプレーか（文と同じ方向に飛ばすため）。name は、画面用に変換した名前を返す。scoring は、得点が入ったときだけ渡す。
- * before は、そのプレーの前の塁。打球が落ちるまでは前の走者を見せ、落ちてから今の走者に変える */
-export function fieldSvg(e: PlayEvent, index: number, name: (id: number) => string, scoring?: Scoring, before: PlayEvent['bases'] = e.bases): string {
+ * before は、そのプレーの前の塁。打球が落ちるまでは前の走者を見せ、落ちてから今の走者に変える。ms は打球が落ちるまでの時間 */
+export function fieldSvg(e: PlayEvent, index: number, name: (id: number) => string, scoring?: Scoring, before: PlayEvent['bases'] = e.bases, ms = 400): string {
   const ball = ballOf(e, index);
   const call = CALL[e.kind];
   // 得点が入ったプレーは、本塁打と同じ赤にする（印の形は、ヒットの丸・アウトの×のまま）
@@ -101,5 +103,5 @@ export function fieldSvg(e: PlayEvent, index: number, name: (id: number) => stri
   // 結果の文字：打球なら落ちた所の上（上に余裕がなければ下）、三振や四死球は本塁の前、盗塁は二塁の下
   const at = ball ? { x: ball.x, y: ball.y < 44 ? ball.y + 22 : ball.y - 20 } : e.kind === 'SB' || e.kind === 'CS' ? { x: 180, y: 166 } : { x: 180, y: 212 };
   return `<svg viewBox="0 0 ${FIELD.w} ${FIELD.h}" role="img" aria-label="グラウンド。${runnersText(e)}${call ? `。${call}` : ''}${scoring ? `。${scoring.runs}点、${e.score[0]}対${e.score[1]}` : ''}">${GROUND}${bases}
-    <g class="${cls}">${ball ? ballSvg(ball) : ''}</g>${names}${call ? `<g class="${cls}">${label('fd-call fd-end', call, at.x, at.y, 14)}</g>` : ''}${scoring ? scoreSvg(e, scoring, ball) : ''}</svg>`;
+    <g class="${cls}">${ball ? ballSvg(ball, ms) : ''}</g>${names}${call ? `<g class="${cls}">${label('fd-call fd-end', call, at.x, at.y, 14)}</g>` : ''}${scoring ? scoreSvg(e, scoring, ball) : ''}</svg>`;
 }

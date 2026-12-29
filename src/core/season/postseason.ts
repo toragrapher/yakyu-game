@@ -4,7 +4,7 @@ import { payMonthlySalary } from '../finance';
 import { LEAGUE_NAMES } from '../../config/league';
 import {
   BRACKETS, CHAMPIONSHIP, DAYS_BEFORE_POSTSEASON, DAYS_BETWEEN_STAGES, EARLY_STAGE,
-  FINAL_STAGE_ADVANTAGE, FINAL_STAGE_PLAIN, POSTSEASON_NAMES, ROUNDS, type SeedRef,
+  FINAL_STAGE_ADVANTAGE, FINAL_STAGE_PLAIN, POSTSEASON_NAMES, ROUNDS, TRAVEL_DAYS, type SeedRef,
 } from '../../config/postseason';
 import { fullName } from '../labels';
 import { Rng } from '../rng';
@@ -137,6 +137,12 @@ export function activeSeries(w: World): Series[] {
   return w.season.postseason?.series.filter((x) => x.winnerId == null) ?? [];
 }
 
+/** リーグ内の段階：残りを全部落としても勝ち抜ける側（勝ち数が並べば上位の勝ち抜け）。まだ決まらなければ null */
+export function clinched(sr: Series): 0 | 1 | null {
+  const left = Math.max(0, sr.maxGames - sr.games.length);
+  return sr.wins[0] >= sr.wins[1] + left ? 0 : sr.wins[1] > sr.wins[0] + left ? 1 : null;
+}
+
 /** シリーズの勝敗が決まったか確かめ、決まれば勝者を記録する */
 function settle(sr: Series): void {
   if (sr.wins[0] >= sr.winsNeeded) sr.winnerId = sr.teams[0];
@@ -144,6 +150,9 @@ function settle(sr: Series): void {
   else if (sr.round) {
     // 地区制の年：引き分けがあれば、決着がつくまで続ける
     if (sr.games.length >= CHAMPIONSHIP_HARD_LIMIT) sr.winnerId = sr.wins[1] > sr.wins[0] ? sr.teams[1] : sr.teams[0];
+  } else if (sr.key !== 'C' && clinched(sr) != null) {
+    // 残りの試合がどうなっても勝ち抜けが変わらなければ、そこで終える
+    sr.winnerId = sr.teams[clinched(sr)!];
   } else if (sr.games.length >= sr.maxGames) {
     // リーグ内：決着がつかなければ上位の球団が勝ち抜け。優勝決定シリーズは決まるまで続ける
     if (sr.key !== 'C' || sr.games.length >= CHAMPIONSHIP_HARD_LIMIT) sr.winnerId = sr.wins[1] > sr.wins[0] ? sr.teams[1] : sr.teams[0];
@@ -209,12 +218,18 @@ export function advancePostseasonDay(w: World): PostDayOutcome | null {
     sr.games.push({ date, awayId: away.id, homeId: home.id, score: r.score, winnerId, win: nm(r.win), loss: nm(r.loss), save: nm(r.save), summary: summaryFor(r, w.userTeamId) });
     if (away.id === w.userTeamId || home.id === w.userTeamId) userGame = { result: r, away: ga, home: gh, seriesName: sr.name };
     settle(sr);
+    // 次の試合で球場が替わるなら、移動日を空ける
+    const move = sr.winnerId == null && seriesHome(sr, gameNo + 1) !== homeIdx ? TRAVEL_DAYS : 0;
+    sr.startDate = addDays(date, 1 + move);
     if (sr.winnerId != null) onSeriesEnd(w, sr, date);
   }
   // その日に試合がなかった空の日でも、日付は進んでいる
   w.rngState = rng.state;
   return { date, userGame };
 }
+
+/** 引き分けがあれば「1分」 */
+const ties = (sr: Series) => { const n = sr.games.filter((g) => g.winnerId == null).length; return n ? `${n}分` : ''; };
 
 function onSeriesEnd(w: World, sr: Series, date: string): void {
   const ps = w.season.postseason!;
@@ -223,7 +238,7 @@ function onSeriesEnd(w: World, sr: Series, date: string): void {
   rivalSeries(w, sr.teams[0], sr.teams[1], winner, sr.key === 'C', sr.name, date);
   if (sr.teams.includes(w.userTeamId)) {
     const mine = sr.teams.indexOf(w.userTeamId);
-    const rec = `${sr.wins[mine]}勝${sr.wins[1 - mine]}敗${sr.advantage && mine === 0 ? '（アドバンテージ1勝を含む）' : ''}`;
+    const rec = `${sr.wins[mine]}勝${sr.wins[1 - mine]}敗${ties(sr)}${sr.advantage && mine === 0 ? '（アドバンテージ1勝を含む）' : ''}`;
     w.season.news.unshift({ date, text: winner === w.userTeamId ? `${sr.name}を勝ち抜きました（${rec}）` : `${sr.name}で${name(winner)}に敗れました（${rec}）` });
   }
   const next = addDays(date, 1 + DAYS_BETWEEN_STAGES);

@@ -1,5 +1,5 @@
 // これから1週間の自球団の日程（試合のない日は移動日。オールスターの日はオールスター）
-import { CHAMPIONSHIP_HOME_PATTERN, ROUNDS } from '../../config/postseason';
+import { CHAMPIONSHIP_HOME_PATTERN, ROUNDS, TRAVEL_DAYS } from '../../config/postseason';
 import { addDays } from './dates';
 import type { Series, World } from './types';
 
@@ -46,10 +46,13 @@ export function postWeek(w: World, sr: Series & { startDate?: string }, days = 7
   const from = addDays(ps.date, 1);
   const out: WeekDay[] = [];
   let no = sr.games.length;
+  // 次の試合をしてよい日（球場が替わるときは、移動日を空ける）
+  let open = sr.startDate ?? from;
   for (let i = 0; i < days && no < limit; i++) {
     const date = addDays(from, i);
-    if (sr.startDate && date < sr.startDate) { out.push({ date, kind: 'move' }); continue; }
+    if (date < open) { out.push({ date, kind: 'move' }); continue; }
     out.push({ date, kind: 'game', home: seriesHome(sr, no) === me, opponent: sr.teams[1 - me], no: no + 1, maybe: no - sr.games.length >= need });
+    if (seriesHome(sr, no + 1) !== seriesHome(sr, no)) open = addDays(date, 1 + TRAVEL_DAYS);
     no++;
   }
   return out;

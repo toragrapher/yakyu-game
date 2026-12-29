@@ -23,6 +23,8 @@ export const CHAMPIONSHIP_HOME_PATTERN = [0, 0, 1, 1, 1, 0, 0, 0];
 
 /** レギュラーシーズン終了から、ポストシーズン開始までの日数 */
 export const DAYS_BEFORE_POSTSEASON = 3;
+/** シリーズの途中で球場が替わるときに空ける、移動日の日数（MLBと同じ。2-3-2なら第2戦と第5戦の後） */
+export const TRAVEL_DAYS = 1;
 /** ステージの間の休み */
 export const DAYS_BETWEEN_STAGES = 1;
 

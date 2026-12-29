@@ -11,6 +11,8 @@ import { gameNames } from './gameView';
 
 const SPEEDS = [['slow', 'ゆっくり', 1500], ['mid', '普通', 750], ['fast', '速い', 280]] as const;
 type SpeedKey = (typeof SPEEDS)[number][0];
+/** 最後の打者の結果を見せる、いちばん短い時間（ミリ秒） */
+const LAST_WAIT = 1400;
 const SPEED_KEY = 'yakyu-live-speed';
 
 /** 選んだ速さは、この端末に覚えておく */
@@ -69,6 +71,7 @@ export function showLiveGame(g: LiveGame): void {
   let at = -1;
   /** 1プレーずつ見て、今の場面に来たか（「結果まで」などで飛ばしていないか） */
   let stepped = true;
+  let finished = false;
   let paused = false;
   let timer = 0;
   let boardTimer = 0;
@@ -99,14 +102,14 @@ export function showLiveGame(g: LiveGame): void {
     const i = Math.max(0, at);
     const e = plays[i];
     const scoring = scoringOf(i);
-    // 試合が終わったら図はしまう。ただし、サヨナラの場面は見せる
-    const field = at < plays.length - 1 || (stepped && scoring != null);
+    // 最後の打者の結果も見せる（「結果まで」で飛ばしたときは出さない）
+    const field = at < plays.length - 1 || stepped;
     // 打球が落ちるまで（d ミリ秒）は、塁・アウト・点を前のままにしておき、落ちてから変える
     const before = field && i > 0 && texts[i].type === 'play' ? plays[i - 1] : e;
     const d = calm ? 0 : Math.min(600, SPEEDS.find(([k]) => k === speed)![2] * 0.6);
     const wait = before !== e && d > 0;
     board.innerHTML = `<div id="lv-table">${tableHtml(wait ? i - 1 : i)}</div>
-      ${!field ? '' : `<div class="lv-field" style="--d:${d}ms">${fieldSvg(e, i, name, scoring, before.bases)}
+      ${!field ? '' : `<div class="lv-field" style="--d:${d}ms">${fieldSvg(e, i, name, scoring, before.bases, d)}
         <div class="lv-count"><b>${e.inning}回${e.half === 0 ? '表' : '裏'}</b><span id="lv-outs">${outsHtml(wait ? before.outs : e.outs)}</span></div>
         <div class="lv-key"><span class="hit">●ヒット</span><span class="out">✕アウト</span><span class="run">赤＝得点</span></div>
         <div class="lv-who pit"><span class="bc-k">投手</span>${name(e.pitcher)}</div><div class="lv-who bat"><span class="bc-k">打者</span>${name(e.player)}</div></div>`}`;
@@ -133,7 +136,13 @@ export function showLiveGame(g: LiveGame): void {
   };
 
   const finish = () => {
+    if (finished) return;
+    finished = true;
     clearTimeout(timer);
+    clearTimeout(boardTimer);
+    board.querySelector('#lv-table')!.innerHTML = tableHtml(plays.length - 1);
+    // 試合が終わったら図はしまう。ただし、サヨナラの場面は残す
+    if (!(stepped && scoringOf(plays.length - 1))) board.querySelector('.lv-field')?.remove();
     bgmAfterGame();
     const r = g.result;
     const mine = r.awayId === g.userTeamId ? 0 : 1;
@@ -159,15 +168,21 @@ export function showLiveGame(g: LiveGame): void {
     at = end;
     logEl.insertAdjacentHTML('afterbegin', html);
     drawBoard();
-    if (at >= plays.length - 1) finish();
+  };
+  /** 残りを飛ばして、結果を出す */
+  const skipAll = () => {
+    if (at < plays.length - 1) { go(plays.length - 1); stepped = false; drawBoard(); }
+    finish();
   };
 
   const schedule = () => {
     clearTimeout(timer);
-    if (paused || at >= plays.length - 1) return;
+    if (paused || finished) return;
     const base = SPEEDS.find(([k]) => k === speed)![2];
     // 得点の場面は、少し長く見せる
     const wait = at >= 0 && texts[at].level >= 2 ? base * 2.2 : base;
+    // 最後の打者は、打球が落ちて結果を見られるまで待ってから、試合終了を出す
+    if (at >= plays.length - 1) { timer = window.setTimeout(finish, Math.max(LAST_WAIT, wait * 1.5)); return; }
     timer = window.setTimeout(() => { go(at + 1); schedule(); }, wait);
   };
 
@@ -183,10 +198,11 @@ export function showLiveGame(g: LiveGame): void {
     ctl.querySelector('#lv-pause')!.addEventListener('click', () => { paused = !paused; drawCtl(); schedule(); });
     ctl.querySelector('#lv-next')!.addEventListener('click', () => {
       const n = plays.findIndex((e, i) => i > at && e.kind === 'half');
-      go(n < 0 ? plays.length - 1 : n);
+      if (n < 0) return skipAll();
+      go(n);
       schedule();
     });
-    ctl.querySelector('#lv-skip')!.addEventListener('click', () => go(plays.length - 1));
+    ctl.querySelector('#lv-skip')!.addEventListener('click', skipAll);
   };
 
   drawCtl();
