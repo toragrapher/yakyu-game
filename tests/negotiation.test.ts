@@ -128,7 +128,8 @@ describe('契約', () => {
     p.salary = 12340;
     p.deal = { until: 2028 };
     closeYear(w);
-    expect(w.offseason!.contracts[p.id]).toBeUndefined();
+    // 来年で切れる契約なので、延長を提案できるだけ（契約更改はない）
+    expect(w.offseason!.contracts[p.id].status).toBe('option');
     expect(w.offseason!.faInfo![p.id]).toBeUndefined();
     expect(p.salary).toBe(12340);
     expect(dealLeft(w, p)).toBe(1);

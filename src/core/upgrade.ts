@@ -53,6 +53,9 @@ export function upgradeWorld(w: World): World {
     refreshForeignPool(w, rng);
     w.rngState = rng.state;
   }
+  // FAの決まりが変わる前のセーブ：複数年契約で備えられるよう、契約更改を1回はさんでから始める
+  const o = w.offseason;
+  w.faFrom ??= !o || o.firstYear ? w.season.year + 1 : o.phase === 'contracts' ? o.year + 1 : o.year + 2;
   // 育成の年数を数え始める前のセーブ：育成で入団した選手は入団の次の年から、ほかは今の年から数える
   const now = w.offseason ? w.offseason.year + 1 : w.season.year;
   for (const p of w.players) if (p.contract === 'ikusei' && p.ikuseiFrom == null && p.teamId != null) {

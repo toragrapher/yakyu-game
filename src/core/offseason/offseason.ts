@@ -28,7 +28,7 @@ import { isRecentPick, lockedReason, noteEarlyCut } from '../keep';
 import { LINEUP_KEEP_MIN, ROSTER_LIMIT } from '../../config/league';
 import { phaseFrom, phaseTo } from '../calendar';
 import { advanceDraft, beginRound1, ensureDraftCandidates, submitRound1, todayOf } from '../draft';
-import { dropTalks, processTalks, termsProblem } from '../negotiation';
+import { dropTalks, processTalks, sendBulk, termsProblem } from '../negotiation';
 import { addDays } from '../season/dates';
 import { generatePlayer } from '../generate/player';
 import { fullName } from '../labels';
@@ -51,7 +51,7 @@ import { buyout, setDeal } from '../deal';
 import { availableFunds, pay, settleYear, OFF_SEASON } from '../finance';
 import { aiDropsForeigner, aiForeignOffseason, aiForeignWeekly, refreshForeignPool } from '../foreign';
 import { offseasonTradeOffers, tradeValue } from '../trade';
-import { addFaDays, faPending, openFa, receiveCompensation, recordFaInfo, resolveFa, submitProtect, weeklyFa } from '../fa';
+import { addFaDays, allGoToFa, faPending, unoffered, openFa, receiveCompensation, recordFaInfo, resolveFa, submitProtect, weeklyFa } from '../fa';
 import { activeChoices, advanceActive, openActiveDraft, pickActive, voteActive } from '../activeDraft';
 import { reportAbilityChanges, snapshotAbilities } from '../abilityNews';
 import { aiCutPayroll, aiInvest, startAiYear, worthKeeping } from '../aiClub';
@@ -64,6 +64,7 @@ import { offer } from './contract';
 import { fanPenalty, yearEndFans } from '../gate';
 import { hasDivisions, qualifiers } from '../season/divisions';
 import { runAutumn } from '../autumn';
+import { aiMultiYear, extendable } from '../multiYear';
 import { closeReturnees, openAsks, openOverseas, returneeOf, yearOverseas } from '../overseas';
 
 function withRng<T>(w: World, fn: (rng: Rng) => T): T {
@@ -157,18 +158,31 @@ export function closeYear(w: World): OffseasonState {
 
   // 契約更改：自球団は交渉、AI球団は希望額で合意
   const contracts: OffseasonState['contracts'] = {};
+  const all = allGoToFa(w, s.year);
   for (const t of w.teams) {
     for (const p of active(w, t.id)) {
-      if (draftees.has(p.id) || p.contract !== 'roster' || p.deal) continue;
+      if (draftees.has(p.id) || p.contract !== 'roster') continue;
+      const mine = t.id === w.userTeamId;
+      if (p.deal) {
+        // 契約の途中：来年で切れてFA権を持つ選手とは、延長の話ができる
+        if (!extendable(p, s.year + 1)) continue;
+        const wish = Math.max(p.salary, computeWish(w, p));
+        if (mine) contracts[p.id] = { playerId: p.id, current: p.salary, wish, refused: 0, status: 'option', salary: null };
+        else withRng(w, (rng) => aiMultiYear(w, rng, p, wish, s.year + 1));
+        continue;
+      }
       const wish = computeWish(w, p, !!faInfo[p.id]);
-      if (t.id === w.userTeamId) contracts[p.id] = { playerId: p.id, current: p.salary, wish, refused: 0, status: 'pending', salary: null };
-      else p.salary = wish;
+      // FA権を持つ選手は、契約更改をせずにFA交渉へ進む
+      if (mine) contracts[p.id] = { playerId: p.id, current: p.salary, wish, refused: 0, ...(all && faInfo[p.id] ? { status: 'left', auto: true } : { status: 'pending' }), salary: null };
+      else if (faInfo[p.id] || !withRng(w, (rng) => aiMultiYear(w, rng, p, wish, s.year + 1))) p.salary = wish;
     }
   }
   if (w.trade) w.trade = { offers: [], refused: {}, moved: [] };
   w.talks = {};
   w.offseason = { year: s.year, phase: 'contracts', date: later(addDays(s.postseason.date, 1), phaseFrom({ year: s.year }, 'contracts')), awards, retired, contracts, released: [], growth, faInfo };
   noteIkuseiLimit(w, w.offseason.date!);
+  const goers = Object.values(contracts).filter((c) => c.auto).map((c) => fullName(w.players.find((p) => p.id === c.playerId)!));
+  if (goers.length) s.news.unshift({ date: w.offseason.date!, text: `【FA】FA権を持つ${goers.join('、')}が、FA交渉に進みます（11月15日から）` });
   withRng(w, (rng) => {
     refreshCoachPool(w, rng);
     // 今年引退した選手も、この冬からコーチの候補に出る
@@ -374,7 +388,10 @@ export function finishActive(w: World): string | null {
 /** FAをおまかせで終える：条件を出しているものはそのまま回答を受け、補償は金銭だけ、プロテクトは自動 */
 export function autoFa(w: World): void {
   const fa = w.offseason!.fa!;
-  if (fa.phase === 'bid') answerFa(w);
+  if (fa.phase === 'bid') {
+    withRng(w, (rng) => sendBulk(w, rng, unoffered(w), 0, false, true));
+    answerFa(w);
+  }
   for (const d of fa.due.filter((x) => x.from === w.userTeamId)) receiveCompensation(w, d.playerId, null);
   if (fa.due.length) submitProtect(w);
   finishFa(w);
@@ -633,17 +650,18 @@ export function makeOffer(w: World, playerId: number, amount: number, extra?: Om
   const off = w.offseason;
   if (!off || off.phase !== 'contracts') return { error: '今は契約更改の時期ではありません' };
   const talk = off.contracts[playerId];
-  if (!talk || talk.status !== 'pending') return { error: 'この選手との交渉は終わっています' };
+  if (!talk || (talk.status !== 'pending' && talk.status !== 'option')) return { error: 'この選手との交渉は終わっています' };
+  if (talk.status === 'option' && !(extra && extra.years > 1)) return { error: '延長は、2年以上の契約で提案してください' };
   const raise = amount - talk.current;
   if (raise > 0 && raise > availableFunds(w)) return { error: '使える資金が足りないため、増額の提示はできません（今の年俸までなら提示できます）' };
   const right = !!off.faInfo?.[playerId];
-  if (extra && right) {
+  if (extra) {
     const why = termsProblem(w, playerId, { ...extra, salary: amount });
     if (why) return { error: why };
   }
   const p = w.players.find((x) => x.id === playerId)!;
   const result = withRng(w, (rng) => offer(w, rng, talk, amount, right, extra));
-  if (result === 'agreed' && extra && right) {
+  if (result === 'agreed' && extra) {
     setDeal(w, p, extra.years, extra.firstTeam);
     setIncentive(w, p, extra.incentive, extra.years);
   }
@@ -684,7 +702,7 @@ export function bulkOffer(w: World, cut: number, withFa = false): { agreed: numb
 export function canAdvise(w: World, p: Player): boolean {
   const off = w.offseason;
   const talk = off?.contracts[p.id];
-  return off?.phase === 'contracts' && p.teamId === w.userTeamId && !p.retired && !p.foreign && p.age >= ADVISE.age && !!talk && talk.status === 'pending' && !talk.advised;
+  return off?.phase === 'contracts' && p.teamId === w.userTeamId && !p.retired && !p.foreign && p.age >= ADVISE.age && !!talk && (talk.status === 'pending' || (talk.status === 'left' && !!talk.auto)) && !talk.advised;
 }
 /** 引退の勧めを受ける見込み（0〜1）：年をとり、力が落ち、出番が少なく、球団への愛着が強いほど受ける */
 export function adviseChance(w: World, p: Player): number {

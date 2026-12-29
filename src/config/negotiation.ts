@@ -16,6 +16,10 @@ export const REPLY_NOISE = 0.03;
 export const TERM_WEIGHTS = {
   salary: 1.4, salaryMoney: 2.0,
   yearShort: 0.07, yearLong: 0.03, stability: 2,
+  /** 単年契約を強く望む選手（FA）に、2年以上を出したとき */
+  shortOnly: 0.2,
+  /** 自球団からFAになった選手：残りたい気持ち（愛着50のとき）と、愛着1ポイントごと */
+  stayBase: 0.04, stayLove: 0.002,
   promise: 0.1, promiseExtra: 0.03, play: 2,
   win: 0.3, winBig: 1.0,
   home: 0.03, homeBig: 0.12,

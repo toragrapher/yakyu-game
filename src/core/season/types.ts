@@ -383,7 +383,11 @@ export interface ContractTalk {
   /** 断られた回数 */
   refused: number;
   /** released は、交渉せずに自由契約にした選手 */
-  status: 'pending' | 'agreed' | 'left' | 'released' | 'retired';
+  /** option は、契約の延長を提案できる選手（しなくてもよい）。auto の left は、FA権を持ちFA交渉へ進む選手 */
+  status: 'pending' | 'agreed' | 'left' | 'released' | 'retired' | 'option';
+  auto?: boolean;
+  /** 延長の提案を断られた（今の契約のまま） */
+  kept?: boolean;
   /** この冬に、もう引退を勧めた */
   advised?: boolean;
   /** 合意した年俸 */
@@ -834,6 +838,8 @@ export interface World {
   talks?: Record<number, Talk>;
   /** 球団ごとの、早くに手放した新人（y はその年。指名拒否の起きやすさに効く） */
   earlyCuts?: Record<number, { y: number; id: number }[]>;
+  /** FA権を持つ全員がFA交渉に出る決まりが始まる年（この年の冬から） */
+  faFrom?: number;
   /** 一軍確約を破った日 */
   broken?: string[];
   /** トレード */

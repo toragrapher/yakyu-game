@@ -4,6 +4,9 @@ import { FA_WISH_PREMIUM } from '../../config/fa';
 import { BARGAIN, CONTRACT } from '../../config/contract';
 import { STAY_PER_YEAR, STAY_PROMISE } from '../../config/negotiation';
 import { stayLimit } from '../fa';
+import { MULTI_YEAR } from '../../config/multiYear';
+import { incentiveWorth } from '../incentive';
+import { viewChance, yearFactor } from '../multiYear';
 import { termsOnly } from '../negotiation';
 import { bargain } from '../bargain';
 import type { Rng } from '../rng';
@@ -97,21 +100,31 @@ export function acceptChance(p: Player, offer: number, wish: number, played = 1)
 /** 提示する。結果を返す（合意・保留・決裂して退団） */
 export function offer(w: World, rng: Rng, talk: ContractTalk, amount: number, faRight = false, extra?: Omit<Terms, 'salary'>): 'agreed' | 'refused' | 'left' {
   const p = w.players.find((x) => x.id === talk.playerId)!;
-  if (talk.status !== 'pending') return talk.status === 'agreed' ? 'agreed' : 'left';
+  const option = talk.status === 'option';
+  if (talk.status !== 'pending' && !option) return talk.status === 'agreed' ? 'agreed' : 'left';
   const amt = Math.max(minOffer(talk.current), round10(amount));
   // FA権を持つ選手は、希望どおりの額でも他球団の評価を聞きたがることがある
   // 複数年・契約金・一軍確約を付けると、年俸の見え方も、残ってもよいと思う確率も上がる
-  const value = extra && faRight ? talk.wish * (1 + termsOnly(w, p.id, { ...extra, salary: amt })) : amt;
   const played = usage(w, p);
+  // それ以外の選手の複数年契約は、年数に応じて求める額と比べる
+  const value = !extra ? amt : faRight ? talk.wish * (1 + termsOnly(w, p.id, { ...extra, salary: amt }))
+    : ((amt + incentiveWorth(extra.incentive)) / yearFactor(w, p, extra.years, talk.wish)) * (1 + (extra.firstTeam ? mix(MULTI_YEAR.promise, 1 - played) : 0));
   let limit = faRight ? Math.min(0.97, stayLimit(p) + (extra ? (extra.years - 1) * STAY_PER_YEAR + (extra.firstTeam ? STAY_PROMISE : 0) : 0)) : 1;
   if (faRight && limit < 0.97) limit += (0.97 - limit) * CONTRACT.noPlayStay * (1 - played);
-  if (rng.chance(Math.min(acceptChance(p, value, talk.wish, played), limit))) {
+  if (rng.chance(Math.min(acceptChance(p, value, talk.wish, played), limit) * (extra && !faRight ? viewChance(w, p, extra.years) : 1))) {
     talk.status = 'agreed';
     talk.salary = amt;
     p.salary = amt;
     // 希望より多くもらえれば愛着が上がる
     if (amt >= talk.wish) p.attachment = Math.min(100, p.attachment + CONTRACT.attachmentUp);
     return 'agreed';
+  }
+  if (option) {
+    // 延長の提案を断られても、今の契約はそのまま続く
+    talk.status = 'agreed';
+    talk.salary = talk.current;
+    talk.kept = true;
+    return 'refused';
   }
   talk.refused++;
   p.attachment = Math.max(0, p.attachment - CONTRACT.attachmentDown);

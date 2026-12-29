@@ -70,8 +70,8 @@ export function tradeBlocked(w: World, p: Player): string | null {
   if (p.proYears === 0) return '入団1年目の選手は出せません';
   const off = w.offseason;
   if (off?.phase === 'contracts' && off.contracts[p.id]?.status === 'pending') return '契約更改が終わっていません';
-  if (off?.phase === 'contracts' && off.faInfo?.[p.id]) return 'FA権を持ち、去就が決まっていません';
-  if (off?.phase === 'fa' && off.fa?.list.some((x) => x.playerId === p.id && x.status === 'open')) return 'FAを宣言しています';
+  if (off?.phase === 'contracts' && off.faInfo?.[p.id]) return 'FA権を持ち、この後のFA交渉で行き先が決まります';
+  if (off?.phase === 'fa' && off.fa?.list.some((x) => x.playerId === p.id && x.status === 'open')) return 'FA交渉の途中です';
   if (off?.phase === 'active' && off.active && off.active.phase !== 'done' && Object.values(off.active.lists).some((ids) => ids.includes(p.id))) return '現役ドラフトの対象です';
   if (w.trade?.moved.includes(p.id)) return '今年移籍してきた選手は出せません';
   return null;

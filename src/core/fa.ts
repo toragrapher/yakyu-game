@@ -18,25 +18,32 @@ import { availableFunds, pay } from './finance';
 import { noteMarket } from './freeAgents';
 import { friendScore } from './honors';
 import { fullName } from './labels';
+import { moneyLabel } from './money';
 import { overall } from './ratings';
 import { Rng } from './rng';
 import type { FaInfo, FaState, World } from './season/types';
-import { teamNeed, tradeGroup, tradeState, tradeValue } from './trade';
+import { FREE_DEPTH, FREE_FANS_GAIN, FREE_SCOUT_NOISE } from '../config/freeAgents';
+import { dataWidthFactor } from './facilities';
+import { teamNeed, TOP, tradeGroup, tradeState, tradeValue } from './trade';
 import { rosterOf, transferPlayers } from './transfer';
 import type { Player } from './types';
 
-const need = (p: Player) => (p.career === 'highSchool' ? FA_YEARS_HIGH_SCHOOL : FA_YEARS_OTHERS) * FA_DAYS_PER_YEAR;
-export const hasFaRight = (p: Player) => !p.foreign && p.contract === 'roster' && (p.faDays ?? 0) >= need(p);
+/** FA権に必要な日数 */
+export const faNeed = (p: Player) => (p.career === 'highSchool' ? FA_YEARS_HIGH_SCHOOL : FA_YEARS_OTHERS) * FA_DAYS_PER_YEAR;
+export const hasFaRight = (p: Player) => !p.foreign && p.contract === 'roster' && (p.faDays ?? 0) >= faNeed(p);
 /** 権利を得るまでの、あと何年ぶんか（画面用。小数1桁） */
-export const faYearsLeft = (p: Player) => Math.max(0, Math.ceil(((need(p) - (p.faDays ?? 0)) / FA_DAYS_PER_YEAR) * 10) / 10);
+export const faYearsLeft = (p: Player) => Math.max(0, Math.ceil(((faNeed(p) - (p.faDays ?? 0)) / FA_DAYS_PER_YEAR) * 10) / 10);
 
 /** 日数の記録がない選手（最初からいる選手・古いセーブ）は、在籍年数と力から見積もる */
 function estimate(p: Player): number {
   const years = Math.max(0, p.proYears - (p.career === 'highSchool' ? 3 : 1)) * Math.max(0, Math.min(1, (overall(p) - 52) / 16));
   const days = Math.round(years * FA_DAYS_PER_YEAR);
   // もう権利のある年数の選手は、前に行使したか残留したと考え、これから数年に分けて権利を得る
-  return days >= need(p) ? need(p) - (p.id % FA_YEARS_AGAIN) * FA_DAYS_PER_YEAR : days;
+  return days >= faNeed(p) ? faNeed(p) - (p.id % FA_YEARS_AGAIN) * FA_DAYS_PER_YEAR : days;
 }
+
+/** FA権を持つ全員がFA交渉に出る決まりが、この年の冬から始まっているか（準備の年を1年おく） */
+export const allGoToFa = (w: World, year = w.offseason?.year ?? w.season.year): boolean => w.faFrom != null && year >= w.faFrom;
 
 /** 年度を締めるとき：今年の一軍登録日数を足す（1年の上限まで） */
 export function addFaDays(w: World): void {
@@ -80,11 +87,12 @@ const userIn = (w: World) => w.teams.some((t) => t.id === w.userTeamId);
 export function openFa(w: World, rng: Rng, declared: number[]): void {
   const off = w.offseason!;
   const info = off.faInfo ?? {};
+  const all = allGoToFa(w);
   const list: FaState['list'] = declared.map((id) => ({ playerId: id, wish: off.contracts[id].wish, status: 'open', to: null, salary: null }));
   for (const [key, x] of Object.entries(info)) {
     const p = pById(w, Number(key));
-    if (!p || x.from === w.userTeamId || p.retired || p.teamId !== x.from || overall(p) < FA_MIN_OVERALL) continue;
-    if (rng.chance(FA_DECLARE + (FA_DECLARE_BY_PERSONALITY[p.personality] ?? 0))) list.push({ playerId: p.id, wish: p.salary, status: 'open', to: null, salary: null });
+    if (!p || x.from === w.userTeamId || p.retired || p.teamId !== x.from || (!all && overall(p) < FA_MIN_OVERALL)) continue;
+    if (all || rng.chance(FA_DECLARE + (FA_DECLARE_BY_PERSONALITY[p.personality] ?? 0))) list.push({ playerId: p.id, wish: p.salary, status: 'open', to: null, salary: null });
   }
   list.sort((a, b) => overall(pById(w, b.playerId)) - overall(pById(w, a.playerId)));
   off.fa = { phase: 'bid', list, due: [], log: [] };
@@ -139,16 +147,32 @@ function move(w: World, p: Player, to: number): void {
  * 1人の行き先を決める。mine は自球団の条件の良さ（希望どおりで1）、mineSalary はその年俸。
  * 自球団が条件を出していなければ、ほかの球団（元の球団を含む）だけで決まる。決まった球団を返す
  */
-export function settleFa(w: World, rng: Rng, playerId: number, mine: number | null = null, mineSalary = 0): number | null {
+export function settleFa(w: World, rng: Rng, playerId: number, mine: number | null = null, mineSalary = 0, final = true): number | null {
   const bidders: number[] = [];
-  const to = decideFa(w, rng, playerId, mine, mineSalary, bidders);
+  const to = decideFa(w, rng, playerId, mine, mineSalary, bidders, final);
+  // 期間の途中：まだだれも手を挙げていない自球団の選手は、決めずに待つ
+  if (to === undefined) return null;
   const from = w.offseason!.faInfo![playerId].from;
   noteMarket(w, { kind: 'fa', playerId, name: fullName(pById(w, playerId)), date: dateOf(w), bidders, to, mine: mine != null || from === w.userTeamId, ...(to == null ? { message: '所属先が決まらず、自由契約になりました' } : to === from ? { message: '残留しました' } : {}) });
   return to;
 }
 
+/** その球団の戦力になるか（力を少し見誤る。自由契約の選手への関心と同じ見方） */
+function helps(w: World, rng: Rng, teamId: number, p: Player): boolean {
+  const g = tradeGroup(p);
+  const line = rosterOf(w, teamId).filter((x) => tradeGroup(x) === g).map(overall).sort((a, b) => b - a)[Math.round(TOP[g] * FREE_DEPTH) - 1] ?? 0;
+  return overall(p) + rng.normal(0, FREE_SCOUT_NOISE * dataWidthFactor(w, teamId)) - line >= FREE_FANS_GAIN;
+}
+
+/** 自球団からFAになって、まだ条件を出していない選手 */
+export const unoffered = (w: World): number[] => {
+  const off = w.offseason;
+  if (off?.phase !== 'fa' || off.fa?.phase !== 'bid') return [];
+  return off.fa.list.filter((x) => x.status === 'open' && off.faInfo![x.playerId].from === w.userTeamId && !w.talks?.[x.playerId]).map((x) => x.playerId);
+};
+
 /** settleFa の中身（bidders に、条件を出した球団を入れる） */
-function decideFa(w: World, rng: Rng, playerId: number, mine: number | null = null, mineSalary = 0, bidders: number[] = []): number | null {
+function decideFa(w: World, rng: Rng, playerId: number, mine: number | null = null, mineSalary = 0, bidders: number[] = [], final = true): number | null | undefined {
   const off = w.offseason!;
   const fa = off.fa!;
   const x = fa.list.find((y) => y.playerId === playerId)!;
@@ -162,14 +186,35 @@ function decideFa(w: World, rng: Rng, playerId: number, mine: number | null = nu
   // 元の球団：今の年俸からの上がる分を払えれば、残留の条件を出す
   const homeBid = x.wish * (FA_HOME_BID[0] + rng.next() * (FA_HOME_BID[1] - FA_HOME_BID[0]));
   if (info.from !== w.userTeamId && availableFunds(w, info.from) >= homeBid - p.salary) bid(info.from, homeBid);
+  // 手を挙げるのは、主力や控えとして役立つと見た球団だけ
   const want = w.teams
-    .filter((t) => t.id !== w.userTeamId && t.id !== info.from && signed(t.id) < FA_MAX_SIGN && availableFunds(w, t.id) >= faCost(w, p.id, x.wish * FA_AI_BID[1]))
+    .filter((t) => t.id !== w.userTeamId && t.id !== info.from && signed(t.id) < FA_MAX_SIGN && helps(w, rng, t.id, p) && availableFunds(w, t.id) >= faCost(w, p.id, x.wish * FA_AI_BID[1]))
     .map((t) => ({ t, v: teamNeed(w, t.id, tradeGroup(p)) + (w.clubs?.[t.id] ? POLICIES[w.clubs[t.id].policy].fa : 0) + rng.normal(0, 0.1) }))
     .sort((a, b) => b.v - a.v)
     .slice(0, rng.int(info.from === w.userTeamId ? 1 : 0, FA_AI_BIDDERS));
   for (const { t } of want) bid(t.id, x.wish * (FA_AI_BID[0] + rng.next() * (FA_AI_BID[1] - FA_AI_BID[0])));
   const best = bids.filter((b) => b.ratio >= FA_MIN_RATIO).map((b) => ({ ...b, s: score(w, rng, p, info, b.teamId, b.ratio) })).sort((a, b) => b.s - a.s)[0];
-  p.faDays = (p.faDays ?? 0) >= need(p) ? need(p) - FA_YEARS_AGAIN * FA_DAYS_PER_YEAR : p.faDays;
+  const talk = w.talks?.[p.id];
+  if (!best && info.from === w.userTeamId && mine == null) {
+    if (!final) return undefined;
+    // ほかに手を挙げる球団がなければ、「条件しだい」と答えていた選手は、最後に出した条件で残る
+    if (talk?.status === 'counter' && talk.terms.salary + talk.terms.bonus - p.salary <= availableFunds(w)) {
+      const t = talk.terms;
+      Object.assign(talk, { status: 'signed', to: w.userTeamId, hold: 0, closed: dateOf(w), message: `ほかに手を挙げる球団がなく、最後の条件で残ることを決めました（年俸${moneyLabel(t.salary)}・${t.years}年）` });
+      p.salary = t.salary;
+      setDeal(w, p, t.years, t.firstTeam);
+      setIncentive(w, p, t.incentive, t.years);
+      if (t.bonus) pay(w, `契約金（${fullName(p)}）`, -t.bonus);
+      p.faDays = faNeed(p) - FA_YEARS_AGAIN * FA_DAYS_PER_YEAR;
+      p.faCount = (p.faCount ?? 0) + 1;
+      Object.assign(x, { status: 'signed', to: w.userTeamId, salary: t.salary });
+      fa.log.push(`${fullName(p)}は${short(info.from)}に残留しました`);
+      w.season.news.unshift({ date: dateOf(w), text: `【交渉】${fullName(p)}：${talk.message}` });
+      bidders.push(w.userTeamId);
+      return w.userTeamId;
+    }
+  }
+  p.faDays = (p.faDays ?? 0) >= faNeed(p) ? faNeed(p) - FA_YEARS_AGAIN * FA_DAYS_PER_YEAR : p.faDays;
   p.faCount = (p.faCount ?? 0) + 1;
   x.status = 'signed';
   bidders.push(...new Set(bids.map((b) => b.teamId)));
@@ -219,7 +264,7 @@ function decideFa(w: World, rng: Rng, playerId: number, mine: number | null = nu
 export function weeklyFa(w: World, rng: Rng): void {
   const fa = w.offseason?.fa;
   if (!fa || fa.phase !== 'bid') return;
-  for (const x of fa.list) if (x.status === 'open' && w.talks?.[x.playerId]?.status !== 'waiting' && rng.chance(FA_WEEKLY_SETTLE)) settleFa(w, rng, x.playerId);
+  for (const x of fa.list) if (x.status === 'open' && w.talks?.[x.playerId]?.status !== 'waiting' && rng.chance(FA_WEEKLY_SETTLE)) settleFa(w, rng, x.playerId, null, 0, false);
 }
 
 /** FAの期間の終わり：残っている全員の行き先を決め、補償に進む */

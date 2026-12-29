@@ -10,6 +10,7 @@ import {
 import { OFF_CALENDAR, OFF_MARKET_END } from '../config/calendar';
 import { phaseDate } from './calendar';
 import { setDeal, trustLoss } from './deal';
+import { termView } from './multiYear';
 import { INCENTIVE_MAX } from '../config/relations';
 import { incentiveWorth, setIncentive } from './incentive';
 import { todayOf } from './draft';
@@ -50,7 +51,7 @@ export function target(w: World, id: number): { p: Player; kind: TalkKind } | nu
   if (!p || !off) return null;
   if (off.phase === 'fa' && off.fa?.phase === 'bid' && off.fa.list.some((x) => x.playerId === id && x.status === 'open')) return { p, kind: 'fa' };
   if (off.phase === 'roster' && w.tryout?.pool.includes(id) && p.teamId == null && !p.retired && !isOwnCut(w, p)) return { p, kind: 'free' };
-  if (off.phase === 'contracts' && off.faInfo?.[id] && off.contracts[id]) return { p, kind: 'stay' };
+  if (off.phase === 'contracts' && off.contracts[id]) return { p, kind: 'stay' };
   return null;
 }
 
@@ -85,7 +86,9 @@ export function wishOf(w: World, id: number): Wish {
   }
   const base = kind === 'fa' ? w.offseason!.fa!.list.find((x) => x.playerId === id)!.wish : w.offseason!.contracts[id].wish;
   const salary = round10(base * between(FA_WISH.salary) * more);
-  const years = rng.int(...AI_FA_YEARS.find(([age]) => p.age <= age)![1]);
+  const some = rng.int(...AI_FA_YEARS.find(([age]) => p.age <= age)![1]);
+  // 単年契約を強く望む選手は、1年で動く
+  const years = termView(w, p) === 'short' ? 1 : some;
   const byPersonality: Partial<Record<string, Priority>> = { money: 'money', ambitious: 'win', local: 'home' };
   return { salary, years, bonus: skipOne(rng, autoBonus(kind, salary)), firstTeam: rng.chance(FA_WISH.promise), priority: byPersonality[p.personality] ?? rng.weighted(FA_WISH.priority) };
 }
@@ -109,10 +112,13 @@ export interface WishView {
   outlook: boolean;
 }
 
+/** 自球団からFAになった選手か（希望は、契約更改のときから知っている） */
+const ownFa = (w: World, id: number) => w.offseason?.phase === 'fa' && w.offseason.faInfo?.[id]?.from === w.userTeamId;
+
 /** 画面に出す、相手の希望（本当の希望を必ず幅に含む） */
 export function wishView(w: World, id: number): WishView {
   const wish = wishOf(w, id);
-  const k = knowledge(w, target(w, id)!.kind);
+  const k = ownFa(w, id) ? Math.max(KNOW.own, knowledge(w, 'fa')) : knowledge(w, target(w, id)!.kind);
   const width = WISH_WIDTH[0] + (WISH_WIDTH[1] - WISH_WIDTH[0]) * k;
   const rng = ownRng(w, id, 0x7a31);
   const range = (v: number): [number, number] => {
@@ -128,8 +134,8 @@ export function wishView(w: World, id: number): WishView {
 }
 
 /** 条件への満足度を、項目ごとに出す（合計が0以上なら合意できる） */
-function parts(w: World, id: number, t: Terms): Record<'salary' | 'years' | 'promise' | 'win' | 'home' | 'friend' | 'trust' | 'wary', number> {
-  const { p } = target(w, id)!;
+function parts(w: World, id: number, t: Terms): Record<'salary' | 'years' | 'promise' | 'win' | 'home' | 'friend' | 'trust' | 'wary' | 'love', number> {
+  const { p, kind } = target(w, id)!;
   const wish = wishOf(w, id);
   const is = (x: Priority) => wish.priority === x;
   const gap = t.years - wish.years;
@@ -137,13 +143,15 @@ function parts(w: World, id: number, t: Terms): Record<'salary' | 'years' | 'pro
   const pct = st && st.w + st.l > 0 ? winPct(st) : 0.5;
   return {
     salary: ((t.salary + incentiveWorth(t.incentive)) / wish.salary - 1) * (is('money') ? TW.salaryMoney : TW.salary),
-    years: (gap < 0 ? gap * TW.yearShort : Math.min(1, gap) * TW.yearLong) * (is('stability') ? TW.stability : 1),
+    years: gap > 0 && (kind === 'fa' || kind === 'stay') && termView(w, p) === 'short' ? -TW.shortOnly : (gap < 0 ? gap * TW.yearShort : Math.min(1, gap) * TW.yearLong) * (is('stability') ? TW.stability : 1),
     promise: (wish.firstTeam && !t.firstTeam ? -TW.promise : !wish.firstTeam && t.firstTeam ? TW.promiseExtra : 0) * (is('play') ? TW.play : 1),
     win: (pct - 0.5) * (is('win') ? TW.winBig : TW.win),
     home: team(w).homePref === p.birthPref ? (is('home') ? TW.homeBig : TW.home) : is('home') ? -TW.homeBig / 2 : 0,
     friend: friendScore(w, p, w.userTeamId),
     trust: -trustLoss(w, todayOf(w)),
     wary: -WARY_SCORE * waryOf(w, id),
+    // 自球団からFAになった選手：今の球団への愛着
+    love: ownFa(w, id) ? TW.stayBase + (p.attachment - 50) * TW.stayLove : 0,
   };
 }
 const sum = (x: Record<string, number>) => Object.values(x).reduce((a, b) => a + b, 0);
@@ -151,7 +159,8 @@ const sum = (x: Record<string, number>) => Object.values(x).reduce((a, b) => a +
 /** 満足度（合計）。terms だけなら、球団の強さ・地元・選手どうしの交流を除いた、条件だけの分 */
 export const satisfaction = (w: World, id: number, t: Terms) => sum(parts(w, id, t));
 export function termsOnly(w: World, id: number, t: Terms): number {
-  const { win, home, friend, ...rest } = parts(w, id, t);
+  const { win, home, friend, love, ...rest } = parts(w, id, t);
+  void love;
   void win;
   void home;
   void friend;
@@ -249,15 +258,15 @@ export function withdrawOffer(w: World, id: number): void {
 /** 「条件しだい」のとき、いちばん足りないものを伝える */
 function complaint(w: World, id: number, t: Terms): string {
   const x = parts(w, id, t);
-  const worst = (Object.entries(x) as [keyof typeof x, number][]).filter(([k]) => k !== 'friend' && (k !== 'win' && k !== 'home' && k !== 'wary' || x[k] < -0.04)).sort((a, b) => a[1] - b[1])[0];
+  const worst = (Object.entries(x) as [keyof typeof x, number][]).filter(([k]) => k !== 'friend' && (k !== 'win' && k !== 'home' && k !== 'wary' && k !== 'love' || x[k] < -0.04)).sort((a, b) => a[1] - b[1])[0];
   const text: Record<keyof typeof x, string> = {
-    salary: 'もう少し高い年俸を望んでいます', years: 'もっと長い契約を望んでいます', promise: '一軍での出番の約束を望んでいます',
+    salary: 'もう少し高い年俸を望んでいます', years: t.years > wishOf(w, id).years ? '単年契約を強く望んでいます' : 'もっと長い契約を望んでいます', love: '新しい環境に移りたい気持ちがあるようです（ほかの条件を良くすれば、考え直すかもしれません）', promise: '一軍での出番の約束を望んでいます',
     win: '勝てるチームでプレーしたいと考えています（ほかの条件を良くすれば、考え直すかもしれません）', friend: '親しい選手のいる球団を望んでいます', home: '地元に近い球団を望んでいます（ほかの条件を良くすれば、考え直すかもしれません）', wary: '新しい球団なので、不安があるようです（年俸など、ほかの条件を良くすれば、考え直すかもしれません）', trust: '前に約束を破ったことを気にしています（ほかの条件を良くすれば、考え直すかもしれません）',
   };
   return text[worst[0]];
 }
 
-const MARK_LABEL = { salary: '年俸', years: '年数', promise: '一軍での出番', win: 'チームの強さ', home: '本拠地', friend: '選手どうしの交流', trust: '球団への信用', wary: '新球団への不安' } as const;
+const MARK_LABEL = { salary: '年俸', years: '年数', promise: '一軍での出番', win: 'チームの強さ', home: '本拠地', friend: '選手どうしの交流', trust: '球団への信用', wary: '新球団への不安', love: '今の球団への愛着' } as const;
 /** 出した条件ごとの反応。条件以外（強さ・本拠地・信用）は、結果に響いたときだけ出す */
 export function replyMarks(w: World, id: number, t: Terms): ReplyMark[] {
   if (t.ikusei) return [];
@@ -360,23 +369,24 @@ function answerFree(w: World, rng: Rng, t: Talk, p: Player): void {
 }
 
 /** まとめて条件を出す：希望額（わかっている幅の真ん中）から cut の割合だけ下げる。出せた人数と、出せなかった理由を返す */
-export function sendBulk(w: World, rng: Rng, ids: number[], cut: number, ikusei = false): { sent: number; errors: string[] } {
+export function sendBulk(w: World, rng: Rng, ids: number[], cut: number, ikusei = false, wishYears = false): { sent: number; errors: string[] } {
   let sent = 0;
   const errors: string[] = [];
   for (const id of ids) {
     const x = target(w, id);
     if (!x) continue;
-    const why = sendOffer(w, rng, id, bulkTerms(w, id, cut, ikusei));
+    const why = sendOffer(w, rng, id, bulkTerms(w, id, cut, ikusei, wishYears));
     if (why) errors.push(`${fullName(x.p)}：${why}`);
     else sent++;
   }
   return { sent, errors };
 }
-/** まとめて出すときの条件（1年契約。契約金と確約はなし） */
-export function bulkTerms(w: World, id: number, cut: number, ikusei = false): Terms {
-  const [lo, hi] = wishView(w, id).salary;
+/** まとめて出すときの条件（1年契約か、wishYears なら相手の希望の年数。確約はなし）。自球団からFAになった選手には、本人の希望額を元にする */
+export function bulkTerms(w: World, id: number, cut: number, ikusei = false, wishYears = false): Terms {
+  const wish = wishOf(w, id);
+  const [lo, hi] = ownFa(w, id) ? [wish.salary, wish.salary] : wishView(w, id).salary;
   return ikusei ? { salary: MIN_SALARY_IKUSEI, years: 1, bonus: 0, firstTeam: false, ikusei: true }
-    : { salary: Math.max(MIN_SALARY_ROSTER, round10(((lo + hi) / 2) * (1 - cut))), years: 1, bonus: 0, firstTeam: false };
+    : { salary: Math.max(MIN_SALARY_ROSTER, round10(((lo + hi) / 2) * (1 - cut))), years: wishYears ? wish.years : 1, bonus: 0, firstTeam: false };
 }
 
 /** 待っている回答をすべて打ち切る（段階を終えるとき） */

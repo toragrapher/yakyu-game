@@ -1,6 +1,7 @@
 // 検証ツール：自球団を自動で運営して何年か続け、資金の流れを確かめる
 // 使い方： npx tsx tools/economy.ts omakase|expansion|tryout [年数] [シード] [active]
 // active を付けると、普通の遊び方に近づける（使える資金の範囲で助っ人を獲り、施設を上げ、割に合うトレードの打診を受け、高い主力から順に契約する）
+import { recommended, suggestTerms } from '../src/core/multiYear';
 import { SEAT_WORK, VISION } from '../src/config/ballpark';
 import type { SeatKey } from '../src/config/gate';
 import { orderPark, orderWork, planCost, workOptions } from '../src/core/ballpark';
@@ -139,6 +140,14 @@ for (let y = 0; y < years; y++) {
   const talks = Object.values(w.offseason!.contracts);
   if (activeMode) talks.sort((a, b) => overall(w.players.find((p) => p.id === b.playerId)!) - overall(w.players.find((p) => p.id === a.playerId)!));
   for (const c of talks) {
+    if (c.status !== 'pending' && c.status !== 'option') continue;
+    const p = w.players.find((x) => x.id === c.playerId)!;
+    // FA権が近い主力には、目安の条件で複数年契約を持ちかける（遊ぶ人が、おすすめに従う場合）
+    if (c.status === 'option' || recommended(w, p)) {
+      const t = suggestTerms(w, p, c.wish);
+      const m = makeOffer(w, c.playerId, t.salary, { years: t.years, bonus: 0, firstTeam: false });
+      if (c.status !== 'pending') { if ('result' in m && m.result === 'left') left++; continue; }
+    }
     let r = makeOffer(w, c.playerId, c.wish);
     while ('error' in r || r.result === 'refused') r = makeOffer(w, c.playerId, Math.min(c.wish, c.current));
     if (r.result === 'left') left++;

@@ -121,6 +121,7 @@ export function createWorld(seed: number, config: LeagueConfig, year: number, us
     nextPlayerId: Math.max(...players.map((p) => p.id)) + 1,
     userTeamId,
     quickStart: true,
+    faFrom: year + 1,
     season,
   };
   // その年のドラフト候補（シーズン中に視察できる）

@@ -6,13 +6,15 @@ import { bindMoneyInputs } from './moneyInput';
 import { bindOffBar, bindTalks, offBar, talkHtml, waryNote } from './negotiation';
 import { runMarketShow, takeMarketEvents } from './marketShow';
 import { showSkipSummary } from './skipSummary';
-import { waitingTalks } from '../core/negotiation';
+import { sendBulk, waitingTalks } from '../core/negotiation';
+import { BULK_CUTS } from '../config/freeAgents';
+import { Rng } from '../core/rng';
 import { endSkip, startSkip } from '../core/skipSummary';
 import { faceOf } from './face';
 import { ACTIVE_LIST_MAX, ACTIVE_LIST_MIN, ACTIVE_MAX_SALARY } from '../config/activeDraft';
 import { FA_MAX_SIGN, FA_PROTECT } from '../config/fa';
 import { activeCandidates, activeChoices, pickActive, submitActiveList, toggleActiveList, votesFor } from '../core/activeDraft';
-import { compensation, protectCandidates, receiveCompensation, submitProtect, toggleProtect, unprotected } from '../core/fa';
+import { compensation, protectCandidates, receiveCompensation, submitProtect, toggleProtect, unoffered, unprotected } from '../core/fa';
 import { availableFunds } from '../core/finance';
 import { fullName, POS_LABEL, ROLE_LABEL } from '../core/labels';
 import { answerFa, autoActive, finishActive, finishFa, voteActiveDraft } from '../core/offseason/offseason';
@@ -43,6 +45,23 @@ const seenItems = (): SortItem<SeenRow>[] => {
 const seenList = (w: World, screen: string) => { const s = sorter(screen, seenItems()); return { html: s.html, sort: (ps: Player[]) => s.sort(rowsOf(w, ps)).map((r) => r.p) }; };
 const logCard = (title: string, log: string[]) => (log.length ? `<h2>${title}</h2><div class="card small">${log.map((l) => `<div>${esc(l)}</div>`).join('')}</div>` : '');
 
+/** 一覧の絞り込み（全員・自球団・他球団）と、まとめて出す残留の条件 */
+let faFilter: 'all' | 'mine' | 'other' = 'all';
+let stayCut = 0;
+let stayYears = true;
+
+/** 自球団の、まだ条件を出していない選手に、残留の条件をまとめて出す */
+function stayCard(w: World): string {
+  const ids = unoffered(w);
+  const own = w.offseason!.fa!.list.filter((x) => w.offseason!.faInfo![x.playerId].from === w.userTeamId);
+  if (!own.length) return '';
+  return `<div class="card"><p><b>自球団の選手</b>　${own.length}人（条件を出していない選手 <b class="${ids.length ? 'lose' : ''}">${ids.length}人</b>）</p>
+    <p class="muted small">条件を出さず、どの球団も手を挙げなければ、自由契約になります。1人ずつ条件を変えるときは、下の一覧から出します。</p>
+    ${ids.length ? `<div class="row"><label class="small">年俸 <select id="fa-cut">${BULK_CUTS.map((c) => `<option value="${c}" ${stayCut === c ? 'selected' : ''}>${c ? `希望額から−${Math.round(c * 100)}%` : '希望額どおり'}</option>`).join('')}</select></label>
+      <label class="small">年数 <select id="fa-years"><option value="1" ${stayYears ? 'selected' : ''}>選手の希望どおり</option><option value="" ${stayYears ? '' : 'selected'}>1年</option></select></label></div>
+    <button class="sub" id="fa-stay" style="width:100%;margin-top:6px">${ids.length}人にまとめて残留の条件を出す</button>` : ''}</div>`;
+}
+
 function faView(w: World): string {
   const off = w.offseason!;
   const fa = off.fa!;
@@ -56,14 +75,18 @@ function faView(w: World): string {
       ...abilityItems<Row>((k) => by(seenSort.ability(k))),
     ]);
     const rows: Row[] = fa.list.map((x) => { const p = pById(w, x.playerId); return { x, p, rep: rivalReport(w, p) }; });
+    const mineOf = (r: Row) => off.faInfo![r.p.id].from === w.userTeamId;
+    const shown = rows.filter((r) => faFilter === 'all' || (faFilter === 'mine') === mineOf(r));
     return `<div class="mk-title"><span>ストーブリーグ</span><b>FA交渉</b></div>${offBar(w)}${waryNote(w)}<div class="card">
-        <p>宣言した選手 ${fa.list.length}人（まだ決まっていない選手 ${fa.list.filter((x) => x.status === 'open').length}人）</p>
+        <p>FAの選手 ${fa.list.length}人（まだ決まっていない選手 ${fa.list.filter((x) => x.status === 'open').length}人）</p>
         <p class="small">獲りたい選手に条件を出すと、5〜9日後に回答が届きます。<b>1週間進む</b>ごとに、ほかの選手の行き先も決まっていきます。他球団の選手と交渉できるのは<b>${FA_MAX_SIGN}人まで</b>です。自球団から宣言した選手にも、残留の条件を出せます。</p>
         <p class="muted small">合意できる条件でも、元の球団への思い・地元・チームの強さで、ほかの球団を選ぶことがあります。Aランク・Bランクの選手を獲ると、元の球団に補償（金銭、またはプロテクト${FA_PROTECT}人の外から1人＋金銭）が必要です。相手の希望は、スカウトルームとデータ分析室のレベルが高いほど、くわしくわかります。</p>
         <p class="small">使える資金：<b>${moneyLabel(availableFunds(w))}</b></p>
         <button class="sub" id="fa-go" style="width:100%">FAを終える（残りの日を進める）</button>
       </div>
-      ${order.html}<div class="card">${order.sort(rows).map(({ x }) => {
+      ${stayCard(w)}
+      <div class="seg">${([['all', '全員'], ['mine', '自球団'], ['other', '他球団']] as const).map(([k, l]) => `<button data-fa-f="${k}" class="${faFilter === k ? 'on' : ''}">${l}（${rows.filter((r) => k === 'all' || (k === 'mine') === mineOf(r)).length}）</button>`).join('')}</div>
+      ${order.html}<div class="card">${order.sort(shown).map(({ x }) => {
         const p = pById(w, x.playerId);
         const info = off.faInfo![p.id];
         const [money, plus] = compensation(info);
@@ -72,7 +95,7 @@ function faView(w: World): string {
             <div>${head(p)}</div><div class="small">${teamChip(teamOf(w, info.from))} <b>${info.rank}ランク</b>${info.rank === 'C' ? '（補償なし）' : `（補償 ${moneyLabel(money)}、または選手1人＋${moneyLabel(plus)}）`}</div>
             ${ability(w, p)}${info.from === w.userTeamId ? '' : fitHtml(w, p)}
             ${done ? `<div class="small">→ ${x.to == null ? '自由契約' : x.to === info.from ? '残留' : `${teamChip(teamOf(w, x.to))}へ`}</div>` : talkHtml(w, p.id, false)}</div></div>`;
-      }).join('') || '<p class="muted">今年、宣言した選手はいません。</p>'}</div>
+      }).join('') || '<p class="muted">あてはまる選手はいません。</p>'}</div>
       ${logCard('ここまでの動き', fa.log)}`;
   }
   const lost = fa.due.filter((d) => d.from === w.userTeamId);
@@ -148,13 +171,26 @@ export function bindMarketPhase(el: HTMLElement, w: World): void {
   bindOffBar(el, w);
   on('#fa-go', 'click', () => {
     const n = waitingTalks(w).length;
-    if (!confirm(`FAの期間を最後（12月5日）まで進めますか？${n ? `\n待っている${n}件の回答も届きます。まとまらなかった選手には、もう条件を出せません。` : ''}`)) return;
+    const no = unoffered(w);
+    if (!confirm(`FAの期間を最後（12月5日）まで進めますか？${no.length ? `\n自球団の${no.slice(0, 5).map(name).join('、')}${no.length > 5 ? ` ほか${no.length - 5}人` : ''}に、まだ残留の条件を出していません。ほかの球団へ移るか、自由契約になります。` : ''}${n ? `\n待っている${n}件の回答も届きます。まとまらなかった選手には、もう条件を出せません。` : ''}`)) return;
     const start = startSkip(w);
     answerFa(w);
     const events = takeMarketEvents(w);
     const sum = endSkip(w, start);
     done(null, true);
     void runMarketShow(w, events).then(() => showSkipSummary(sum));
+  });
+  on('[data-fa-f]', 'click', (b) => { faFilter = b.dataset.faF as typeof faFilter; app.refresh(); });
+  on('#fa-cut', 'change', (x) => { stayCut = Number((x as HTMLSelectElement).value); });
+  on('#fa-years', 'change', (x) => { stayYears = !!(x as HTMLSelectElement).value; });
+  on('#fa-stay', 'click', () => {
+    const ids = unoffered(w);
+    if (!confirm(`${ids.length}人に、${stayCut ? `希望額から−${Math.round(stayCut * 100)}%` : '希望額どおり'}・${stayYears ? '選手の希望の年数' : '1年契約'}で、残留の条件を出しますか？${stayYears ? '\n年数の間は年俸が変わらず、途中で自由契約にすると残りの年俸を払います。' : ''}`)) return;
+    const rng = new Rng(0);
+    rng.state = w.rngState;
+    const r = sendBulk(w, rng, ids, stayCut, false, stayYears);
+    w.rngState = rng.state;
+    done(r.errors.length ? `${r.sent}人に条件を出しました。出せなかった選手：\n${r.errors.slice(0, 6).join('\n')}` : null);
   });
   on('[data-fa-money]', 'click', (b) => { if (confirm('補償を金銭だけにしますか？')) done(receiveCompensation(w, Number(b.dataset.faMoney), null)); });
   on('[data-fa-take]', 'click', (b) => { if (confirm(`人的補償で${name(Number(b.dataset.faTake))}を獲得しますか？`)) done(receiveCompensation(w, Number(b.dataset.faFor), Number(b.dataset.faTake))); });

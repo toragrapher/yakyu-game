@@ -388,7 +388,7 @@ function offseasonPanel(w: World): string {
   }
   const cal = offBar(w);
   if (off.phase === 'contracts') return `${cal}<p><b>契約更改</b>：自球団の選手と年俸を交渉します。</p><button id="go-contract" style="width:100%">契約更改へ（補強）</button>`;
-  if (off.phase === 'fa') return `${cal}<p><b>FA交渉</b>：宣言した選手に条件を出します。回答は約1週間後です。</p><button id="go-market" style="width:100%">FA交渉へ</button>`;
+  if (off.phase === 'fa') return `${cal}<p><b>FA交渉</b>：FAの選手に条件を出します。自球団の選手にも、残ってほしければ条件を出してください。回答は約1週間後です。</p><button id="go-market" style="width:100%">FA交渉へ</button>`;
   if (off.phase === 'active') return `${cal}<p><b>現役ドラフト</b>：各球団が選手を出し合い、1人ずつ獲ります。</p><button id="go-contract" style="width:100%">現役ドラフトへ（補強）</button>`;
   if (off.phase === 'roster') return `${cal}<p><b>自由契約交渉</b>：自由契約の選手に条件を出し、${off.firstYear ? '開幕に必要な人数をそろえます' : '足りない選手を補います'}。回答は約1週間後です。</p><button id="go-market" style="width:100%">自由契約交渉へ</button>
     <p style="margin-top:12px"><b>戦力の整理</b>：支配下を70人以内にし、必要な人数がそろったら、キャンプへ進みます。トレードと助っ人の獲得も、この間にできます。</p><button class="sub" id="go-contract" style="width:100%">戦力の整理へ</button>`;

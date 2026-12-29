@@ -353,6 +353,7 @@ export function finishFounding(f: Founding): World {
     usedNames: f.usedNames,
     nextPlayerId: f.nextPlayerId,
     userTeamId: user.id,
+    faFrom: f.year + 1,
     season,
     tryout: { pool: jointPool, signed: [] },
   };

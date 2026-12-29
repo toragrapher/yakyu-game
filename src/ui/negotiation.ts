@@ -45,7 +45,9 @@ export function draftOf(w: World, id: number): Terms {
   if (!d) {
     const v = wishView(w, id);
     const old = talkOf(w, id)?.terms;
-    d = old ? { ...old, ...(old.incentive ? { incentive: { ...old.incentive } } : {}) } : { salary: startSalary(w, id, v.salary), years: v.years ?? 1, bonus: 0, firstTeam: v.firstTeam ?? false };
+    // 契約更改は1年契約から始める（FA権を持つ選手の引き留めだけは、相手の希望に合わせる）
+    const renew = target(w, id)?.kind === 'stay' && !w.offseason?.faInfo?.[id];
+    d = renew ? { salary: w.offseason!.contracts[id].wish, years: w.offseason!.contracts[id].status === 'option' ? 2 : 1, bonus: 0, firstTeam: false } : old ? { ...old, ...(old.incentive ? { incentive: { ...old.incentive } } : {}) } : { salary: startSalary(w, id, v.salary), years: v.years ?? 1, bonus: 0, firstTeam: v.firstTeam ?? false };
     drafts.set(id, d);
   }
   return d;
