@@ -198,10 +198,10 @@ export function renderLocker(el: HTMLElement): void {
         <div class="lk-head">先発 ${L.pitchManual ? '' : '<span class="muted">（自動）</span>'}</div>
         ${L.rotation.map((id, i) => (id != null ? card(pp(id), `rot:${i}`, `<span class="lk-order ${misfitCls(roleFit(pp(id), 'SP'))}">${i + 1}</span>`) : emptySlot(`rot:${i}`, `先発${i + 1} 空き${firstN >= ROTATION_MIN ? '（なしでも可）' : ''}`))).join('')}
         <div class="lk-head">中継ぎ（${relief.length}人）</div>
-        ${relief.map((p) => card(p, `relief:${p.id}`)).join('')}
+        ${relief.map((p) => card(p, `relief:${p.id}`, roleFit(p, 'RP') < FIT.ok ? `<span class="lk-order ${misfitCls(roleFit(p, 'RP'))}">中</span>` : '')).join('')}
         ${dropArea('area:relief', 'ここに置くと中継ぎへ')}
         <div class="lk-head">セットアッパー</div>
-        ${L.setup.map((id, i) => (id != null ? card(pp(id), `setup:${i}`, `<span class="lk-order">${7 + i}回</span>`) : emptySlot(`setup:${i}`, `${7 + i}回 空き${L.setup.some((x) => x != null) ? '（なしでも可）' : ''}`))).join('')}
+        ${L.setup.map((id, i) => (id != null ? card(pp(id), `setup:${i}`, `<span class="lk-order ${misfitCls(roleFit(pp(id), 'RP'))}">${7 + i}回</span>`) : emptySlot(`setup:${i}`, `${7 + i}回 空き${L.setup.some((x) => x != null) ? '（なしでも可）' : ''}`))).join('')}
         <div class="lk-head">守護神</div>
         ${L.closer != null ? card(pp(L.closer), 'closer', roleFit(pp(L.closer), 'CL') < FIT.ok ? `<span class="lk-order ${misfitCls(roleFit(pp(L.closer), 'CL'))}">抑</span>` : '') : emptySlot('closer', '空き')}
       </div>

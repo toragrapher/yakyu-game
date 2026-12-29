@@ -3,6 +3,7 @@ import { FIRST_TEAM_MIN, FIRST_TEAM_PITCHERS, FIRST_TEAM_SIZE, FOREIGN_FIRST_TEA
 import { PRIORITY_KEEP } from '../../config/priority';
 import { promised } from '../deal';
 import { batterOverall, pitcherOverall } from '../ratings';
+import { roleDrop } from '../sim/lineup';
 import type { FieldPos, Player } from '../types';
 
 export interface FirstTeam {
@@ -28,7 +29,9 @@ export function selectFirstTeam(players: Player[], prefer?: readonly number[]): 
   const pitchers = roster.filter((p) => p.mainPos === 'P');
   const sps = pitchers.filter((p) => p.role === 'SP').sort((a, b) => pOv(b) - pOv(a));
   const rotation = sps.slice(0, ROTATION_SIZE);
-  const rest = pitchers.filter((p) => !rotation.includes(p)).sort((a, b) => first(b) + pitcherOverall(b.pitch!, 'RP') - first(a) - pitcherOverall(a.pitch!, 'RP'));
+  // 中継ぎは、向き不向きも見て選ぶ（余った先発は、中継ぎに向くときだけ上に来る）
+  const penValue = (p: Player) => first(p) + pitcherOverall(p.pitch!, 'RP') - roleDrop(p, 'RP');
+  const rest = pitchers.filter((p) => !rotation.includes(p)).sort((a, b) => penValue(b) - penValue(a));
   const relievers = rest.slice(0, FIRST_TEAM_PITCHERS - rotation.length);
 
   const fieldersAll = roster.filter((p) => p.mainPos !== 'P').sort((a, b) => fOv(b) - fOv(a));

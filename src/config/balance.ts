@@ -21,9 +21,9 @@ export const BASE_RATES = {
 /** 打高・打低の全体係数（1より大きいと増える） */
 export const GLOBAL = {
   hit: 1.188, // 単打・二塁打・三塁打
-  hr: 0.93, // 本塁打
+  hr: 0.94, // 本塁打
   k: 1.04, // 三振
-  bb: 0.755, // 四球
+  bb: 0.765, // 四球
   /** 能力差の効き方の強さ（下の ELASTICITY 全体に掛ける）。大きいと強い選手・弱い選手の差が開く */
   spread: 0.7,
 };
@@ -176,15 +176,22 @@ export const WEATHER = {
 
 /**
  * 守備位置・投手の役割の適性（0〜100。本職は100）：この値以上なら「守れる」。
- * 下回ると、その試合だけ巧打・長打・走塁（投手は速球・制球・変化球）が、base ＋ 下回った分 × per だけ下がる
+ * 下回ると、その試合だけ巧打・長打・走塁が、base ＋ 下回った分 × per だけ下がる
  */
 export const FIT = { ok: 60, so: 40, base: 1.5, per: 0.15 } as const;
-/** 投手の役割の適性：先発 → 中継ぎ・抑え、抑え → 中継ぎは決まった値。先発は体力、抑えは速球と変化球の高い方で決まる（値 ＝ (能力 − 50) × slope ＋ at50） */
+/**
+ * 投手の役割の適性（値 ＝ (能力 − 50) × slope ＋ at50）。先発は体力、中継ぎと抑えは速球と変化球の高い方で決まる。抑えは中継ぎもそのままできる。
+ * 一軍の投手で、中継ぎが先発を「○」でできるのは1割ほど（体力80から）、先発が中継ぎを「○」でできるのは1〜2割（78から）になるように決めた
+ */
 export const ROLE_FIT = {
-  spToRp: 75, spToCl: 50, clToRp: 90,
-  toSp: { slope: 2, at50: 45, range: [15, 85] as [number, number] },
-  toCl: { slope: 2, at50: 35, range: [25, 85] as [number, number] },
+  clToRp: 100,
+  toSp: { slope: 2, at50: 0, range: [5, 75] as [number, number] },
+  spToRp: { slope: 1.6, at50: 15, range: [20, 75] as [number, number] },
+  spToCl: { slope: 1.6, at50: 0, range: [10, 65] as [number, number] },
+  toCl: { slope: 2, at50: 10, range: [15, 80] as [number, number] },
 } as const;
+/** 本職でない役割で投げたときに下がるポイント：○は、100を下回った分 × ok。△と×は、base ＋ FIT.ok を下回った分 × per（野手より大きい） */
+export const ROLE_DROP = { ok: 0.12, base: 5, per: 0.25 } as const;
 
 /** リーグの水準（leagueLevel.ts）：能力ごとに、全員から引くポイント */
 export interface LevelShift { contact: number; power: number; speed: number; defense: number; velocity: number; control: number; breaking: number; }

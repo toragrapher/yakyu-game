@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FIT } from '../src/config/balance';
+import { overall } from '../src/core/ratings';
 import { Rng } from '../src/core/rng';
 import { simulateGame } from '../src/core/sim/game';
 import { buildGameTeam, fitAt, fitDrop, posDrop, roleDrop, roleFit } from '../src/core/sim/lineup';
@@ -38,13 +39,43 @@ describe('適性による能力の低下', () => {
     const sp = of(1).find((x) => x.role === 'SP')!;
     expect([roleFit(rp, 'RP'), roleFit(sp, 'SP')]).toEqual([100, 100]);
     const weak = { ...rp, pitch: { ...rp.pitch!, stamina: 35 } };
-    const tough = { ...rp, pitch: { ...rp.pitch!, stamina: 75 } };
-    expect(roleDrop(weak, 'SP')).toBeGreaterThan(0);
-    expect(roleDrop(tough, 'SP')).toBe(0);
-    expect(roleDrop(sp, 'RP')).toBe(0);
+    const tough = { ...rp, pitch: { ...rp.pitch!, stamina: 85 } };
+    expect(roleDrop(rp, 'RP')).toBe(0);
+    expect(roleDrop(weak, 'SP')).toBeGreaterThan(8);
+    // 体力がとても高くても、本職と同じにはならない
+    expect(roleDrop(tough, 'SP')).toBeGreaterThan(0);
+    expect(roleDrop(tough, 'SP')).toBeLessThan(5);
+    // 先発も、球の力がなければ中継ぎに向かない
+    const soft = { ...sp, pitch: { ...sp.pitch!, velocity: 60, breaking: 60 } };
+    const hard = { ...sp, pitch: { ...sp.pitch!, velocity: 85 } };
+    expect(roleDrop(soft, 'RP')).toBeGreaterThan(5);
+    expect(roleDrop(hard, 'RP')).toBeLessThan(5);
+    expect(roleDrop(soft, 'CL')).toBeGreaterThan(roleDrop(soft, 'RP'));
+    const cl = w.players.find((x) => x.role === 'CL')!;
+    expect(roleDrop(cl, 'RP')).toBe(0);
     const bat = { contact: 65, power: 65, speed: 60, bats: 'L' as const };
     const k = (drop: number) => paProbabilities(bat, { velocity: 80, control: 80, breaking: 80, throws: 'R', drop }, 60, { hr: 1, d: 1, s: 1 })[0];
     expect(k(6)).toBeLessThan(k(0));
+  });
+
+  it('一軍の投手で、本職でない役割を「できる」のは一部だけ', () => {
+    const first = w.players.filter((p) => p.pitch && p.level === 'first' && p.teamId != null);
+    const share = (from: string, to: 'SP' | 'RP') => { const xs = first.filter((p) => p.role === from); return xs.filter((p) => roleFit(p, to) >= FIT.ok).length / xs.length; };
+    expect(share('RP', 'SP')).toBeLessThan(0.3);
+    expect(share('SP', 'RP')).toBeLessThan(0.45);
+  });
+
+  it('中継ぎばかりで先発を組むと、本職の先発より失点が増える', () => {
+    const runs = { SP: 0, RP: 0 };
+    const team = (t: number) => of(t).filter((p) => p.level === 'first');
+    for (let t = 1; t <= 12; t++) {
+      const [me, rival] = [team(t), buildGameTeam(w.teams[t % 12], team((t % 12) + 1), { dh: true })];
+      for (const role of ['SP', 'RP'] as const) {
+        const top = me.filter((p) => p.role === role).sort((a, b) => overall(b) - overall(a)).slice(0, 5);
+        for (let i = 0; i < 60; i++) runs[role] += simulateGame(new Rng(i), buildGameTeam(w.teams[t - 1], me, { dh: true, starter: top[i % top.length] }), rival, { dh: true, month: 6, night: true }).score[1];
+      }
+    }
+    expect(runs.RP).toBeGreaterThan(runs.SP * 1.03);
   });
 
   it('全員を合わない位置で守らせると、同じ選手でもはっきり弱くなる', () => {

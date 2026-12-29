@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { generateAiTeams } from '../src/core/generate/team';
 import { NameRegistry } from '../src/core/names';
 import { Rng } from '../src/core/rng';
+import { selectFirstTeam } from '../src/core/season/firstTeam';
 import { simulateGame } from '../src/core/sim/game';
 import { buildGameTeam } from '../src/core/sim/lineup';
 import { paProbabilities } from '../src/core/sim/pa';
 
 const league = generateAiTeams(new Rng(77), new NameRegistry(), [6, 6]);
-const gameTeam = (id: number, dh: boolean) =>
-  buildGameTeam(league.teams[id - 1], league.players.filter((p) => p.teamId === id && p.contract === 'roster'), { dh });
+// 実際の試合と同じく、一軍の選手だけで組む（二軍の投手まで大差の試合で投げないように）
+const firsts = league.teams.map((t) => { const f = selectFirstTeam(league.players.filter((p) => p.teamId === t.id)); return [...f.rotation, ...f.relievers, ...f.fielders]; });
+const gameTeam = (id: number, dh: boolean) => buildGameTeam(league.teams[id - 1], firsts[id - 1], { dh });
 
 describe('1打席', () => {
   it('結果の確率の合計は1', () => {
@@ -70,7 +72,7 @@ describe('1試合', () => {
     const perTeam = totalRuns / games / 2;
     expect(perTeam).toBeGreaterThan(2.5);
     expect(perTeam).toBeLessThan(7);
-    // 20点以上はごくまれ（実測は約0.15%。試合数が少ないと偶然で超えるので、多めに回す）
-    expect(huge / (games * 2)).toBeLessThan(0.003);
+    // 20点以上はごくまれ（実測は3万チーム試合で0.02%以下）
+    expect(huge / (games * 2)).toBeLessThan(0.0015);
   });
 });

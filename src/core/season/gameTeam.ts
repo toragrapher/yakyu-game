@@ -1,9 +1,9 @@
 // その日の試合に出る編成を作る（一軍・二軍）
 import { ROTATION_SIZE } from '../../config/league';
-import { FATIGUE } from '../../config/season';
+import { FATIGUE, PEN_MISFIT } from '../../config/season';
 import { pitcherOverall } from '../ratings';
 import { fitOf, headOf } from '../tactics';
-import { buildGameTeam } from '../sim/lineup';
+import { buildGameTeam, roleDrop } from '../sim/lineup';
 import type { GameTeam } from '../sim/types';
 import type { Player, Team } from '../types';
 import { playBonus } from '../priority';
@@ -69,8 +69,9 @@ export function makeGameTeam(w: World, team: Team, level: LevelKey, dh: boolean)
   const rotIds = new Set(rot.map((p) => p.id));
   let pen = pitchers.filter((p) => p.id !== starter!.id && !rotIds.has(p.id) && p.fatigue <= FATIGUE.relieverReadyAt && relieverAvailable(w.season.recentPitches[p.id] ?? [0, 0]));
   if (pen.length < 3) {
-    // 足りなければ、疲れの少ない投手を加える
-    const more = pitchers.filter((p) => p.id !== starter!.id && !pen.includes(p)).sort((a, b) => a.fatigue - b.fatigue);
+    // 足りなければ、疲れが少なく、中継ぎに向く投手を加える
+    const cost = (p: Player) => p.fatigue + roleDrop(p, 'RP') * PEN_MISFIT;
+    const more = pitchers.filter((p) => p.id !== starter!.id && !pen.includes(p)).sort((a, b) => cost(a) - cost(b));
     pen = [...pen, ...more.slice(0, 3 - pen.length)];
   }
 

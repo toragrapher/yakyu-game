@@ -1,5 +1,5 @@
 // 打順・守備・投手陣の自動編成（AIと、ユーザーの初期設定に使う）
-import { FIT, ROLE_FIT } from '../../config/balance';
+import { FIT, ROLE_DROP, ROLE_FIT } from '../../config/balance';
 import { SETUP_SIZE } from '../../config/league';
 import type { PlayBonus } from '../priority';
 import { pitcherOverall } from '../ratings';
@@ -27,11 +27,15 @@ export function roleFit(p: Player, role: PitcherRole): number {
   if (p.role === role || !p.pitch) return 100;
   const line = (v: number, f: { slope: number; at50: number; range: readonly [number, number] }) => Math.max(f.range[0], Math.min(f.range[1], (v - 50) * f.slope + f.at50));
   if (role === 'SP') return line(p.pitch.stamina, ROLE_FIT.toSp);
-  if (p.role === 'SP') return role === 'RP' ? ROLE_FIT.spToRp : ROLE_FIT.spToCl;
-  return role === 'RP' ? ROLE_FIT.clToRp : line(Math.max(p.pitch.velocity, p.pitch.breaking), ROLE_FIT.toCl);
+  const best = Math.max(p.pitch.velocity, p.pitch.breaking);
+  if (p.role === 'SP') return line(best, role === 'RP' ? ROLE_FIT.spToRp : ROLE_FIT.spToCl);
+  return role === 'RP' ? ROLE_FIT.clToRp : line(best, ROLE_FIT.toCl);
 }
 /** その役割で投げたときに、速球・制球・変化球から引くポイント */
-export const roleDrop = (p: Player, role: PitcherRole): number => fitDrop(roleFit(p, role));
+export function roleDrop(p: Player, role: PitcherRole): number {
+  const fit = roleFit(p, role);
+  return fit >= FIT.ok ? (100 - fit) * ROLE_DROP.ok : ROLE_DROP.base + (FIT.ok - fit) * ROLE_DROP.per;
+}
 
 /** その守備位置での守備力（適性で割り引く） */
 export function defenseAt(p: Player, pos: FieldPos): number {
