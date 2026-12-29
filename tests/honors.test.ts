@@ -49,6 +49,28 @@ describe('記録・表彰の効果', () => {
   });
 });
 
+describe('オールスターの補充', () => {
+  it('選ばれた選手が当日までに次々とけがをしても、補充の選手で9人のオーダーと投手をそろえて行える', () => {
+    const w = world(4);
+    w.season.schedule.allstar ??= ['2027-07-20', '2027-07-21'];
+    advanceDays(w, 30);
+    delete w.season.allstar;
+    selectAllstars(w, '2027-07-01');
+    const l = w.season.allstar!.leagues[0];
+    const ids = [...l.voted.map((x) => x.id), ...l.picked, ...Object.values(l.club)];
+    const picked = ids.map((id) => w.players.find((p) => p.id === id)!);
+    // 野手は5人、投手は1人だけ残す
+    for (const p of [...picked.filter((x) => !x.pitch).slice(5), ...picked.filter((x) => x.pitch).slice(1)]) p.injury = { name: '肉離れ', until: '2027-09-01' } as unknown as NonNullable<typeof p.injury>;
+    const games = playAllstar(w);
+    expect(games.length).toBe(2);
+    for (const g of games) for (const t of [g.away, g.home]) {
+      expect(t.lineup.length).toBe(9);
+      expect(new Set(t.lineup.map((s) => s.player.id)).size).toBe(9);
+      expect([...t.lineup.map((s) => s.player), t.starter].every((p) => !p.injury)).toBe(true);
+    }
+  });
+});
+
 describe('オールスターでの交流', () => {
   const w = world(3);
   w.season.schedule.allstar ??= ['2027-07-20', '2027-07-21'];

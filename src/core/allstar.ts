@@ -1,5 +1,5 @@
 // オールスター：ファン投票・成績の推薦・各球団の推薦で選び、7月下旬に2試合行う。成績には数えない
-import { ALLSTAR_FATIGUE, ALLSTAR_PICKED, ALLSTAR_REWARD, ALLSTAR_VOTED, VOTE } from '../config/festival';
+import { ALLSTAR_FATIGUE, ALLSTAR_NEED, ALLSTAR_PICKED, ALLSTAR_REWARD, ALLSTAR_VOTED, VOTE } from '../config/festival';
 import { LEAGUE_NAMES } from '../config/league';
 import { FATIGUE } from '../config/season';
 import { fameOf } from './fame';
@@ -96,7 +96,19 @@ const fresh = (p: Player): Player => ({ ...p, fatigue: 0, condition: 4, ...(p.pi
 
 function teamFor(w: World, lg: 0 | 1, host: Team, day: 0 | 1): GameTeam {
   const l = w.season.allstar!.leagues[lg];
-  const all = members(l).map((m) => pById(w, m.id)).filter((p): p is Player => !!p && p.teamId != null && !p.retired && !p.injury);
+  const chosen = members(l).map((m) => pById(w, m.id)).filter((p): p is Player => !!p);
+  const all = chosen.filter((p) => p.teamId != null && !p.retired && !p.injury);
+  // けが人が多くて9人のオーダーや継投が組めないときは、補充の選手を加える（出られない選手と同じ守備位置から、力と成績の順に）
+  const teams = new Set(w.teams.filter((t) => t.league === lg).map((t) => t.id));
+  const lost = new Set(chosen.filter((p) => !all.includes(p)).map(slotOf));
+  const spare = (pitcher: boolean, need: number) => {
+    const short = need - all.filter((p) => (p.mainPos === 'P') === pitcher).length;
+    if (short <= 0) return;
+    const ok = (p: Player) => p.teamId != null && teams.has(p.teamId) && !p.retired && !p.injury && (p.mainPos === 'P') === pitcher && !chosen.includes(p);
+    all.push(...w.players.filter((p) => ok(p) && p.level === 'first').sort((x, y) => Number(lost.has(slotOf(y))) - Number(lost.has(slotOf(x))) || merit(w, y) - merit(w, x)).slice(0, short));
+  };
+  spare(false, ALLSTAR_NEED.fielders);
+  spare(true, ALLSTAR_NEED.pitchers);
   const voted = new Set(l.voted.map((x) => x.id));
   const pitchers = all.filter((p) => p.mainPos === 'P');
   const sps = pitchers.filter((p) => p.role === 'SP');

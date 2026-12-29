@@ -9,6 +9,8 @@ export const ALLSTAR_VOTE_MONTH = 7;
 export const ALLSTAR_VOTED = { SP: 1, RP: 1, CL: 1, C: 1, '1B': 1, '2B': 1, '3B': 1, SS: 1, OF: 3 } as const;
 /** 成績による推薦の人数。このほかに、各球団が1人ずつ推薦する */
 export const ALLSTAR_PICKED = { SP: 4, RP: 2, C: 1, IF: 2, OF: 1 } as const;
+/** 試合の日に、出られる選手がこの人数に足りなければ、補充の選手を加える */
+export const ALLSTAR_NEED = { fielders: 9, pitchers: 4 } as const;
 /** 得票：人気と今年の成績の重み、球団のファンの多さの重み */
 export const VOTE = { fame: 1, perf: 90, fans: 0.35, scale: 55 } as const;
 /** 出た選手の疲労（野手は出場、投手は球数 × perPitch）、選ばれた選手の人気と愛着、MVPの人気 */
