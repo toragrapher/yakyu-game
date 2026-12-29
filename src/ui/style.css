@@ -971,3 +971,17 @@ body.has-bgm .lv:not(.pp-over):not(.bf-over):not(.sk-over):not(.mo-over) .lv-in 
 .db-ctl { flex: 0 0 auto; display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px; }
 .db-ctl [data-next] { flex: 1; }
 @media (max-width: 400px) { .db-name { font-size: 16px; } }
+
+/* ほかの球団の名前とロゴ */
+.te-row { padding: 8px 0; border-bottom: 1px solid var(--line); scroll-margin-top: 80px; }
+.te-row:last-child { border-bottom: 0; }
+.te-head { flex-wrap: nowrap; gap: 10px; }
+.te-head .grow { min-width: 0; }
+.te-form { margin-top: 10px; }
+.te-prev { flex-wrap: nowrap; gap: 12px; padding: 8px 10px; margin-bottom: 10px; background: rgba(255,255,255,.05); }
+.te-form input.wide { width: 100%; box-sizing: border-box; }
+.te-head .grow { flex: 1; }
+/* 色を選ぶ欄：選んだ色が、欄いっぱいに見えるようにする */
+input[type=color] { width: 56px; height: 40px; padding: 4px; vertical-align: middle; }
+input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+input[type=color]::-webkit-color-swatch { border: 0; border-radius: 4px; }

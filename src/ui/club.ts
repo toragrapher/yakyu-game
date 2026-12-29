@@ -1,4 +1,4 @@
-// 球団の画面：施設・球場・営業・コーチと育成・お金
+// 球団の画面：施設・球場・営業・コーチと育成・お金・設定
 import { FACILITIES, FACILITY_MAX, RUNNING_COST, UPGRADE_COST, type FacilityKey } from '../config/facilities';
 import { GROWTH_LAG_CLEAR } from '../config/newClub';
 import { growthLag } from '../core/newClub';
@@ -11,9 +11,10 @@ import { bindMoneyTab, renderMoneyTab } from './contracts';
 import { moneyLabel } from './money';
 import { bindOffTodo, offTabBar, offTodoCount } from './offTodo';
 import { bindSalesTab, renderSalesTab } from './sales';
+import { bindTeamEdit, teamEditList } from './teamEdit';
 import { bindTrainingTab, renderTrainingTab } from './training';
 
-export type ClubTab = 'facility' | 'park' | 'sales' | 'training' | 'money';
+export type ClubTab = 'facility' | 'park' | 'sales' | 'training' | 'money' | 'setting';
 let tab: ClubTab = 'facility';
 
 /** ほかの画面から、開くタブを指定する */
@@ -49,13 +50,17 @@ function facilityTab(w: World): string {
     ${FACILITIES.map((f) => card(f.key)).join('')}`;
 }
 
+function settingTab(w: World): string {
+  return `<div class="card"><b>ほかの球団の名前とロゴ</b><p class="small">球団名・略称・ロゴ・色・球場名を、いつでも変えられます。変えると、順位表・試合・成績などの表示がすぐに変わります。これまでのお知らせの文は、前の名前のままです。</p></div>${teamEditList(w.teams)}`;
+}
+
 export function renderClub(el: HTMLElement): void {
   const w = app.world!;
-  const items: [ClubTab, string][] = [['facility', '施設'], ['park', '球場'], ['sales', '営業'], ['training', 'コーチ・育成'], ['money', 'お金']];
+  const items: [ClubTab, string][] = [['facility', '施設'], ['park', '球場'], ['sales', '営業'], ['training', 'コーチ・育成'], ['money', 'お金'], ['setting', '設定']];
   el.innerHTML = `<h1>球団</h1>
     <div class="teamtabs tabs-wrap" style="margin-bottom:10px">${items.map(([k, l]) => `<button class="${tab === k ? '' : 'sub'}" data-tab="${k}">${l}${offTodoCount(w, k)}</button>`).join('')}</div>
     ${offTabBar(w, tab)}
-    ${tab === 'facility' ? facilityTab(w) : tab === 'park' ? renderParkTab(w) : tab === 'sales' ? renderSalesTab(w) : tab === 'training' ? renderTrainingTab(w) : renderMoneyTab(w)}`;
+    ${tab === 'facility' ? facilityTab(w) : tab === 'park' ? renderParkTab(w) : tab === 'sales' ? renderSalesTab(w) : tab === 'training' ? renderTrainingTab(w) : tab === 'setting' ? settingTab(w) : renderMoneyTab(w)}`;
   const on = (sel: string, fn: (b: HTMLElement) => void) => el.querySelectorAll<HTMLElement>(sel).forEach((b) => b.addEventListener('click', () => fn(b)));
   on('[data-tab]', (b) => { tab = b.dataset.tab as ClubTab; app.refresh(); });
   bindOffTodo(el, w);
@@ -63,6 +68,7 @@ export function renderClub(el: HTMLElement): void {
   if (tab === 'training') bindTrainingTab(el, w);
   if (tab === 'park') bindParkTab(el, w);
   if (tab === 'sales') bindSalesTab(el, w);
+  if (tab === 'setting') bindTeamEdit(el, w.teams);
   const nameOf = (k: string) => FACILITIES.find((f) => f.key === k)!.name;
   on('[data-up]', (b) => {
     const key = b.dataset.up as FacilityKey;

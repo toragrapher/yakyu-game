@@ -49,7 +49,13 @@ function abilityOnly(p: Player): string {
   return `巧${rankBadge(b.contact)}長${rankBadge(b.power)}走${rankBadge(b.speed)}守${rankBadge(b.defense)}`;
 }
 
+/** 背景の色の上で読める文字の色（明るい色の上では黒） */
+export function inkOn(color: string): string {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  return r * 0.299 + g * 0.587 + b * 0.114 > 165 ? '#14181f' : '#fff';
+}
+
 export function teamChip(t: Team | undefined): string {
   if (!t) return '?';
-  return `<span class="chip" style="background:${t.colorMain};color:#fff">${esc(t.shortName)}</span>`;
+  return `<span class="chip" style="background:${t.colorMain};color:${inkOn(t.colorMain)}">${esc(t.shortName)}</span>`;
 }

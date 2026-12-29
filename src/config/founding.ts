@@ -47,3 +47,7 @@ export const OMAKASE_GAP = 5;
 
 /** 新球団の略称の最大文字数 */
 export const SHORT_NAME_MAX = 4;
+/** 球団名・球場名・ロゴの文字の最大文字数 */
+export const TEAM_NAME_MAX = 16;
+export const STADIUM_NAME_MAX = 16;
+export const LOGO_TEXT_MAX = 3;

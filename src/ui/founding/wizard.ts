@@ -20,7 +20,9 @@ import { slotsFor, slotsText } from '../../core/season/divisions';
 import type { LeagueConfig, Logo, Player, Stadium } from '../../core/types';
 import { app } from '../app';
 import { abilityLine, esc, teamChip } from '../common';
-import { logoSvg, MOTIF_LABEL, SHAPE_LABEL } from '../logo';
+import { logoSvg } from '../logo';
+import { logoFields, readLogo } from '../logoForm';
+import { bindTeamEdit, teamEditList } from '../teamEdit';
 
 interface WizardState {
   step: 1 | 2 | 3 | 4 | 5;
@@ -165,17 +167,7 @@ function stepTeam(): string {
   return `${header('② 球団')}
     <div id="wz-preview">${preview()}</div>
     <div class="card">
-      <div class="row">
-        <label>形 <select id="lg-shape">${(Object.keys(SHAPE_LABEL) as Logo['shape'][]).map((k) => opt(k, SHAPE_LABEL[k], l.shape)).join('')}</select></label>
-        <label>模様 <select id="lg-motif">${(Object.keys(MOTIF_LABEL) as Logo['motif'][]).map((k) => opt(k, MOTIF_LABEL[k], l.motif)).join('')}</select></label>
-      </div>
-      <div class="row" style="margin-top:8px"><label>ロゴの文字 <input id="lg-text" value="${esc(l.text)}" maxlength="3" style="width:4em"></label><span class="muted small">3文字まで</span></div>
-      <div class="row" style="margin-top:8px">
-        <label>メイン <input type="color" id="lg-main" value="${l.main}"></label>
-        <label>サブ <input type="color" id="lg-sub" value="${l.sub}"></label>
-      </div>
-      <div class="row" style="margin-top:8px">${COLOR_CANDIDATES.map(([m, s2], i) => `<button class="sub" data-color="${i}" style="min-height:32px;padding:2px;border-color:${m}"><span style="display:inline-block;width:18px;height:18px;background:${m};border-radius:4px"></span><span style="display:inline-block;width:10px;height:18px;background:${s2};border-radius:3px"></span></button>`).join('')}</div>
-      <p class="muted small">メインとサブの色は、チームカラーとして画面にも使います。</p>
+      ${logoFields(l)}
     </div>
     <div class="card">
       <div class="row"><label>地名 <input id="tm-city" value="${esc(ws.city)}" style="width:8em"></label></div>
@@ -307,9 +299,8 @@ function stepConfirm(): string {
       <p>初期メンバー：${{ omakase: 'おまかせ', expansion: 'エクスパンションドラフト', tryout: 'トライアウト＋新人' }[f.method!]}（${INITIAL_MEMBERS}人・育成0人で始めます。残りはドラフトと自由契約交渉で補強）</p>
     </div>
     ${top.length ? `<h2>主な選手</h2><div class="card">${top.map((p) => `<div class="prow">${faceOf(p, 40, f.teams.find((t) => t.isUser))}<div class="grow"><b>${esc(playerTag(p))}</b><div class="abil">${abilityLine(p)}</div></div></div>`).join('')}</div>` : ''}
-    <h2>ほかの球団の名前</h2>
-    <div class="card">${f.teams.filter((t) => !t.isUser).map((t) => `<div class="row" style="margin-bottom:6px"><span class="muted small" style="width:5.5em">${LEAGUE_NAMES[t.league].replace('リーグ', '')}</span><input data-ai-name="${t.id}" value="${esc(t.name)}" style="flex:1;min-width:0"></div>`).join('')}
-      <p class="muted small">AI球団の名前は自動で付けています。ここで変えられます。</p></div>
+    <div class="card"><b>ほかの球団の名前とロゴ</b><p class="small">球団名・略称・ロゴ・色・球場名を変えられます。始めた後も、「球団」→「設定」で変えられます。</p></div>
+    ${teamEditList(f.teams)}
     <div class="row"><button class="sub" id="wz-back">戻る</button><button id="wz-start">この内容でシーズンを始める</button></div>`;
 }
 
@@ -368,7 +359,7 @@ export function renderWizard(el: HTMLElement): void {
         turf: val('st-turf') as Stadium['turf'],
         seaside: checked('st-sea'),
       };
-      ws.logo = { shape: val('lg-shape') as Logo['shape'], motif: val('lg-motif') as Logo['motif'], text: val('lg-text').slice(0, 3), main: val('lg-main'), sub: val('lg-sub') };
+      ws.logo = readLogo(el);
       // 作りかけのメンバーがあれば、新球団の情報だけ書き換える
       if (ws.founding) {
         const u = ws.founding.teams.find((t) => t.isUser)!;
@@ -445,10 +436,7 @@ export function renderWizard(el: HTMLElement): void {
   }
 
   if (ws.step === 5 && f) {
-    el.querySelectorAll<HTMLInputElement>('[data-ai-name]').forEach((x) => x.addEventListener('change', () => {
-      const t = f.teams.find((tt) => tt.id === Number(x.dataset.aiName))!;
-      if (x.value.trim()) t.name = x.value.trim();
-    }));
+    bindTeamEdit(el, f.teams);
     $('wz-back')!.addEventListener('click', () => go(f.method === 'omakase' ? 3 : 4));
     $('wz-start')!.addEventListener('click', () => {
       if (f.method !== 'omakase' && f.picks.length !== INITIAL_MEMBERS) return alert(`初期メンバーはちょうど${INITIAL_MEMBERS}人選んでください（今${f.picks.length}人）`);
