@@ -8,6 +8,7 @@ import { advanceDays, createWorld } from '../src/core/season/advance';
 import { runPostseason } from '../src/core/season/postseason';
 import { emptyBat } from '../src/core/season/stats';
 import { hireCoach } from '../src/core/training';
+import { markOffTodo, offTodoLeft } from '../src/core/offTodo';
 import type { World } from '../src/core/season/types';
 import type { Player } from '../src/core/types';
 import { playDraft } from './helpers';
@@ -59,12 +60,14 @@ describe('引退を勧める', () => {
       Object.assign(p, { age: 35, attachment: 50, proYears: 13 });
       expect(canAdvise(w, p)).toBe(true);
       w.rngState += i * 7919;
+      for (const key of ['coach', 'ticket'] as const) markOffTodo(w, key, true);
       const r = adviseRetire(w, p.id);
       expect(canAdvise(w, p)).toBe(false);
       expect(adviseRetire(w, p.id)).toHaveProperty('error');
       if ('error' in r) throw new Error(r.error);
       if (r.result === 'refused') {
         no++;
+        expect(w.offseason!.done).toContain('coach');
         expect([p.teamId, p.attachment, w.offseason!.contracts[p.id].status]).toEqual([1, 50 - ADVISE.attachmentDown, 'pending']);
         continue;
       }
@@ -73,6 +76,9 @@ describe('引退を勧める', () => {
       expect(w.offseason!.retired.some((x) => x.teamId === 1 && x.age === 35)).toBe(true);
       const c = w.club!.coachPool!.filter((x) => x.ex?.playerId === p.id);
       expect(c).toHaveLength(1);
+      // コーチの準備だけ、完了が外れて、もう一度知らせる
+      expect(w.offseason!.done).toEqual(['ticket']);
+      expect(offTodoLeft(w).some((x) => x.key === 'coach')).toBe(true);
       expect(hireCoach(w, c[0].id, 1e9)).toBeNull();
       expect(w.club!.coaches![c[0].kind]!.ex!.playerId).toBe(p.id);
     }

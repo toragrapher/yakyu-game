@@ -63,6 +63,7 @@ import { refreshCoachPool, resetTrainingYear } from '../training';
 import { offer } from './contract';
 import { fanPenalty, yearEndFans } from '../gate';
 import { hasDivisions, qualifiers } from '../season/divisions';
+import { markOffTodo } from '../offTodo';
 import { runAutumn } from '../autumn';
 import { aiMultiYear, extendable } from '../multiYear';
 import { closeReturnees, openAsks, openOverseas, returneeOf, yearOverseas } from '../overseas';
@@ -734,7 +735,14 @@ export function adviseRetire(w: World, id: number): { result: 'retired' | 'refus
   if (nominateHall(w, p)) w.season.news.unshift({ date, text: `【殿堂】引退した${fullName(p)}が、名選手の殿堂の候補になりました` });
   withRng(w, (rng) => addAlumni(w, rng, [{ player: p, team: w.userTeamId }], true));
   const a = w.alumni?.find((x) => x.coach.ex?.playerId === p.id);
-  if (a) (w.club!.coachPool ??= []).push(a.coach);
+  if (a) {
+    (w.club!.coachPool ??= []).push(a.coach);
+    // コーチの準備を先に完了にしていたら、候補が増えたので、もう一度知らせる
+    if (off.done?.includes('coach')) {
+      markOffTodo(w, 'coach', false);
+      w.season.news.unshift({ date, text: `【オフの準備】${fullName(p)}がコーチの候補に加わったので、「コーチの入れ替え」の完了を外しました。もう一度確かめてください` });
+    }
+  }
   refreshFame(w);
   noteFanLoss(w, `${fullName(p)}の引退`, fanPenalty(w, 'retire', { proYears: p.proYears, attachment: p.attachment, releasesThisYear: 0 }));
   return { result: 'retired' };

@@ -359,8 +359,9 @@ export function bindContractTab(el: HTMLElement, w: World): void {
   on('[data-advise]', 'click', (b) => {
     const p = w.players.find((x) => x.id === Number(b.dataset.advise))!;
     if (!confirm(`${fullName(p)}（${p.age}歳）に引退を勧めますか？（受ける見込み：${chanceWord(adviseChance(w, p))}）\n受ければこの冬に引退し、すぐにコーチの候補に入ります。断られると愛着が下がり、この冬はもう勧められません。`)) return;
+    const done = w.offseason?.done?.includes('coach');
     const r = adviseRetire(w, p.id);
-    alert('error' in r ? r.error : r.result === 'retired' ? `${fullName(p)}は勧めを受けて、引退を決めました。「球団」のコーチの候補に入っています` : `${fullName(p)}は「まだやれます」と、現役を続ける考えです（愛着が下がりました）`);
+    alert('error' in r ? r.error : r.result === 'retired' ? `${fullName(p)}は勧めを受けて、引退を決めました。「球団」のコーチの候補に入っています${done ? '。コーチの準備の「完了」を外したので、もう一度確かめてください' : ''}` : `${fullName(p)}は「まだやれます」と、現役を続ける考えです（愛着が下がりました）`);
     app.refresh();
   });
   on('[data-promote]', 'click', (b) => {
