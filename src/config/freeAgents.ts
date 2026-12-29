@@ -15,6 +15,19 @@ export const FREE_WISH = {
   /** 1週間たつごとに下がる割合 */
   weekly: 0.06,
 };
+/**
+ * 来年の所属がない不安（0〜1）。市場が開いて from 週を過ぎると（年明け）ふくらみ、full 週（1月21日）で最大になる。
+ * 関心のある球団1つごとに、不安は calm の割合だけ小さい
+ */
+export const FREE_WORRY = {
+  from: 3, full: 6, calm: 0.25,
+  /** 不安が最大のとき、希望額がさらに下がる割合 */
+  salary: 0.35,
+  /** 不安がこの値以上なら、複数年と一軍確約にこだわらない */
+  giveUp: 0.5,
+  /** 不安が最大のとき、育成契約を受ける見込みに足す分 */
+  ikusei: 0.3,
+};
 /** 年数と一軍確約の希望 */
 export const FREE_YEARS: readonly (readonly [number, number])[] = [[1, 80], [2, 20]];
 export const FREE_PROMISE = 0.15;

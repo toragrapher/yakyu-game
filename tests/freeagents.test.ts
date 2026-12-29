@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { MIN_SALARY_IKUSEI, MIN_SALARY_ROSTER } from '../src/config/budget';
 import { CONTRACT } from '../src/config/contract';
 import { autoPick, chooseMethod, finishFounding, startFounding } from '../src/core/founding';
-import { freeIkuseiChance, freePlayers, freeWish, interest, isOwnCut, lastSalary, refreshInterest, settleFree } from '../src/core/freeAgents';
-import { bulkTerms, processTalks, sendBulk, sendOffer, target, waitingTalks } from '../src/core/negotiation';
+import { freeIkuseiChance, freePlayers, freeWish, interest, isOwnCut, lastSalary, refreshInterest, settleFree, worryOf } from '../src/core/freeAgents';
+import { bulkTerms, processTalks, satisfaction, sendBulk, sendOffer, target, waitingTalks, wishOf } from '../src/core/negotiation';
 import { minOffer } from '../src/core/offseason/contract';
 import { autoRoster, autoActive, autoFa, bulkAmount, bulkOffer, bulkTargets, closeYear, finishCamp, finishContracts, finishRoster, letDeclareFa, makeOffer, passWeek, releasePlayer, syncFirstYear } from '../src/core/offseason/offseason';
 import { overall } from '../src/core/ratings';
@@ -66,6 +66,37 @@ describe('自由契約の選手との交渉', () => {
     const before = freeWish(w, p);
     w.offseason!.date = '2028-01-10';
     expect(freeWish(w, p)).toBeLessThan(before);
+  });
+
+  it('年が明けると、来年の所属を気にして条件を譲る。関心のある球団が多い選手ほど譲らない', () => {
+    const w = market();
+    const ps = tryoutCandidates(w).filter((p) => lastSalary(w, p) > MIN_SALARY_ROSTER * 4);
+    const setFans = (n: number) => { for (const p of ps) w.tryout!.info![p.id].fans = [2, 3, 4].slice(0, n).map((id) => id); };
+    const at = (date: string, n: number) => {
+      w.offseason!.date = date;
+      setFans(n);
+      const wish = ps.map((p) => wishOf(w, p.id));
+      // 希望どおりの条件を出したときの満足度（球団の弱さ・新しい球団への不安など、条件以外の不満が残る）
+      const calm = ps.map((p, i) => satisfaction(w, p.id, wish[i]));
+      return { worry: worryOf(w, ps[0]), salary: ps.reduce((s, p) => s + freeWish(w, p), 0), years: wish.filter((x) => x.years > 1).length, promise: wish.filter((x) => x.firstTeam).length, sour: calm.filter((x) => x < -0.001).length, ikusei: ps.reduce((s, p) => s + freeIkuseiChance(w, p), 0) };
+    };
+    // 自球団を弱くして、チームの強さへの不満を作る
+    Object.assign(w.season.standings.first[1], { w: 15, l: 45 });
+    const [dec, jan, late] = [at('2027-12-28', 0), at('2028-01-08', 0), at('2028-01-22', 0)];
+    expect([dec.worry, late.worry]).toEqual([0, 1]);
+    expect(jan.worry).toBeGreaterThan(0);
+    expect(jan.worry).toBeLessThan(1);
+    // 毎週の下がり方（6%）だけのときより、はっきり安い
+    expect(late.salary).toBeLessThan(dec.salary * 0.94 ** 4 * 0.75);
+    expect(dec.years + dec.promise).toBeGreaterThan(0);
+    expect(late.years + late.promise).toBe(0);
+    expect(dec.sour).toBeGreaterThan(0);
+    expect(late.sour).toBe(0);
+    expect(late.ikusei).toBeGreaterThan(dec.ikusei);
+    const hot = at('2028-01-22', 3);
+    expect(hot.worry).toBeCloseTo(0.25);
+    expect(hot.salary).toBeGreaterThan(late.salary);
+    for (const p of ps) expect(freeWish(w, p)).toBeGreaterThanOrEqual(MIN_SALARY_ROSTER);
   });
 
   it('回答は5〜9日後に届き、それまで入団しない。合意すると、その年俸で入団する', () => {

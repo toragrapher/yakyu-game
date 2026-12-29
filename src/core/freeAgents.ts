@@ -2,7 +2,7 @@
 import { AI_FA_YEARS } from '../config/deal';
 import { MIN_SALARY_ROSTER } from '../config/budget';
 import {
-  FREE_AI_MAX, FREE_BID, FREE_BID_NEED, FREE_BID_SCORE, FREE_DEPTH, FREE_FANS_GAIN, FREE_FANS_MAX, FREE_IKUSEI, FREE_SCOUT_NOISE, FREE_WEEKLY, FREE_WISH,
+  FREE_AI_MAX, FREE_BID, FREE_BID_NEED, FREE_BID_SCORE, FREE_DEPTH, FREE_FANS_GAIN, FREE_FANS_MAX, FREE_IKUSEI, FREE_SCOUT_NOISE, FREE_WEEKLY, FREE_WISH, FREE_WORRY,
 } from '../config/freeAgents';
 import { ROSTER_LIMIT } from '../config/league';
 import { TERM_WEIGHTS as TW } from '../config/negotiation';
@@ -50,19 +50,28 @@ export function marketWeeks(w: World): number {
   return off?.date ? Math.max(0, Math.floor(daysBetween(phaseFrom(off, 'roster'), off.date) / 7)) : 0;
 }
 
-/** 本当の希望額：今年の年俸の4〜9割。能力からは決めない（額から力が読めないように） */
+/** 来年の所属がない不安（0〜1）：オフの後半ほど大きく、関心のある球団が多い選手ほど小さい（全球団に同じ） */
+export function worryOf(w: World, p: Player): number {
+  const F = FREE_WORRY;
+  const late = Math.max(0, Math.min(1, (marketWeeks(w) - F.from) / (F.full - F.from)));
+  return late * Math.max(0, 1 - interest(w, p) * F.calm);
+}
+/** 球団への不満は、所属がない不安が大きいほど気にしなくなる */
+export const eased = (v: number, worry: number): number => (v < 0 ? v * (1 - worry) : v);
+
+/** 本当の希望額：今年の年俸の3〜9割から、週がたつほど、来年の所属を気にするほど下がる。能力からは決めない（額から力が読めないように） */
 export function freeWish(w: World, p: Player): number {
   const F = FREE_WISH;
   const rng = new Rng((w.seed ^ Math.imul(p.id, 2654435761) ^ 0x3f7e) >>> 0);
   const rate = F.base + interest(w, p) * F.perClub + (p.age <= F.youngAge ? F.young : p.age >= F.oldAge ? F.old : 0) + usage(w, p) * F.usage + (rng.next() * 2 - 1) * F.noise;
-  const v = lastSalary(w, p) * Math.max(F.range[0], Math.min(F.range[1], rate)) * (1 - F.weekly) ** marketWeeks(w);
+  const v = lastSalary(w, p) * Math.max(F.range[0], Math.min(F.range[1], rate)) * (1 - F.weekly) ** marketWeeks(w) * (1 - FREE_WORRY.salary * worryOf(w, p));
   return Math.max(MIN_SALARY_ROSTER, Math.round(v / 10) * 10);
 }
 
 /** 育成契約の提示を受ける見込み（0〜1） */
 export function freeIkuseiChance(w: World, p: Player): number {
   const I = FREE_IKUSEI;
-  return Math.max(0, Math.min(I.max, I.base - Math.max(0, overall(p) - I.from) * I.perOverall + (p.age <= I.youngAge ? I.young : 0) - interest(w, p) * I.perClub));
+  return Math.max(0, Math.min(I.max, I.base - Math.max(0, overall(p) - I.from) * I.perOverall + (p.age <= I.youngAge ? I.young : 0) - interest(w, p) * I.perClub + worryOf(w, p) * FREE_WORRY.ikusei));
 }
 
 /** 他球団が1人に使えるお金。海外から復帰する選手には、FAと同じく、手元に残す分を除いた資金の中で払う */
@@ -130,11 +139,12 @@ function take(w: World, rng: Rng, p: Player, teamId: number): void {
  * mine は自球団の条件への満足度。手を挙げた他球団と、決まった球団を返す
  */
 export function settleFree(w: World, rng: Rng, p: Player, mine: number): { bidders: number[]; to: number } {
+  const worry = worryOf(w, p);
   const bids = (infoOf(w, p).fans).filter((id) => canTake(w, id, p) && rng.chance(FREE_BID)).map((id) => {
     const t = w.teams.find((x) => x.id === id)!;
     const st = w.season.standings.first[id];
     const pct = st && st.w + st.l > 0 ? winPct(st) : 0.5;
-    return { id, s: rng.normal(...FREE_BID_SCORE) + (pct - 0.5) * TW.win + (t.homePref === p.birthPref ? TW.homeBig : 0) + friendScore(w, p, id) + (teamNeed(w, id, tradeGroup(p)) - 1) * FREE_BID_NEED + (returneeOf(w, p.id)?.from === id ? RETURN_HOME : 0) };
+    return { id, s: rng.normal(...FREE_BID_SCORE) + eased((pct - 0.5) * TW.win, worry) + (t.homePref === p.birthPref ? TW.homeBig : 0) + friendScore(w, p, id) + (teamNeed(w, id, tradeGroup(p)) - 1) * FREE_BID_NEED + (returneeOf(w, p.id)?.from === id ? RETURN_HOME : 0) };
   }).sort((a, b) => b.s - a.s);
   const best = bids[0];
   if (best && best.s > mine) {

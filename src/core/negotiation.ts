@@ -19,10 +19,10 @@ import { WARY_SALARY, WARY_SCORE } from '../config/newClub';
 import { wariness } from './newClub';
 import { RETURN_HOME } from '../config/overseas';
 import { noteReturn, returneeOf } from './overseas';
-import { freeIkuseiChance, freeWish, interest, isOwnCut, noteMarket, settleFree } from './freeAgents';
+import { eased, freeIkuseiChance, freeWish, interest, isOwnCut, noteMarket, settleFree, worryOf } from './freeAgents';
 import { signTryout } from './tryout';
 import { MIN_SALARY_IKUSEI, MIN_SALARY_ROSTER } from '../config/budget';
-import { FREE_PROMISE, FREE_UNPOPULAR, FREE_YEARS } from '../config/freeAgents';
+import { FREE_PROMISE, FREE_UNPOPULAR, FREE_WORRY, FREE_YEARS } from '../config/freeAgents';
 import { facilityLevel } from './facilities';
 import { availableFunds, pay } from './finance';
 import { joinForeign, marketClosed } from './foreign';
@@ -82,7 +82,10 @@ export function wishOf(w: World, id: number): Wish {
   }
   if (kind === 'free') {
     const priority = ({ money: 'money', ambitious: 'win', local: 'home' } as Partial<Record<string, Priority>>)[p.personality] ?? 'play';
-    return { salary: round10(freeWish(w, p) * more), years: rng.weighted(FREE_YEARS.map((x) => [x[0], x[1]] as const)), bonus: 0, firstTeam: rng.chance(FREE_PROMISE), priority };
+    const [years, firstTeam] = [rng.weighted(FREE_YEARS.map((x) => [x[0], x[1]] as const)), rng.chance(FREE_PROMISE)];
+    // オフの後半になっても所属が決まらなければ、複数年と一軍確約はあきらめる
+    const giveUp = worryOf(w, p) >= FREE_WORRY.giveUp;
+    return { salary: round10(freeWish(w, p) * more), years: giveUp ? 1 : years, bonus: 0, firstTeam: firstTeam && !giveUp, priority };
   }
   const base = kind === 'fa' ? w.offseason!.fa!.list.find((x) => x.playerId === id)!.wish : w.offseason!.contracts[id].wish;
   const salary = round10(base * between(FA_WISH.salary) * more);
@@ -141,15 +144,16 @@ function parts(w: World, id: number, t: Terms): Record<'salary' | 'years' | 'pro
   const gap = t.years - wish.years;
   const st = w.season.standings.first[w.userTeamId];
   const pct = st && st.w + st.l > 0 ? winPct(st) : 0.5;
+  const worry = kind === 'free' ? worryOf(w, p) : 0;
   return {
     salary: ((t.salary + incentiveWorth(t.incentive)) / wish.salary - 1) * (is('money') ? TW.salaryMoney : TW.salary),
     years: gap > 0 && (kind === 'fa' || kind === 'stay') && termView(w, p) === 'short' ? -TW.shortOnly : (gap < 0 ? gap * TW.yearShort : Math.min(1, gap) * TW.yearLong) * (is('stability') ? TW.stability : 1),
     promise: (wish.firstTeam && !t.firstTeam ? -TW.promise : !wish.firstTeam && t.firstTeam ? TW.promiseExtra : 0) * (is('play') ? TW.play : 1),
-    win: (pct - 0.5) * (is('win') ? TW.winBig : TW.win),
-    home: team(w).homePref === p.birthPref ? (is('home') ? TW.homeBig : TW.home) : is('home') ? -TW.homeBig / 2 : 0,
+    win: eased((pct - 0.5) * (is('win') ? TW.winBig : TW.win), worry),
+    home: eased(team(w).homePref === p.birthPref ? (is('home') ? TW.homeBig : TW.home) : is('home') ? -TW.homeBig / 2 : 0, worry),
     friend: friendScore(w, p, w.userTeamId),
     trust: -trustLoss(w, todayOf(w)),
-    wary: -WARY_SCORE * waryOf(w, id),
+    wary: eased(-WARY_SCORE * waryOf(w, id), worry),
     // 自球団からFAになった選手：今の球団への愛着
     love: ownFa(w, id) ? TW.stayBase + (p.attachment - 50) * TW.stayLove : 0,
   };

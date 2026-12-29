@@ -184,6 +184,8 @@ export const lastCall = (w: World): boolean => tryoutOpen(w) && !!w.offseason?.d
 
 /** 期限の日の穴埋め：残った選手をその場で獲る。候補が足りなければ用意する（ここで必ず人数がそろう） */
 export function emergencyFill(w: World, rng: Rng): void {
+  // 元の年俸ではなく、今の希望額で契約する
+  for (const p of tryoutCandidates(w)) p.salary = Math.min(p.salary, Math.round((freeWish(w, p) * (1 + WARY_SALARY * wariness(w))) / 10) * 10);
   autoFillTryout(w);
   for (let i = 0; i < 60 && openingShortfall(w).length; i++) {
     const g = openingShortfall(w)[0].group ?? 'P';

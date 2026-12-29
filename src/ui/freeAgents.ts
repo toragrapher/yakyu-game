@@ -1,10 +1,10 @@
 // 補強の「自由契約交渉」：候補の一覧、1人ずつの交渉、まとめて条件を出す
-import { BULK_CUTS } from '../config/freeAgents';
+import { BULK_CUTS, FREE_WORRY } from '../config/freeAgents';
 import { OPENING_MIN, ROSTER_LIMIT } from '../config/league';
 import { seenSort, then, type Cmp } from '../core/playerSort';
 import { abilityItems, sorter } from './sortBar';
 import { availableFunds } from '../core/finance';
-import { freeIkuseiChance, interest, lastSalary } from '../core/freeAgents';
+import { freeIkuseiChance, interest, lastSalary, worryOf } from '../core/freeAgents';
 import { fullName, POS_LABEL, ROLE_LABEL } from '../core/labels';
 import { bulkTerms, sendBulk, talkOf, waitingTalks, wishView } from '../core/negotiation';
 import { userRosterCount } from '../core/offseason/offseason';
@@ -71,7 +71,7 @@ export function renderFreeTab(w: World): string {
   const last = lastCall(w);
   return `<div class="mk-title"><span>ストーブリーグ</span><b>自由契約交渉</b></div>${offBar(w)}${waryNote(w)}
     <div class="card">
-      <p class="small">自由契約になった選手と交渉します。条件を出すと<b>5〜9日後</b>に回答が届きます。ほかの球団も関心を持っていると、条件しだいで取られることがあります。人気のない選手は、日がたつほど安く契約できます。</p>
+      <p class="small">自由契約になった選手と交渉します。条件を出すと<b>5〜9日後</b>に回答が届きます。ほかの球団も関心を持っていると、条件しだいで取られることがあります。日がたつほど希望額は下がり、<b>年が明けると</b>、来年の所属がないことを気にして条件を大きく譲ります。ほかの球団の関心が多い選手は、あまり譲りません。</p>
       <p class="muted small">希望額は、今年の年俸より低めです。能力は視察でわかった幅で、くわしい力は入団後にわかります。自球団が自由契約にした選手とは、この冬は契約できません。</p>
       <div class="row small" style="justify-content:space-between"><span>使える資金 <b>${moneyLabel(availableFunds(w))}</b></span><span>回答待ち <b>${waitingTalks(w).filter((t) => t.kind === 'free').length}件</b>・獲得 <b>${signed.length}人</b></span></div>
       <div class="tiles" style="margin:8px 0">${counts.map((c) => `<div class="tile"><div class="tile-k">${c.label}</div><div class="tile-v ${c.have < c.need ? 'short' : 'ok'}">${c.have}<small>/${c.need}</small></div></div>`).join('')}</div>
@@ -89,11 +89,12 @@ export function renderFreeTab(w: World): string {
     <div class="card">${order.sort(rows).slice(0, shown).map(({ p, n, rep }) => {
       const can = !last && pickable(w, p);
       const ch = freeIkuseiChance(w, p);
+      const worry = worryOf(w, p);
       return `<div class="prow ng-row">${last ? '' : `<input type="checkbox" class="tr-pick" data-fr-pick="${p.id}" aria-label="${esc(fullName(p))}を選ぶ" ${chosen.has(p.id) ? 'checked' : ''} ${can ? '' : 'disabled'}>`}${faceOf(p)}<div class="grow">
         <div><b>${esc(fullName(p))}</b> <span class="muted small">${posOf(p)}｜${p.age}歳｜${returneeOf(w, p.id) ? '復帰の目安の年俸' : '今年の年俸'}${moneyLabel(lastSalary(w, p))}</span></div>${returneeOf(w, p.id) ? `<div>${returneeMark(w, p)}</div>` : ''}
         ${clubLine(w, p)}
         <div class="abil">${reportAbilities(rep)}</div>
-        <div><span class="fit ${n ? 'bad' : 'good'}">${n ? `${n}球団が関心` : 'ほかの球団の関心なし'}</span>${fitHtml(w, p)}${ch >= 0.5 ? '<span class="fit">育成でも受けそう</span>' : ''}</div>
+        <div><span class="fit ${n ? 'bad' : 'good'}">${n ? `${n}球団が関心` : 'ほかの球団の関心なし'}</span>${worry > 0 ? `<span class="fit good">${worry >= FREE_WORRY.giveUp ? '条件を大きく譲りそう' : '来年の所属を気にしている'}</span>` : ''}${fitHtml(w, p)}${ch >= 0.5 ? '<span class="fit">育成でも受けそう</span>' : ''}</div>
         ${talkHtml(w, p.id, last)}</div></div>`;
     }).join('') || '<p class="muted">該当する選手はいません</p>'}
       ${rows.length > shown ? `<button class="sub" id="fr-more" style="width:100%;margin-top:8px">もっと見る（残り${rows.length - shown}人）</button>` : ''}</div>
