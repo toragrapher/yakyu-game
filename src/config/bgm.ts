@@ -3,8 +3,11 @@
 
 /** ふだんの画面、試合速報、ドラフト会議 */
 export type SongKey = 'home' | 'live' | 'draft';
-/** 音色：のばす弦、独奏のバイオリン、低い弦、ベース、金管の合いの手、トランペット、サックス、チェンバロ、フルート、ピアノ、鉄琴 */
-export type Voice = 'strings' | 'violin' | 'cello' | 'bass' | 'brass' | 'trumpet' | 'sax' | 'harpsi' | 'flute' | 'piano' | 'vibes';
+/** 音色：ベース、金管の合いの手、トランペット、サックス、ピアノ、鉄琴 */
+export type SynthVoice = 'bass' | 'brass' | 'trumpet' | 'sax' | 'piano' | 'vibes';
+/** 生の楽器に近い音（core/orchestra.ts）：バイオリン・ビオラ・チェロ・コントラバスの集まり、ホルン、フルート、チェンバロ */
+export type OrchestraVoice = 'violins' | 'violas' | 'cellos' | 'basses' | 'horns' | 'flute' | 'harpsi';
+export type Voice = SynthVoice | OrchestraVoice;
 export interface Part {
   voice: Voice;
   /** 音の大きさ（1が基準）と、左右の位置（−1＝左、1＝右） */
@@ -20,6 +23,10 @@ export interface Song {
   swing: number;
   /** 響きの深さ */
   reverb: number;
+  /** 広い会場の響きにする */
+  hall?: boolean;
+  /** ティンパニ：[小節（1から）, 16分音符の位置, 音の高さ, 強さ] */
+  timpani?: readonly (readonly [number, number, string, number])[];
   parts: Part[];
   /** 打楽器：小節ごとのパターンの名前。x＝鳴らす、X＝強く、o＝ごく弱く（1文字が16分音符） */
   drums: Record<string, Partial<Record<'kick' | 'snare' | 'hat' | 'ride' | 'taiko' | 'clap' | 'whistle' | 'cymbal', string>>>;
@@ -179,30 +186,46 @@ const DRAFT_LOW = [
   'D3:4 A3:4 F#3:4 D3:4', 'C#3:4 E3:4 A3:4 C#3:4', 'B2:4 F#3:4 D3:4 B2:4', 'A2:4 C#3:4 F#3:4 A2:4', 'G2:4 D3:4 B2:4 G2:4', 'F#2:4 A2:4 D3:4 F#2:4', 'G2:4 B2:4 A2:4 C#3:4', 'D3:4 A2:4 D2:8',
 ];
 const MINUET = ['F#5:4 A5:4 F#5:3 E5:1 D5:4', 'E5:4 A5:4 E5:3 D5:1 C#5:4', 'D5:4 F#5:4 D5:3 C#5:1 B4:4', 'C#5:6 B4:1 A4:1 C#5:4 F#5:4'];
+/** ビオラは和音の真ん中を、ホルンは後半で和音の土台を、長くのばして支える */
+const inner = (pick: (c: string[]) => string) => DRAFT_CHORDS.map((c) => c.map((x) => `${pick(x.split('+'))}:${16 / c.length}`).join(' ')).join(' | ');
+const octave = (name: string) => `${name.slice(0, -1)}${Number(name.slice(-1)) - 1}`;
+/** コントラバス：チェロの1オクターブ下を、1拍目と3拍目に */
+const DRAFT_DEEP = DRAFT_LOW.map((bar) => { const t = bar.split(' ').map((x) => x.split(':')); let at = 0; const on = new Map(t.map(([n, l]) => { const v = [at, n] as const; at += Number(l); return v; })); return on.has(8) ? `${octave(on.get(0)!)}:8 ${octave(on.get(8)!)}:8` : `${octave(on.get(0)!)}:16`; }).join(' | ');
+const VIOLIN_1 = [
+  ...MINUET, 'B4:3 C#5:1 D5:4 G5:4 F#5:2 E5:2', 'F#5:4 A5:4 D5:4 F#5:4', 'G5:3 F#5:1 E5:4 C#5:3 D5:1 E5:2 C#5:2', 'D5:12 -:4',
+  'A5:4 F#5:2 G5:2 A5:4 B5:2 A5:2', 'G5:4 B5:4 G5:3 F#5:1 G5:4', 'E5:2 F#5:2 G5:4 E5:3 D5:1 C#5:4', 'D5:4 F#5:4 A5:8', 'B5:4 F#5:2 G5:2 F#5:4 D5:4', 'E5:4 G#5:4 B5:3 A5:1 G#5:4', 'A5:4 E5:4 D5:3 C#5:1 B4:4', 'A4:12 -:4',
+  // 中ほどはフルートにゆずり、下で支える
+  'A4:8 C#5:8', 'A4:8 D5:8', 'B4:8 D#5:8', 'B4:8 E5:8', 'G4:8 A4:8', 'A4:8 F#4:8', 'G4:8 B4:8', 'A4:4 C#5:4 E5:4 G5:4',
+  ...MINUET, 'B5:3 A5:1 G5:4 D5:4 G5:4', 'A5:3 G5:1 F#5:4 D5:4 F#5:4', 'G5:4 E5:2 F#5:2 E5:3 D5:1 C#5:4', 'D5:12 -:4',
+];
 const DRAFT: Song = {
-  bpm: 88, bars: 32, swing: 0, reverb: 0.42,
+  bpm: 80, bars: 32, swing: 0, reverb: 0.4, hall: true,
   parts: [
-    { voice: 'violin', gain: 0.54, pan: -0.12, notes: [
-      ...MINUET, 'B4:3 C#5:1 D5:4 G5:4 F#5:2 E5:2', 'F#5:4 A5:4 D5:4 F#5:4', 'G5:3 F#5:1 E5:4 C#5:3 D5:1 E5:2 C#5:2', 'D5:12 -:4',
-      'A5:4 F#5:2 G5:2 A5:4 B5:2 A5:2', 'G5:4 B5:4 G5:3 F#5:1 G5:4', 'E5:2 F#5:2 G5:4 E5:3 D5:1 C#5:4', 'D5:4 F#5:4 A5:8', 'B5:4 F#5:2 G5:2 F#5:4 D5:4', 'E5:4 G#5:4 B5:3 A5:1 G#5:4', 'A5:4 E5:4 D5:3 C#5:1 B4:4', 'A4:12 -:4',
-      // 中ほどはフルートにゆずり、下で支える
-      'A4:8 C#5:8', 'A4:8 D5:8', 'B4:8 D#5:8', 'B4:8 E5:8', 'G4:8 A4:8', 'A4:8 F#4:8', 'G4:8 B4:8', 'A4:4 C#5:4 E5:4 G5:4',
-      ...MINUET, 'B5:3 A5:1 G5:4 D5:4 G5:4', 'A5:3 G5:1 F#5:4 D5:4 F#5:4', 'G5:4 E5:2 F#5:2 E5:3 D5:1 C#5:4', 'D5:12 -:4',
+    { voice: 'violins', gain: 0.66, pan: -0.4, notes: VIOLIN_1.join(' | ') },
+    { voice: 'violins', gain: 0.34, pan: 0.1, notes: [
+      'D5:8 A4:8', 'C#5:8 A4:8', 'B4:8 F#4:8', 'A4:8 C#5:8', 'G4:8 B4:8', 'A4:8 A4:8', 'B4:8 G4:8', 'F#4:12 -:4',
+      'F#4:4 D4:12', 'D4:8 G4:8', 'E4:8 E4:8', 'F#4:16', 'D4:8 F#4:8', 'E4:8 D4:8', 'C#4:8 D4:8', 'C#4:16',
+      'E4:16', 'F#4:16', 'F#4:16', 'G4:16', 'E4:16', 'D4:16', 'D4:16', 'E4:16',
+      // 最後は、バイオリンの節の1オクターブ下を重ねて厚くする
+      ...VIOLIN_1.slice(24).map((bar) => bar.replace(/[A-G]#?\d/g, octave)),
     ].join(' | ') },
-    { voice: 'flute', gain: 0.31, pan: 0.28, notes: [
+    { voice: 'violas', gain: 0.35, pan: 0.3, notes: inner((c) => c[1]) },
+    { voice: 'cellos', gain: 0.52, pan: 0.42, notes: DRAFT_LOW.join(' | ') },
+    { voice: 'basses', gain: 0.46, pan: 0.5, notes: DRAFT_DEEP },
+    { voice: 'horns', gain: 0.3, pan: -0.15, notes: [...rest(7), 'A3+D4:12 -:4', ...rest(4), ...inner((c) => `${octave(c[2])}+${c[0]}`).split(' | ').slice(12)].join(' | ') },
+    { voice: 'flute', gain: 0.46, pan: 0.12, notes: [
       ...rest(7), '-:8 A5:3 G5:1 F#5:4', ...rest(7), '-:4 C#5:4 E5:4 G5:4',
       'C#5:3 D5:1 E5:4 G5:3 F#5:1 E5:4', 'F#5:3 E5:1 D5:4 A5:8', 'D#5:3 E5:1 F#5:4 A5:3 G5:1 F#5:4', 'G5:3 F#5:1 E5:4 B5:8', 'A5:3 G5:1 E5:4 C#5:3 D5:1 E5:4', 'F#5:4 D5:4 A4:4 D5:4', 'B4:4 D5:4 E5:4 D5:4', 'C#5:4 E5:4 A5:4 E5:4',
       // 最後は、バイオリンの節に3度・6度で寄りそう
       'D5:4 F#5:4 D5:3 C#5:1 A4:4', 'C#5:4 E5:4 C#5:3 B4:1 A4:4', 'B4:4 D5:4 B4:3 A4:1 F#4:4', 'A4:6 G4:1 F#4:1 A4:4 C#5:4', 'G5:3 F#5:1 D5:4 B4:4 D5:4', 'F#5:3 E5:1 D5:4 A4:4 D5:4', 'B4:4 G4:2 A4:2 G4:4 E4:4', 'F#4:12 -:4',
     ].join(' | ') },
-    { voice: 'strings', gain: 0.2, pan: 0.2, notes: [
-      'D5:8 A4:8', 'C#5:8 A4:8', 'B4:8 F#4:8', 'A4:8 C#5:8', 'G4:8 B4:8', 'A4:8 A4:8', 'B4:8 G4:8', 'F#4:12 -:4',
-      'F#4:4 D4:12', 'D4:8 G4:8', 'E4:8 E4:8', 'F#4:16', 'D4:8 F#4:8', 'E4:8 D4:8', 'C#4:8 D4:8', 'C#4:16',
-      'E4:16', 'F#4:16', 'F#4:16', 'G4:16', 'E4:16', 'D4:16', 'D4:16', 'E4:16',
-      'F#4:8 A4:8', 'E4:8 A4:8', 'D4:8 F#4:8', 'C#4:8 F#4:8', 'D4:8 G4:8', 'D4:8 A4:8', 'D4:8 C#4:8', 'D4:12 -:4',
-    ].join(' | ') },
-    { voice: 'harpsi', gain: 0.36, pan: 0.38, notes: DRAFT_HARPSI },
-    { voice: 'cello', gain: 0.36, pan: -0.05, notes: DRAFT_LOW.join(' | ') },
+    { voice: 'harpsi', gain: 0.75, pan: -0.1, notes: DRAFT_HARPSI },
+  ],
+  timpani: [
+    [1, 0, 'D2', 0.6], [8, 0, 'D2', 0.55], [8, 4, 'A2', 0.4], [8, 8, 'D2', 0.6], [9, 0, 'D2', 0.5], [12, 0, 'D2', 0.45], [15, 8, 'E2', 0.45], [16, 0, 'A2', 0.6], [16, 8, 'A2', 0.4],
+    // 最後の節へ向けて、だんだん強く連打する
+    ...Array.from({ length: 16 }, (_, i) => [24, i, 'A2', 0.12 + i * 0.026] as const),
+    [25, 0, 'D2', 0.85], [25, 8, 'D2', 0.4], [26, 0, 'A2', 0.5], [28, 0, 'A2', 0.4], [30, 0, 'D2', 0.5], [31, 8, 'A2', 0.6], [31, 12, 'A2', 0.45], [32, 0, 'D2', 0.85], [32, 8, 'D2', 0.5],
   ],
   drums: { n: {} },
   drumPlan: Array.from({ length: 32 }, () => 'n').join(' '),
