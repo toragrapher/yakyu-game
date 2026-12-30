@@ -122,6 +122,9 @@ export interface Player {
   omen?: { date: string; say: string };
   /** 表彰と記録で、その年に伸びた合計（core/honors.ts） */
   honor?: { y: number; n: number };
+  /** ベテランの指導（core/mentor.ts）：教えて身に付いた回数と、最後に教わった年 */
+  taught?: number;
+  lesson?: number;
   /** オールスターに投票か成績で選ばれ、他球団の選手と交流した年（続いている間だけ） */
   mates?: number[];
   /** ポストシーズンの経験（core/stage.ts）：たまっている経験、最後に出た年と、その年の試合数・経験・上がった愛着 */

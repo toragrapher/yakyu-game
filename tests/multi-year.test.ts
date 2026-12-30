@@ -146,8 +146,11 @@ describe('契約更改での複数年契約', () => {
 
   it('契約が来年で切れる選手には延長を提案でき、断られても今の契約が続く', () => {
     const seen = new Set<string>();
-    for (const personality of ['loyal', 'ambitious'] as const) {
+    // 受けるかどうかは確率なので、乱数を変えて何度か試す
+    for (let i = 0; i < 12; i++) {
+      const personality = i % 2 ? 'ambitious' as const : 'loyal' as const;
       const w = ready();
+      w.rngState += i * 7919;
       const p = mine(w).find((x) => x.age <= 30)!;
       right(p);
       Object.assign(p, { deal: { until: 2028 }, personality, attachment: personality === 'loyal' ? 95 : 5 });

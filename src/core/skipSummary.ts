@@ -46,7 +46,7 @@ export function startSkip(w: World): SkipStart {
   };
 }
 
-const TURN = /^【(覚醒|コーチ|移籍|相談|引退|支配下|因縁|オールスター)】/;
+const TURN = /^【(覚醒|コーチ|指導|移籍|相談|引退|支配下|因縁|オールスター)】/;
 const FEAT = /^【(記録|月間MVP)】/;
 
 /** この間に届いた、交渉の回答 */

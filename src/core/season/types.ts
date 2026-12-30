@@ -736,7 +736,7 @@ export interface AllstarLine {
 }
 
 export interface Moment {
-  kind: 'awake' | 'bloom' | 'misfit' | 'mvp' | 'farewell' | 'park' | 'abroad';
+  kind: 'awake' | 'bloom' | 'misfit' | 'mvp' | 'farewell' | 'park' | 'abroad' | 'mentor';
   playerId: number;
   date: string;
   title: string;

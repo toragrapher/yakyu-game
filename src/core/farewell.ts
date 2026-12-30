@@ -1,4 +1,5 @@
 // 引退の表明と引退試合、引退した選手のコーチ転身
+import { mentorScore, mentorSkill } from './mentor';
 import { COACH_DEFS, type CoachKind } from '../config/coach';
 import type { AbilityKey } from '../config/camp';
 import {
@@ -77,14 +78,14 @@ export function addAlumni(w: World, rng: Rng, retired: { player: Player; team: n
   if (!c) return;
   const pick = retired.filter(({ player: p }) => (advised || p.proYears >= ALUMNI_YEARS) && !p.foreign)
     .map((x) => ({ ...x, own: x.team === w.userTeamId, s: hallScore(w, x.player) }))
-    .filter((x) => advised || x.s >= ALUMNI_SCORE[x.own ? 0 : 1])
+    .filter((x) => advised || x.s >= ALUMNI_SCORE[x.own ? 0 : 1] - mentorScore(x.player))
     .sort((a, b) => Number(b.own) - Number(a.own) || b.s - a.s).slice(0, ALUMNI_PER_YEAR);
   for (const { player: p, team, own, s } of pick) {
     const ab = abilitiesOf(p);
     const best = (keys: readonly AbilityKey[]) => keys.slice().sort((x, y) => (ab[y] ?? 0) - (ab[x] ?? 0))[0];
     const kind: CoachKind = p.pitch ? 'pitching' : p.mainPos === 'C' ? 'battery' : Math.max(ab.contact, ab.power) >= Math.max(ab.speed, ab.defense) ? 'batting' : 'fielding';
     const focus = best(COACH_DEFS.find((d) => d.kind === kind)!.focus);
-    const skill = Math.max(30, Math.min(95, Math.round(ALUMNI_SKILL.base + s * ALUMNI_SKILL.perScore + rng.normal(0, ALUMNI_SKILL.sd))));
+    const skill = Math.max(30, Math.min(95, Math.round(ALUMNI_SKILL.base + s * ALUMNI_SKILL.perScore + mentorSkill(p) + rng.normal(0, ALUMNI_SKILL.sd))));
     c.nextCoachId = (c.nextCoachId ?? 1) + 1;
     (w.alumni ??= []).push({
       from: w.season.year,

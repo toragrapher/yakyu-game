@@ -51,7 +51,7 @@ export function stopReasons(w: World, m: StopMark): string[] {
   add('allstar', () => { const n = starStep(w); return n > m.star && (n === 2 ? 'オールスターが終わりました' : 'オールスターの出場選手が決まりました'); });
   add('injury', () => { const p = ps.find((x) => x.injury && x.injury.days >= STOP_INJURY_DAYS && !m.hurt.has(x.id)); return p && `${fullName(p)}が故障で離脱しました（約${p.injury!.days}日）`; });
   add('feat', () => { const f = w.records?.feats[0]; return f && f !== m.feat && f.text; });
-  add('awake', () => { const x = fresh.find((y) => y.kind !== 'mvp' && y.kind !== 'farewell'); return x && `${x.title}：${x.lines[0]}`; });
+  add('awake', () => { const x = fresh.find((y) => y.kind !== 'mvp' && y.kind !== 'farewell' && y.kind !== 'mentor'); return x && `${x.title}：${x.lines[0]}`; });
   add('omen', () => { const p = ps.find((x) => x.omen && !m.omens.has(x.id)); return p && `${fullName(p)}に、覚醒の前ぶれが出ています`; });
   add('mvp', () => { const x = fresh.find((y) => y.kind === 'mvp'); return x && `${x.lines[0]}が${x.title}に選ばれました`; });
   add('slump', () => m.losing < STOP_LOSING && losing(w) >= STOP_LOSING && `${losing(w)}連敗しています`);

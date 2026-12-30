@@ -46,7 +46,9 @@ for (const wild of [false, true]) describe(`順位が決まった後の若手起
           everUp.add(up);
           checked++;
         }
-        for (const [g, n] of Object.entries(YOUTH_SLOTS)) expect(plan.pairs.filter(([id]) => ids.includes(id) && (byId(w, id).mainPos !== 'P' ? 'F' : byId(w, id).role === 'SP' ? 'SP' : 'RP') === g).length).toBeLessThanOrEqual(n);
+        // 一度落ちてまた上がった若手は、組が2つ残っていても1人と数える
+        const tried = [...new Set(plan.pairs.map(([id]) => id))];
+        for (const [g, n] of Object.entries(YOUTH_SLOTS)) expect(tried.filter((id) => ids.includes(id) && (byId(w, id).mainPos !== 'P' ? 'F' : byId(w, id).role === 'SP' ? 'SP' : 'RP') === g).length).toBeLessThanOrEqual(n);
         // 上げなかった、同じ役割の元気な若手は、上げた若手より将来性が大きくは上回らない
         for (const [up] of plan.pairs) if (pot(w, up) < 50) throw new Error('将来性の低い選手が上がっている');
       }

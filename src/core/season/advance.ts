@@ -27,6 +27,7 @@ import { aiPromo, eventOn, logAcademy, monthlyPromo } from '../promo';
 import { announceRetirements, holdFarewell } from '../farewell';
 import { closeSeasonRequests, monthlyRequest, processRequests } from '../requests';
 import { monthlyAwakening } from '../awakening';
+import { monthlyMentor } from '../mentor';
 import { monthlyMvp } from '../monthly';
 import { setOwnerGoals } from '../owner';
 import { makePredictions } from '../predict';
@@ -338,6 +339,7 @@ export interface DayOutcome {
 function closeMonth(w: World, rng: Rng, date: string): void {
   monthlyMvp(w, date);
   monthlyTraining(w, rng, date);
+  monthlyMentor(w, rng, date);
   monthlyFame(w);
   monthlyPromo(w);
   monthlyAwakening(w, rng, date);
