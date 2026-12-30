@@ -30,6 +30,7 @@ import { friendScore } from './honors';
 import { fullName } from './labels';
 import { moneyLabel } from './money';
 import { Rng } from './rng';
+import { roomProblem } from './room';
 import { addDays } from './season/dates';
 import { winPct } from './season/standings';
 import type { ReplyMark, Talk, Terms, World } from './season/types';
@@ -199,6 +200,14 @@ export function holdFor(w: World, id: number, t: Terms): number {
   return t.salary + t.bonus + extra + (info.from === w.userTeamId ? -p.salary : compensation(info)[0]);
 }
 
+/** 他球団のFA選手と、今年あと何人交渉できるか（決まりの人数だけで見る。except は数えない選手） */
+export function faTurnsLeft(w: World, except?: number): number {
+  const info = w.offseason?.faInfo ?? {};
+  const got = (w.offseason?.fa?.list ?? []).filter((y) => y.to === w.userTeamId && info[y.playerId]?.from !== w.userTeamId).length;
+  const open = waitingTalks(w).filter((y) => y.kind === 'fa' && y.playerId !== except && info[y.playerId]?.from !== w.userTeamId).length;
+  return Math.max(0, FA_MAX_SIGN - got - open);
+}
+
 /** 条件として成り立つか */
 export function termsProblem(w: World, id: number, t: Terms): string | null {
   const x = target(w, id);
@@ -210,16 +219,18 @@ export function termsProblem(w: World, id: number, t: Terms): string | null {
   if (x.kind === 'foreign') {
     const why = marketClosed(w);
     if (why) return why;
-    if (!w.offseason && rosterOf(w, w.userTeamId).length >= ROSTER_LIMIT) return `支配下は${ROSTER_LIMIT}人までです`;
+  }
+  // 出せるオファーは、支配下の空きの数まで（回答待ちの分も数える）
+  if (x.kind !== 'stay' && !t.ikusei && !ownFa(w, id)) {
+    const full = roomProblem(w);
+    if (full) return full;
   }
   if (x.kind === 'free' && !t.ikusei && t.salary < MIN_SALARY_ROSTER) return `支配下の年俸は、${moneyLabel(MIN_SALARY_ROSTER)}以上です`;
   if (x.kind === 'fa') {
     const info = w.offseason!.faInfo!;
     const fa = w.offseason!.fa!;
     if (info[id].from !== w.userTeamId) {
-      const got = fa.list.filter((y) => y.to === w.userTeamId && info[y.playerId].from !== w.userTeamId).length;
-      const open = waitingTalks(w).filter((y) => y.kind === 'fa' && y.playerId !== id && info[y.playerId]?.from !== w.userTeamId).length;
-      if (got + open >= FA_MAX_SIGN) return `他球団の選手と交渉できるのは、1年に${FA_MAX_SIGN}人までです`;
+      if (faTurnsLeft(w, id) <= 0) return `他球団の選手と交渉できるのは、1年に${FA_MAX_SIGN}人までです`;
     }
     const wish = fa.list.find((y) => y.playerId === id)!.wish;
     if (t.salary + incentiveWorth(t.incentive) < wish * FA_MIN_RATIO) return '条件が低すぎて、話を聞いてもらえません';

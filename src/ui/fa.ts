@@ -1,4 +1,6 @@
 // 補強の画面の「契約更改」のタブのうち、FAと現役ドラフトの段階
+import { faTurnsLeft } from '../core/negotiation';
+import { offerRoom } from '../core/room';
 import { ownSort, seenSort, then, type Cmp, type SeenRow } from '../core/playerSort';
 import { abilityItems, sorter, type SortItem } from './sortBar';
 import { fitHtml } from './playerPage';
@@ -74,10 +76,13 @@ function faView(w: World): string {
     ]);
     const rows: Row[] = fa.list.map((x) => { const p = pById(w, x.playerId); return { x, p, rep: rivalReport(w, p) }; });
     const mineOf = (r: Row) => off.faInfo![r.p.id].from === w.userTeamId;
+    // 他球団の選手に出せるのは、交渉できる人数と、支配下の空きの少ないほうまで
+    const faRoom = Math.min(faTurnsLeft(w), offerRoom(w));
     const shown = rows.filter((r) => faFilter === 'all' || (faFilter === 'mine') === mineOf(r));
     return `<div class="mk-title"><span>ストーブリーグ</span><b>FA交渉</b></div>${offBar(w)}${waryNote(w)}<div class="card">
         <p>FAの選手 ${fa.list.length}人（まだ決まっていない選手 ${fa.list.filter((x) => x.status === 'open').length}人）</p>
-        <p class="small">使える資金：<b>${moneyLabel(availableFunds(w))}</b></p>
+        <div class="row small" style="justify-content:space-between"><span>使える資金</span><b>${moneyLabel(availableFunds(w))}</b></div>
+        <div class="row small" style="justify-content:space-between;margin-bottom:8px"><span>他球団の選手へのオファー</span><span>あと <b class="${faRoom ? '' : 'lose'}">${faRoom}人</b></span></div>
         <button class="sub" id="fa-go" style="width:100%">FAを終える（残りの日を進める）</button>
       </div>
       ${stayCard(w)}

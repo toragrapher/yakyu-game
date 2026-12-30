@@ -1,4 +1,5 @@
 // トレード：選手の価値、相手球団の判断と断る理由、成立、相手からの打診
+import { pendingJoins } from './room';
 import { OPENING_MIN, ROSTER_LIMIT } from '../config/league';
 import {
   RIVAL_WIDTH, SALE_CHANCE, SALE_MY_TOP, SALE_REGULARS, SALE_STAR_CHANCE, STAR_OVERALL, TRADE_ACCEPT, TRADE_AGE, TRADE_CASH_FREE, TRADE_CASH_SHARE, TRADE_CORE_ACCEPT, TRADE_CORE_PLAYERS, TRADE_FOREIGN_FACTOR, TRADE_INJURY_LIMIT, TRADE_MAX_CASH, TRADE_MAX_PLAYERS,
@@ -172,7 +173,8 @@ export function tradeProblem(w: World, plan: TradePlan): string | null {
   if (!plan.sale && Math.abs(plan.cash) > TRADE_MAX_CASH) return '金銭が上限を超えています';
   const thin = tooThin(w, w.userTeamId, give, get);
   if (thin) return `${thin}の人数が足りなくなります`;
-  if ((!w.offseason || w.offseason.phase === 'roster') && get.length > give.length && rosterOf(w, w.userTeamId).length - give.length + get.length > ROSTER_LIMIT) return `支配下が${ROSTER_LIMIT}人を超えます`;
+  const wait = pendingJoins(w);
+  if (get.length > give.length && rosterOf(w, w.userTeamId).length - give.length + get.length + wait > ROSTER_LIMIT) return `支配下が${ROSTER_LIMIT}人を超えます${wait ? `（回答待ち${wait}人を含む）` : ''}`;
   const cost = plan.cash + get.reduce((s, p) => s + p.salary, 0) - give.reduce((s, p) => s + p.salary, 0);
   if (cost > 0 && cost > availableFunds(w)) return '使える資金が足りません（金銭と、増える年俸の分が必要です）';
   return null;

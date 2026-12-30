@@ -1,5 +1,6 @@
 // ストーブリーグの合同トライアウト（毎年、戦力の整理の間）：自由契約の候補から、足りない選手を獲る
 // あわせて、開幕に必要な人数（一軍と二軍の試合が組める人数）を確かめる
+import { offerRoom } from './room';
 import { startIkusei, toRoster } from './ikusei';
 import { MIN_SALARY_IKUSEI, MIN_SALARY_ROSTER } from '../config/budget';
 import { TRYOUT_AGE, TRYOUT_CAP_SHIFT, TRYOUT_MAX_OVERALL, TRYOUT_MIN_CATCHERS, TRYOUT_SALARY_BLUR, YEARLY_TRYOUT_POOL } from '../config/founding';
@@ -157,7 +158,7 @@ function freeAgent(w: World, rng: Rng, names: NameRegistry, spec: { pos: Player[
 }
 
 /** 開幕に必要な人数をそろえる候補を選ぶ（回答待ちの人数も数え、断られる分を見込んで少し多めに）。まとめて条件を出すときの「おまかせ」 */
-export function suggestFree(w: World, waiting: number[]): number[] {
+export function suggestFree(w: World, waiting: number[], ikusei = false): number[] {
   const wait = new Set(waiting);
   const list = tryoutCandidates(w).filter((p) => !wait.has(p.id) && !returneeOf(w, p.id) && w.talks?.[p.id]?.status !== 'over').map((p) => ({ p, v: tryoutValue(w, p).value, price: freeWish(w, p) * (1 + WARY_SALARY * wariness(w)) })).sort((a, b) => b.v - a.v);
   const out: number[] = [];
@@ -176,7 +177,8 @@ export function suggestFree(w: World, waiting: number[]): number[] {
       need--;
     }
   }
-  return out;
+  // 支配下で出せるのは、枠の空きの数まで
+  return ikusei ? out : out.slice(0, offerRoom(w));
 }
 
 /** 回答が期限に間に合わない日か（足りない人数を、その場で獲れる） */

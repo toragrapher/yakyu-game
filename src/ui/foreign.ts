@@ -1,4 +1,5 @@
 // 補強の画面の「助っ人外国人」のタブ
+import { offerRoom } from '../core/room';
 import { faceOf } from './face';
 import { seenSort, then, type Cmp } from '../core/playerSort';
 import { abilityItems, sorter } from './sortBar';
@@ -39,6 +40,7 @@ export function renderForeignTab(w: World): string {
   return `${offBar(w)}${deadlineNotice(w)}<div class="card">
       <div class="row small" style="justify-content:space-between"><span>今の助っ人</span><b>${foreignCount(w, w.userTeamId)}人</b></div>
       <div class="row small" style="justify-content:space-between"><span>使える資金</span><b>${moneyLabel(funds)}</b></div>
+      <div class="row small" style="justify-content:space-between"><span>支配下のオファー</span><span>あと <b class="${offerRoom(w) ? '' : 'lose'}">${offerRoom(w)}人</b></span></div>
       ${closed ? `<p class="lose small">${closed}</p>` : ''}
     </div>
     ${talkResults(w, 'foreign')}

@@ -1,4 +1,5 @@
 // 育成選手の支配下登録：シーズン中は7月31日まで（現実の制度と同じ）。オフはドラフトの後ならいつでも
+import { pendingJoins } from './room';
 import { MIN_SALARY_ROSTER } from '../config/budget';
 import { IKUSEI_PROMOTE } from '../config/contract';
 import { IKUSEI_YEARS } from '../config/growth';
@@ -52,7 +53,8 @@ export function promoteClosed(w: World): string | null {
 /** その選手を上げられない理由 */
 export function promoteProblem(w: World, p: Player): string | null {
   if (p.contract !== 'ikusei' || p.teamId == null || p.retired) return '育成選手ではありません';
-  return promoteClosed(w) ?? (rosterOf(w, p.teamId).length >= ROSTER_LIMIT ? `支配下は${ROSTER_LIMIT}人までです。枠を空けてから上げてください` : null);
+  const wait = p.teamId === w.userTeamId ? pendingJoins(w) : 0;
+  return promoteClosed(w) ?? (rosterOf(w, p.teamId).length + wait >= ROSTER_LIMIT ? `支配下は${ROSTER_LIMIT}人までです${wait ? `（回答待ち${wait}人を含む）` : ''}。枠を空けてから上げてください` : null);
 }
 
 function register(w: World, p: Player): void {

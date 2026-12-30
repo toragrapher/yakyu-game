@@ -1,4 +1,5 @@
 // 補強の「自由契約交渉」：候補の一覧、1人ずつの交渉、まとめて条件を出す
+import { offerRoom, roomProblem } from '../core/room';
 import { BULK_CUTS, FREE_WORRY } from '../config/freeAgents';
 import { seenSort, then, type Cmp } from '../core/playerSort';
 import { abilityItems, sorter } from './sortBar';
@@ -67,22 +68,26 @@ export function renderFreeTab(w: World): string {
   const seg = <T extends string>(name: string, cur: T, items: [T, string][]) => `<div class="seg">${items.map(([k, l]) => `<button class="${cur === k ? 'on' : ''}" data-fr-${name}="${k}">${l}</button>`).join('')}</div>`;
   const total = [...chosen].reduce((s, id) => s + bulkTerms(w, id, cut, ikusei).salary, 0);
   const last = lastCall(w);
+  // 支配下で選べるのは、枠の空きの数まで
+  const room = offerRoom(w);
+  const over = !ikusei && chosen.size > room;
   return `<div class="mk-title"><span>ストーブリーグ</span><b>自由契約交渉</b></div>${offBar(w)}${waryNote(w)}
     <div class="card">
       <div class="row small" style="justify-content:space-between"><span>使える資金 <b>${moneyLabel(availableFunds(w))}</b></span><span>回答待ち <b>${waitingTalks(w).filter((t) => t.kind === 'free').length}件</b>・獲得 <b>${signed.length}人</b></span></div>
+      <div class="row small" style="justify-content:space-between"><span>支配下のオファー</span><span>あと <b class="${room ? '' : 'lose'}">${room}人</b></span></div>
       <div class="tiles" style="margin:8px 0">${counts.map((c) => `<div class="tile"><div class="tile-k">${c.label}</div><div class="tile-v ${c.have < c.need ? 'short' : 'ok'}">${c.have}<small>/${c.need}</small></div></div>`).join('')}</div>
       ${last ? (short ? '<p class="small lose">もう回答が期限に間に合いません。足りない分は、残った選手をその場で獲れます。</p><button id="fr-fill" style="width:100%">足りない分をその場で獲る</button>' : '<p class="small">もう回答が期限に間に合わないので、新しい条件は出せません。</p>') : `<button class="sub" id="fr-suggest" style="width:100%" ${short ? '' : 'disabled'}>${short ? '足りない人数分をおまかせで選ぶ' : '必要な人数はそろっています'}</button>`}
     </div>
     ${returneeCard(w, all)}${talkResults(w, 'free')}
-    ${last ? '' : `<div class="card mk-bulk"><div class="row" style="justify-content:space-between"><b>まとめて条件を出す</b><span class="small">選んだ選手 <b>${chosen.size}人</b></span></div>
+    ${last ? '' : `<div class="card mk-bulk"><div class="row" style="justify-content:space-between"><b>まとめて条件を出す</b><span class="small">選んだ選手 <b class="${over ? 'lose' : ''}">${chosen.size}${ikusei ? '' : `/${room}`}人</b></span></div>
       <div class="row" style="margin-top:6px"><label class="small">契約 <select id="fr-kind"><option value="" ${ikusei ? '' : 'selected'}>支配下</option><option value="1" ${ikusei ? 'selected' : ''}>育成</option></select></label>
         ${ikusei ? '' : `<label class="small">年俸 <select id="fr-cut">${BULK_CUTS.map((c) => `<option value="${c}" ${c === cut ? 'selected' : ''}>${c ? `希望から−${Math.round(c * 100)}%` : '希望額どおり'}</option>`).join('')}</select></label>`}</div>
       <p class="small">年俸の合計 <b>${moneyLabel(total)}</b>（1年契約・契約金なし）</p>
-      <div class="row"><button id="fr-bulk" ${chosen.size ? '' : 'disabled'}>この条件を出す</button><button class="sub" id="fr-clear" ${chosen.size ? '' : 'disabled'}>選び直す</button></div></div>`}
+      <div class="row"><button id="fr-bulk" ${chosen.size && !over ? '' : 'disabled'}>この条件を出す</button><button class="sub" id="fr-clear" ${chosen.size ? '' : 'disabled'}>選び直す</button></div></div>`}
     ${seg('filter', filter, [['all', '全員'], ['P', '投'], ['C', '捕'], ['IF', '内'], ['OF', '外'], ['talk', '交渉'], ...(back ? [['abroad', '海外'] as [Filter, string]] : [])])}
     ${order.html}
     <div class="card">${order.sort(rows).slice(0, shown).map(({ p, n, rep }) => {
-      const can = !last && pickable(w, p);
+      const can = !last && pickable(w, p) && (chosen.has(p.id) || ikusei || chosen.size < room);
       const ch = freeIkuseiChance(w, p);
       const worry = worryOf(w, p);
       return `<div class="prow ng-row">${last ? '' : `<input type="checkbox" class="tr-pick" data-fr-pick="${p.id}" aria-label="${esc(fullName(p))}を選ぶ" ${chosen.has(p.id) ? 'checked' : ''} ${can ? '' : 'disabled'}>`}${faceOf(p)}<div class="grow">
@@ -111,9 +116,10 @@ export function bindFreeTab(el: HTMLElement, w: World): void {
   on('#fr-kind', 'change', (b) => { ikusei = !!(b as HTMLSelectElement).value; });
   on('#fr-cut', 'change', (b) => { cut = Number((b as HTMLSelectElement).value); });
   on('#fr-suggest', 'click', () => {
-    const ids = suggestFree(w, waitingTalks(w).filter((t) => t.kind === 'free').map((t) => t.playerId));
-    for (const id of ids) chosen.add(id);
-    if (!ids.length) alert(waitingTalks(w).length ? '回答待ちの選手で足りる見込みです。1週間進めて、回答を待ってください。' : '使える資金の中で選べる選手がいません。');
+    const ids = suggestFree(w, waitingTalks(w).filter((t) => t.kind === 'free').map((t) => t.playerId), ikusei);
+    for (const id of ids) if (ikusei || chosen.size < offerRoom(w)) chosen.add(id);
+    if (!ids.length && !ikusei && !offerRoom(w)) alert(roomProblem(w));
+    else if (!ids.length) alert(waitingTalks(w).length ? '回答待ちの選手で足りる見込みです。1週間進めて、回答を待ってください。' : '使える資金の中で選べる選手がいません。');
   });
   on('#fr-bulk', 'click', () => {
     const ids = [...chosen];
