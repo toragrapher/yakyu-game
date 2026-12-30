@@ -580,6 +580,20 @@ function matchCard(w: World, m: { date: string; opp: Team; home: boolean; tag: s
       </div>`;
 }
 
+/** メインの順位表に、ワイルドカード争いを出しているか（地区制の年だけ） */
+let showWild = false;
+/** ワイルドカード争いの表：地区の首位を除いた順位。線より上が進出圏 */
+function wildTable(w: World, lg: 0 | 1): string {
+  const rows = wildRace(w, lg);
+  const { left } = raceView(w, rows.map((x) => x.row), '');
+  const n = rows.filter((x) => x.in).length;
+  return `<table class="box wc-table"><tr><th></th><th class="tl">球団</th><th>勝</th><th>敗</th><th>分</th><th>差</th><th>残</th></tr>
+      ${rows.map(({ row, lead, in: ok }, i) => {
+        const t = w.teams.find((x) => x.id === row.teamId)!;
+        return `<tr class="${t.id === w.userTeamId ? 'mine' : ''} ${i === n - 1 ? 'wc-line' : ''}"><td class="bc-rank">${i + 1}</td><td class="tl"><span class="bc-bar" style="background:${t.colorMain}"></span>${esc(t.name)}</td><td>${row.w}</td><td>${row.l}</td><td>${row.t}</td><td>${ok ? `<span class="win">${lead ? `+${lead.toFixed(1)}` : '圏内'}</span>` : lead ? (-lead).toFixed(1) : '0.0'}</td><td>${left(row.teamId)}</td></tr>`;
+      }).join('')}</table>`;
+}
+
 /** これから1週間の日程（試合のない日は移動日） */
 function weekStrip(w: World, days: WeekDay[]): string {
   if (!days.length) return '';
@@ -655,6 +669,7 @@ export function renderHome(el: HTMLElement): void {
   const table = local.rows;
   const pennant = raceView(w, table, local.label ? '地区優勝' : '優勝');
   const myRow = local.rank - 1;
+  const split = !!local.label;
   // ワイルドカード争いの位置（地区の首位なら出さない）
   const race = hasDivisions(w) && st.w + st.l > 0 ? wildRace(w, me.league) : [];
   const wcAt = race.findIndex((x) => x.row.teamId === me.id);
@@ -730,13 +745,13 @@ export function renderHome(el: HTMLElement): void {
     ${lastCard}
     ${omenCard(w)}${nearCard(w)}
 
-    ${fold('standings', `${LEAGUE_NAMES[me.league]}${local.label ? ` ${local.label}` : ''} 順位`, `<table class="box">
+    ${fold('standings', `${LEAGUE_NAMES[me.league]}${split ? (showWild ? ' ワイルドカード' : ` ${local.label}`) : ''} 順位`, `${split ? `<div class="seg" role="group" aria-label="順位の種類"><button class="${showWild ? '' : 'on'}" data-st-view="division">地区</button><button class="${showWild ? 'on' : ''}" data-st-view="wild">ワイルドカード</button></div>` : ''}${showWild && split ? wildTable(w, me.league) : `<table class="box">
       <tr><th></th><th class="tl">球団</th><th>勝</th><th>敗</th><th>分</th><th>差</th><th>残</th></tr>
       ${table.map((r, i) => {
         const t = w.teams.find((x) => x.id === r.teamId)!;
         return `<tr class="${t.id === me.id ? 'mine' : ''}"><td class="bc-rank">${i + 1}</td><td class="tl"><span class="bc-bar" style="background:${t.colorMain}"></span>${esc(t.name)}</td><td>${r.w}</td><td>${r.l}</td><td>${r.t}</td><td>${pennant.gap(r, i)}</td><td>${pennant.left(r.teamId)}</td></tr>`;
       }).join('')}
-    </table>${pennant.note}`, { open: true, cls: 'bc-standings', note: `${myRow + 1}位` })}
+    </table>${pennant.note}`}`, { open: true, cls: 'bc-standings', note: showWild && split ? (wc ? `${wcAt + 1}番手` : '地区首位') : `${myRow + 1}位` })}
 
     ${leaders.length ? fold('leaders', 'チームの成績上位', `<div class="tiles">${leaders.map((l) => `<div class="tile"><div class="tile-k">${l.label}</div><div class="tile-v">${l.value}</div><div class="small">${playerLink(l.player)}</div></div>`).join('')}</div>`) : ''}
 
@@ -777,6 +792,7 @@ export function renderHome(el: HTMLElement): void {
   el.querySelector('#go-visit')?.addEventListener('click', () => { if (app.busy) return; openReinforceTab('draft'); app.screen = 'reinforce'; app.refresh(); });
   el.querySelector('#go-draft')?.addEventListener('click', () => { openReinforceTab('draft'); app.screen = 'reinforce'; app.refresh(); });
   el.querySelector('#go-market')?.addEventListener('click', () => { openReinforceTab('market'); app.screen = 'reinforce'; app.refresh(); });
+  el.querySelectorAll<HTMLElement>('[data-st-view]').forEach((b) => b.addEventListener('click', () => { showWild = b.dataset.stView === 'wild'; app.refresh(); }));
   el.querySelector('#go-autumn')?.addEventListener('click', () => { openClubTab('training'); app.screen = 'club'; app.refresh(); });
   el.querySelector('#go-contract')?.addEventListener('click', () => { openReinforceTab('contract'); app.screen = 'reinforce'; app.refresh(); });
   el.querySelector('#os-close')?.addEventListener('click', () => {

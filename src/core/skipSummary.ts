@@ -1,6 +1,8 @@
 // 日を飛ばしたあとのまとめ：進む前の控えと、進んだ後を比べて作る
 import { describeChange, snapshotAbilities } from './abilityNews';
+import { allstarLine } from './allstar';
 import { todayOf } from './draft';
+import { fullName } from './labels';
 import { fanRows, type FanRow } from './fanLog';
 import { moveForecast } from './gate';
 import { waitingTalks } from './negotiation';
@@ -77,7 +79,20 @@ export interface SkipSummary {
   feats: string[];
   /** 覚醒・前ぶれ・移籍の結果 */
   turns: string[];
+  /** この間にあったオールスターでの、自球団の選手の成績 */
+  allstar: string[];
   others: string[];
+}
+
+/** 自球団の選手の、オールスターでの成績（1人1行） */
+function allstarNews(w: World, from: string): string[] {
+  const games = (w.season.allstar?.games ?? []).filter((g) => g.date >= from && g.own?.length);
+  if (!games.length) return [];
+  return games[0].own!.map(({ id }) => {
+    const p = w.players.find((x) => x.id === id);
+    const lines = games.map((g, i) => { const x = g.own!.find((y) => y.id === id); return x ? `第${i + 1}戦 ${allstarLine(x)}${g.mvp.id === id ? '（MVP）' : ''}` : ''; }).filter(Boolean);
+    return `${p ? fullName(p) : '?'}　${lines.join('／')}`;
+  });
 }
 
 /** 進んだ後に呼ぶ */
@@ -107,6 +122,7 @@ export function endSkip(w: World, s: SkipStart): SkipSummary {
     injuries: news.filter(injury), moves: news.filter(move), others: news.filter((t) => !injury(t) && !move(t) && !FEAT.test(t) && !TURN.test(t) && !t.startsWith('【交渉】') && !t.startsWith('【FA】')),
     feats: news.filter((t) => FEAT.test(t)).map((t) => t.replace('【記録】', '')),
     turns: news.filter((t) => TURN.test(t)),
+    allstar: allstarNews(w, s.date),
     fa: [...(w.offseason?.fa?.log.slice(s.faLog) ?? []), ...(w.tryout?.log?.slice(s.freeLog) ?? [])],
   };
 }

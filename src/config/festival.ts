@@ -11,6 +11,8 @@ export const ALLSTAR_VOTED = { SP: 1, RP: 1, CL: 1, C: 1, '1B': 1, '2B': 1, '3B'
 export const ALLSTAR_PICKED = { SP: 4, RP: 2, C: 1, IF: 2, OF: 1 } as const;
 /** 試合の日に、出られる選手がこの人数に足りなければ、補充の選手を加える */
 export const ALLSTAR_NEED = { fielders: 9, pitchers: 4 } as const;
+/** 1人が投げる球数の目安（多くの投手が出られるように、短い回で代わる） */
+export const ALLSTAR_PITCHES = { starter: 34, relief: 16 } as const;
 /** 得票：人気と今年の成績の重み、球団のファンの多さの重み */
 export const VOTE = { fame: 1, perf: 90, fans: 0.35, scale: 55 } as const;
 /** 出た選手の疲労（野手は出場、投手は球数 × perPitch）、選ばれた選手の人気と愛着、MVPの人気 */

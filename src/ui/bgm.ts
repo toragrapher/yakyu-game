@@ -1,17 +1,24 @@
-// BGMを鳴らす部分：ふだん・試合速報・ドラフト会議の3曲の切り替え、音量の設定。
+// BGMを鳴らす部分：ふだん・試合速報・ドラフト会議の3曲の切り替え、BGMと効果音の音量の設定。
 // 音のファイルは使わず、端末の中で作った波をくり返し流す。音が出せない端末でも、ゲームはそのまま遊べる
 import { BGM_AFTER_GAME, BGM_DEFAULT, BGM_FADE, BGM_LEVELS, SONGS, type BgmLevel, type SongKey } from '../config/bgm';
 import { renderSong, SAMPLE_RATE } from '../core/music';
 
 const KEY = 'yakyu-bgm';
+const SFX_KEY = 'yakyu-sfx';
 const isLevel = (v: string | null): v is BgmLevel => BGM_LEVELS.some(([k]) => k === v);
 const read = (key: string): BgmLevel | null => { try { const v = localStorage.getItem(key); return isLevel(v) ? v : null; } catch { return null; } };
 let level: BgmLevel = read(KEY) ?? BGM_DEFAULT;
+/** 効果音の音量。選んでいなければ、BGMを消している人には鳴らさない */
+let sfx: BgmLevel = read(SFX_KEY) ?? (level === 'off' ? 'off' : BGM_DEFAULT);
+const silent = () => level === 'off' && sfx === 'off';
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+let effects: GainNode | null = null;
 /** 今の画面の曲（ふだんか、ドラフト会議）と、その上で試合速報を開いているか */
 let base: 'home' | 'draft' = 'home';
+/** もうすぐドラフト会議か（始まってすぐ鳴るように、先に曲を作っておく） */
+let soon = false;
 let watching = false;
 let quiet = false;
 const scene = (): SongKey => (watching ? 'live' : base);
@@ -19,7 +26,8 @@ const scene = (): SongKey => (watching ? 'live' : base);
 interface Track { buffer: AudioBuffer | null; making: boolean; gain: GainNode | null; src: AudioBufferSourceNode | null; startedAt: number; offset: number; stopTimer: number; }
 const track = (): Track => ({ buffer: null, making: false, gain: null, src: null, startedAt: 0, offset: 0, stopTimer: 0 });
 const tracks: Record<SongKey, Track> = { home: track(), live: track(), draft: track() };
-const volume = () => BGM_LEVELS.find(([k]) => k === level)![2];
+const volumeOf = (v: BgmLevel) => BGM_LEVELS.find(([k]) => k === v)![2];
+const keepDraft = () => base === 'draft' || soon;
 
 /** 曲を作る。1回に数ミリ秒ずつ進め、画面の動きを止めない */
 function make(key: SongKey): void {
@@ -28,7 +36,10 @@ function make(key: SongKey): void {
   t.making = true;
   const work = renderSong(SONGS[key]);
   const tick = () => {
-    const until = performance.now() + 7;
+    // 今すぐ鳴らしたい曲を先に作る（ほかの曲は待たせる）
+    const now = scene();
+    if (key !== now && tracks[now].making) { setTimeout(tick, 80); return; }
+    const until = performance.now() + (key === now ? 10 : 6);
     try {
       while (performance.now() < until) {
         const r = work.next();
@@ -38,16 +49,22 @@ function make(key: SongKey): void {
         buf.getChannelData(1).set(r.value.right);
         t.making = false;
         // 作っている間に会議が終わっていたら、使わない
-        if (key !== 'draft' || base === 'draft') t.buffer = buf;
+        if (key !== 'draft' || keepDraft()) t.buffer = buf;
         sync();
-        // 速報の曲も作っておき、開いたらすぐ鳴るようにする。ドラフトの曲は、会議のときだけ作る
-        if (level !== 'off') make(tracks.home.buffer ? 'live' : 'home');
+        makeNext();
         return;
       }
     } catch { return; }
     setTimeout(tick, 4);
   };
   tick();
+}
+
+/** 今の曲ができたら、次に使う曲も作っておき、開いたらすぐ鳴るようにする。ドラフトの曲は、会議の前と間だけ */
+function makeNext(): void {
+  if (level === 'off') return;
+  const next = (['home', ...(keepDraft() ? ['draft'] : []), 'live'] as SongKey[]).find((k) => !tracks[k].buffer);
+  if (next) make(next);
 }
 
 function fade(g: GainNode, to: number, sec = BGM_FADE): void {
@@ -79,7 +96,7 @@ function start(key: SongKey): void {
 
 /** 会議が終わったら、ドラフトの曲を捨てて端末の負担を減らす */
 function dropDraft(): void {
-  if (base !== 'draft' && !tracks.draft.src) tracks.draft.buffer = null;
+  if (!keepDraft() && !tracks.draft.src) tracks.draft.buffer = null;
 }
 
 function stop(key: SongKey): void {
@@ -102,17 +119,20 @@ function stop(key: SongKey): void {
 /** 今の画面・音量・表示の状態に、鳴らす音を合わせる */
 function sync(): void {
   if (!ctx || !master) return;
-  if (level === 'off' || document.hidden) { if (ctx.state === 'running') void ctx.suspend().catch(() => {}); return; }
+  if (silent() || document.hidden) { if (ctx.state === 'running') void ctx.suspend().catch(() => {}); return; }
   if (ctx.state !== 'running') void ctx.resume().catch(() => {});
-  fade(master, volume(), 0.2);
+  fade(effects!, volumeOf(sfx), 0.05);
+  if (level === 'off') { for (const k of Object.keys(tracks) as SongKey[]) stop(k); return; }
+  fade(master, volumeOf(level), 0.2);
   const now = scene();
-  for (const k of Object.keys(tracks) as SongKey[]) if (k !== now) stop(k);
   start(now);
+  // 次の曲ができるまでは、前の曲を流しておく（無音にしない）
+  if (tracks[now].buffer) for (const k of Object.keys(tracks) as SongKey[]) if (k !== now) stop(k);
 }
 
 /** 画面が押されたとき：iPhoneでは、押されるまで音を出せない */
 function unlock(): void {
-  if (level === 'off') return;
+  if (silent()) return;
   if (!ctx) {
     try {
       // 消音モードに従い、ほかのアプリの音楽を止めない（対応している版だけ）
@@ -122,8 +142,11 @@ function unlock(): void {
       if (!Ctx) return;
       ctx = new Ctx();
       master = ctx.createGain();
-      master.gain.value = volume();
+      master.gain.value = volumeOf(level);
       master.connect(ctx.destination);
+      effects = ctx.createGain();
+      effects.gain.value = volumeOf(sfx);
+      effects.connect(ctx.destination);
     } catch { ctx = null; return; }
     sync();
   } else if (ctx.state !== 'running') sync();
@@ -141,38 +164,47 @@ export function bgmLive(on: boolean): void {
   quiet = false;
   sync();
 }
-/** 画面を描くたびに呼ぶ：ドラフト会議の間だけ、曲を変える */
-export function bgmBase(key: 'home' | 'draft'): void {
-  if (base === key) return;
+/** 画面を描くたびに呼ぶ：ドラフト会議の間だけ、曲を変える。ahead は、もうすぐ会議が始まるか */
+export function bgmBase(key: 'home' | 'draft', ahead = false): void {
+  const same = base === key;
+  if (same && soon === ahead) return;
   base = key;
+  soon = ahead;
   dropDraft();
-  sync();
+  if (!same) sync();
+  else if (ctx && tracks[scene()].buffer) makeNext();
 }
+/** 効果音の出口（消していれば null） */
+export const sfxOut = (): GainNode | null => (sfx === 'off' || !ctx || document.hidden ? null : effects);
 /** 試合が終わった：速報の曲を小さくする */
 export function bgmAfterGame(): void {
   quiet = true;
   sync();
 }
 
-function setLevel(v: BgmLevel): void {
-  level = v;
-  try { localStorage.setItem(KEY, v); } catch { /* 覚えられなくても遊べる */ }
+type Kind = 'bgm' | 'sfx';
+function setLevel(kind: Kind, v: BgmLevel): void {
+  if (kind === 'bgm') level = v; else sfx = v;
+  try { localStorage.setItem(kind === 'bgm' ? KEY : SFX_KEY, v); } catch { /* 覚えられなくても遊べる */ }
+  // BGMだけを消したとき、効果音が前の設定のまま残るように覚えておく
+  if (kind === 'bgm') try { localStorage.setItem(SFX_KEY, sfx); } catch { /* 同上 */ }
   unlock();
   sync();
 }
 /** 音量を選ぶボタンの並び */
-const levels = () => `<div class="seg" style="margin:6px 0" role="group" aria-label="BGMの音量">${BGM_LEVELS.map(([k, l]) => `<button data-bgm="${k}" class="${k === level ? 'on' : ''}">${l}</button>`).join('')}</div>
-    <div class="muted">iPhoneが消音モードのときは鳴りません。</div>`;
+const row = (kind: Kind, name: string) => { const now = kind === 'bgm' ? level : sfx; return `<b>${name}</b><div class="seg" style="margin:6px 0 10px" role="group" aria-label="${name}の音量">${BGM_LEVELS.map(([k, l]) => `<button data-vol="${kind}:${k}" class="${k === now ? 'on' : ''}">${l}</button>`).join('')}</div>`; };
+const levels = () => `${row('bgm', 'BGM')}${row('sfx', '効果音')}<div class="muted">iPhoneが消音モードのときは鳴りません。</div>`;
 export function bindBgm(el: HTMLElement): void {
-  const list = el.querySelectorAll<HTMLElement>('[data-bgm]');
+  const list = el.querySelectorAll<HTMLElement>('[data-vol]');
   list.forEach((b) => b.addEventListener('click', () => {
-    setLevel(b.dataset.bgm as BgmLevel);
-    list.forEach((x) => x.classList.toggle('on', x === b));
+    const [kind, v] = b.dataset.vol!.split(':') as [Kind, BgmLevel];
+    setLevel(kind, v);
+    list.forEach((x) => { if (x.dataset.vol!.startsWith(`${kind}:`)) x.classList.toggle('on', x === b); });
     drawButton();
   }));
 }
 /** 音量を選ぶ欄（タイトル画面） */
-export const bgmCard = () => `<div class="card small"><b>BGM</b>${levels()}</div>`;
+export const bgmCard = () => `<div class="card small">${levels()}</div>`;
 
 // ---------- 右上のボタン：タイトル画面以外では、試合速報や発表の画面の上でも、いつでも押せる ----------
 const button = document.createElement('button');
@@ -185,7 +217,7 @@ function drawButton(): void {
   const n = BGM_LEVELS.findIndex(([k]) => k === level);
   const waves = ['<path d="m15.5 9.5 5 5M20.5 9.5l-5 5"/>', '<path d="M14.8 10a3 3 0 0 1 0 4"/>', '<path d="M14.8 10a3 3 0 0 1 0 4M17.2 8a6 6 0 0 1 0 8"/>', '<path d="M14.8 10a3 3 0 0 1 0 4M17.2 8a6 6 0 0 1 0 8M19.6 6a9 9 0 0 1 0 12"/>'];
   button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5v5h3.5L11 18.5v-13L6.5 9.5Z"/>${waves[n]}</svg>`;
-  button.setAttribute('aria-label', `BGMの音量（今は${BGM_LEVELS[n][1]}）`);
+  button.setAttribute('aria-label', `音量（BGMは${BGM_LEVELS[n][1]}）`);
   button.setAttribute('aria-expanded', String(!!panel));
 }
 function closePanel(): void {
@@ -197,7 +229,7 @@ button.addEventListener('click', () => {
   if (panel) return closePanel();
   panel = document.createElement('div');
   panel.className = 'bgm-over';
-  panel.innerHTML = `<div class="bgm-panel small" role="dialog" aria-label="BGMの音量"><b>BGMの音量</b>${levels()}</div>`;
+  panel.innerHTML = `<div class="bgm-panel small" role="dialog" aria-label="音量">${levels()}</div>`;
   // 外側を押したら閉じる（下の画面のボタンは押されない）
   panel.addEventListener('click', (e) => { if (e.target === panel) closePanel(); });
   document.body.append(panel);
@@ -214,4 +246,4 @@ export function showBgmButton(show: boolean): void {
 }
 
 /** 確認用：今の状態 */
-export const bgmState = () => ({ level, scene: scene(), quiet, state: ctx?.state ?? 'none', ready: { home: !!tracks.home.buffer, live: !!tracks.live.buffer, draft: !!tracks.draft.buffer }, playing: { home: tracks.home.gain?.gain.value ?? 0, live: tracks.live.gain?.gain.value ?? 0, draft: tracks.draft.gain?.gain.value ?? 0 } });
+export const bgmState = () => ({ level, sfx, soon, scene: scene(), quiet, state: ctx?.state ?? 'none', ready: { home: !!tracks.home.buffer, live: !!tracks.live.buffer, draft: !!tracks.draft.buffer }, playing: { home: tracks.home.gain?.gain.value ?? 0, live: tracks.live.gain?.gain.value ?? 0, draft: tracks.draft.gain?.gain.value ?? 0 } });

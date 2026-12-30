@@ -1,6 +1,7 @@
 // オールスター：ファン投票・成績の推薦・各球団の推薦で選び、7月下旬に2試合行う。成績には数えない
-import { ALLSTAR_FATIGUE, ALLSTAR_NEED, ALLSTAR_PICKED, ALLSTAR_REWARD, ALLSTAR_VOTED, VOTE } from '../config/festival';
+import { ALLSTAR_FATIGUE, ALLSTAR_NEED, ALLSTAR_PICKED, ALLSTAR_PITCHES, ALLSTAR_REWARD, ALLSTAR_VOTED, VOTE } from '../config/festival';
 import { LEAGUE_NAMES } from '../config/league';
+import { PITCHING } from '../config/balance';
 import { FATIGUE } from '../config/season';
 import { fameOf } from './fame';
 import { fansOf } from './gate';
@@ -9,7 +10,8 @@ import { fullName } from './labels';
 import { perfFactor } from './offseason/growth';
 import { overall } from './ratings';
 import { Rng } from './rng';
-import type { AllstarLeague, AllstarState, World } from './season/types';
+import { ipLabel } from './season/stats';
+import type { AllstarLeague, AllstarLine, AllstarState, World } from './season/types';
 import { simulateGame } from './sim/game';
 import { buildGameTeam } from './sim/lineup';
 import type { BatLine, GameResult, GameTeam, PitchLine } from './sim/types';
@@ -91,10 +93,15 @@ function selection(lg: 0 | 1, host: Team): Team {
 /** 今年の開催球場（2試合。毎年、違う球団に回る） */
 export const allstarHosts = (w: World): [Team, Team] => { const n = w.teams.length; const i = (w.season.year * 2 + (w.seed % n)) % n; return [w.teams[i], w.teams[(i + 1) % n]]; };
 
-/** 出場選手の、この試合だけの写し（疲れと調子は普通、先発は短い回で代わる） */
-const fresh = (p: Player): Player => ({ ...p, fatigue: 0, condition: 4, ...(p.pitch ? { pitch: { ...p.pitch, stamina: Math.min(p.pitch.stamina, 10) } } : {}) });
+/** 出場選手の、この試合だけの写し（疲れと調子は普通、投手は短い回で代わる） */
+const fresh = (p: Player, starter = false): Player => {
+  // 体力の値を、決めた球数で代わるように置き換える（球の力には影響しない）
+  const stamina = starter ? (ALLSTAR_PITCHES.starter - PITCHING.starterLimitBase) / PITCHING.starterLimitPerStamina : (ALLSTAR_PITCHES.relief - PITCHING.relieverLimitBase) / PITCHING.relieverLimitPerStamina;
+  return { ...p, fatigue: 0, condition: 4, ...(p.pitch ? { pitch: { ...p.pitch, stamina } } : {}) };
+};
 
-function teamFor(w: World, lg: 0 | 1, host: Team, day: 0 | 1): GameTeam {
+/** played は、1日目に出た選手（2日目は、出ていない選手を先に使う） */
+function teamFor(w: World, lg: 0 | 1, host: Team, day: 0 | 1, played: Set<number>): GameTeam {
   const l = w.season.allstar!.leagues[lg];
   const chosen = members(l).map((m) => pById(w, m.id)).filter((p): p is Player => !!p);
   const all = chosen.filter((p) => p.teamId != null && !p.retired && !p.injury);
@@ -114,19 +121,54 @@ function teamFor(w: World, lg: 0 | 1, host: Team, day: 0 | 1): GameTeam {
   const sps = pitchers.filter((p) => p.role === 'SP');
   // 1日目は投票1位の先発、2日目は次の先発。残りの先発は半分ずつ投げる
   const starter = sps[day] ?? sps[0] ?? pitchers[0];
-  const pen = pitchers.filter((p) => p !== starter && (p.role !== 'SP' || (sps.indexOf(p) >= 2 && sps.indexOf(p) % 2 === day)));
+  const rest = pitchers.filter((p) => p !== starter && (day === 1 || p !== sps[1]));
+  const waiting = rest.filter((p) => !played.has(p.id));
+  // 2日目：1日目に投げた投手は、残りだけでは足りないときに加える
+  const pen = day === 0 ? rest : [...waiting, ...rest.filter((p) => played.has(p.id)).slice(0, Math.max(0, ALLSTAR_NEED.pitchers + 2 - waiting.length))];
   const bats = all.filter((p) => p.mainPos !== 'P');
   // 1日目は投票で選ばれた野手、2日目は同じ守備位置に代わりがいれば推薦の選手が先発する
-  let first = day === 0 ? bats.filter((p) => voted.has(p.id)) : bats.filter((p) => !voted.has(p.id) || !bats.some((q) => !voted.has(q.id) && q.mainPos === p.mainPos));
+  const later = (p: Player) => !voted.has(p.id) || !played.has(p.id);
+  let first = day === 0 ? bats.filter((p) => voted.has(p.id)) : bats.filter((p) => later(p) || !bats.some((q) => later(q) && q.mainPos === p.mainPos));
   if (first.length < 9 || !first.some((p) => p.mainPos === 'C')) first = bats;
-  const st = fresh(starter);
-  const gt = buildGameTeam(selection(lg, host), [...first.map(fresh), st, ...pen.map(fresh)], { dh: true, starter: st });
-  for (const p of bats) if (!first.includes(p)) gt.bench.push(fresh(p));
+  const st = fresh(starter, true);
+  const gt = buildGameTeam(selection(lg, host), [...first.map((p) => fresh(p)), st, ...pen.map((p) => fresh(p))], { dh: true, starter: st });
+  // 控えの野手は、まだ出ていない選手を先に並べる
+  gt.bench.push(...bats.filter((p) => !first.includes(p)).sort((a, b) => Number(played.has(a.id)) - Number(played.has(b.id))).map((p) => fresh(p)));
+  // 顔見せなので、控えを多く使う。1日目に投げなかった抑えは、点差に関係なく先に投げる
+  gt.tactics = { ...gt.tactics, ops: { ph: 4, pr: 4, def: 4 } };
+  if (day === 1 && gt.closer && !played.has(gt.closer.id)) { gt.bullpen.unshift(gt.closer); gt.closer = null; }
   return gt;
 }
 
 const batPoint = (b: BatLine) => b.h + b.d + b.t * 2 + b.hr * 3 + b.rbi * 1.2 + b.sb;
 const pitchPoint = (p: PitchLine) => p.outs / 3 + p.k * 0.5 - p.r * 2.5;
+
+/** 自球団から選ばれた選手の、その試合の成績（出なかった選手も入れる） */
+function ownLines(w: World, r: GameResult): AllstarLine[] {
+  const [bats, pits] = [r.batting.flat(), r.pitching.flat()];
+  return allstarsOf(w, w.userTeamId).map(({ p }) => {
+    const b = p.pitch ? undefined : bats.find((x) => x.playerId === p.id);
+    const t = p.pitch ? pits.find((x) => x.playerId === p.id) : undefined;
+    return {
+      id: p.id,
+      ...(p.injury ? { hurt: true as const } : {}),
+      ...(b ? { bat: [b.ab, b.h, b.hr, b.rbi, b.bb + b.hbp, b.sb] } : {}),
+      ...(t ? { pitch: [t.outs, t.h, t.k, t.r, t.decision === 'H' ? null : t.decision] } : {}),
+    } as AllstarLine;
+  });
+}
+/** 成績を1行の文にする（出なかった試合は「出場なし」） */
+export function allstarLine(x: AllstarLine): string {
+  if (x.bat) {
+    const [ab, h, hr, rbi, walk, sb] = x.bat;
+    return `${ab}打数${h}安打${hr ? ` ${hr}本塁打` : ''}${rbi ? ` ${rbi}打点` : ''}${walk ? ` ${walk}四死球` : ''}${sb ? ` ${sb}盗塁` : ''}`;
+  }
+  if (x.pitch) {
+    const [outs, h, k, runs, dec] = x.pitch;
+    return `${ipLabel(outs)}回 被安打${h} 奪三振${k} ${runs ? `${runs}失点` : '無失点'}${dec ? `（${{ W: '勝ち', L: '負け', S: 'セーブ' }[dec]}）` : ''}`;
+  }
+  return x.hurt ? 'けがで欠場' : '出場なし';
+}
 
 /** 2試合を行う（結果は保存し、速報用の記録は返すだけ） */
 export function playAllstar(w: World): AllstarGame[] {
@@ -136,18 +178,20 @@ export function playAllstar(w: World): AllstarGame[] {
   const rng = seedRng(w, 0x57a5);
   const hosts = allstarHosts(w);
   const out: AllstarGame[] = [];
+  const played = new Set<number>();
   a.games = [];
   for (const day of [0, 1] as const) {
     const host = hosts[day];
     const homeLg = (1 - host.league) as 0 | 1;
-    const [away, home] = [teamFor(w, homeLg, host, day), teamFor(w, host.league, host, day)];
+    const [away, home] = [teamFor(w, homeLg, host, day, played), teamFor(w, host.league, host, day, played)];
     const r = simulateGame(rng, away, home, { dh: true, month: 7, night: true, record: true, level: w.season.level });
+    for (const x of [...r.batting.flat(), ...r.pitching.flat()]) played.add(x.playerId);
     const win = r.score[1] > r.score[0] ? 1 : r.score[0] > r.score[1] ? 0 : null;
     const sides = win == null ? [0, 1] as const : [win] as const;
     const best = sides.flatMap((s) => [...r.batting[s].map((b) => ({ id: b.playerId, v: batPoint(b), line: `${b.ab}打数${b.h}安打${b.hr ? `${b.hr}本塁打` : ''}${b.rbi ? `${b.rbi}打点` : ''}` })), ...r.pitching[s].map((p) => ({ id: p.playerId, v: pitchPoint(p), line: `${Math.floor(p.outs / 3)}回${p.r}失点${p.k}奪三振` }))]).sort((x, y) => y.v - x.v)[0];
     const mvp = pById(w, best.id)!;
     mvp.fame = Math.min(100, fameOf(mvp) + ALLSTAR_REWARD.mvpFame);
-    a.games.push({ date: dates[day], park: host.stadium.name, teams: [away.team.shortName, home.team.shortName], score: r.score, line: r.line, hits: r.hits, errors: r.errors, mvp: { id: mvp.id, name: fullName(mvp), teamId: mvp.teamId!, line: best.line } });
+    a.games.push({ date: dates[day], park: host.stadium.name, teams: [away.team.shortName, home.team.shortName], score: r.score, line: r.line, hits: r.hits, errors: r.errors, mvp: { id: mvp.id, name: fullName(mvp), teamId: mvp.teamId!, line: best.line }, own: ownLines(w, r) });
     w.season.news.unshift({ date: dates[day], text: `【オールスター】第${day + 1}戦は${win == null ? `${r.score[0]}対${r.score[1]}の引き分け` : `${win ? home.team.shortName : away.team.shortName}が${Math.max(...r.score)}対${Math.min(...r.score)}で勝利`}。MVPは${w.teams.find((t) => t.id === mvp.teamId)!.shortName}の${fullName(mvp)}（${best.line}）` });
     if (mvp.teamId === w.userTeamId) (w.moments ??= []).push({ kind: 'mvp', playerId: mvp.id, date: dates[day], title: 'オールスターMVP', lines: [fullName(mvp), `第${day + 1}戦　${best.line}`] });
     for (const s of [0, 1] as const) {

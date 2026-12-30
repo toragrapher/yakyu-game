@@ -18,7 +18,9 @@ import { registerServiceWorker } from './pwa';
 import { installFold } from './ui/fold';
 import { installSortBar } from './ui/sortBar';
 import { bgmBase, installBgm, showBgmButton } from './ui/bgm';
-import { draftMeeting } from './core/draft';
+import { draftMeeting, draftSoon } from './core/draft';
+import { draftShowing } from './ui/draftShow';
+import { installSfx } from './ui/sfx';
 import { installLongPress } from './ui/longPress';
 
 const root = document.getElementById('app')!;
@@ -79,7 +81,7 @@ function refresh(): void {
   const y = window.scrollY;
   renderTopbar();
   // タイトル画面には音量の欄があるので、右上のボタンは出さない
-  bgmBase(draftMeeting(app.world) ? 'draft' : 'home');
+  bgmBase(draftMeeting(app.world) || draftShowing() || (app.screen === 'reinforce' && !!app.world?.draft?.events?.length) ? 'draft' : 'home', draftSoon(app.world));
   showBgmButton(!!app.world || app.screen !== 'home');
   if (app.screen !== 'locker') detachDnd();
   if (app.screen === 'home') renderHome(screen);
@@ -118,6 +120,7 @@ void boot();
 
 installLongPress();
 installBgm();
+installSfx();
 installFold();
 installSortBar();
 registerServiceWorker();

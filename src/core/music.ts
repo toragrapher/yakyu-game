@@ -1,5 +1,6 @@
 // 曲を音の波に変える（画面に関係しない計算だけ。同じ曲なら、いつも同じ音になる）
 import type { Part, Song, Voice } from '../config/bgm';
+import { SFX_CLICK } from '../config/sfx';
 
 /** 1秒あたりの音の点の数。小さくして、端末の負担を減らす */
 export const SAMPLE_RATE = 24000;
@@ -37,17 +38,18 @@ export const songSeconds = (s: Song) => (s.bars * 4 * 60) / s.bpm;
 
 /** 音色：倍音の強さ、立ち上がり、減り方（秒）、離した後の消え方、明るさの残り方 */
 const VOICES: Record<Voice, { harm: number[]; soft: number[]; attack: number; decay: number; sustain: number; release: number; bright: number; detune: number; vibrato: number }> = {
-  spiccato: { harm: [1, 0.6, 0.45, 0.3, 0.2, 0.14, 0.09], soft: [1, 0.4, 0.2], attack: 0.012, decay: 0.12, sustain: 0.05, release: 0.09, bright: 0.12, detune: 0.0025, vibrato: 0 },
   strings: { harm: [1, 0.55, 0.38, 0.26, 0.17, 0.1, 0.06], soft: [1, 0.5, 0.32, 0.2, 0.12], attack: 0.11, decay: 6, sustain: 0.85, release: 0.28, bright: 3, detune: 0.0022, vibrato: 0.0035 },
   pad: { harm: [1, 0.4, 0.22, 0.1, 0.05], soft: [1, 0.4, 0.22, 0.1, 0.05], attack: 0.35, decay: 9, sustain: 0.9, release: 0.5, bright: 9, detune: 0.0035, vibrato: 0 },
   bass: { harm: [1, 0.55, 0.28, 0.12, 0.06], soft: [1, 0.3, 0.08], attack: 0.008, decay: 0.7, sustain: 0.35, release: 0.07, bright: 0.18, detune: 0, vibrato: 0 },
   brass: { harm: [0.75, 1, 0.85, 0.6, 0.42, 0.28, 0.18, 0.1], soft: [1, 0.7, 0.4, 0.2, 0.1], attack: 0.028, decay: 1.6, sustain: 0.68, release: 0.09, bright: 0.5, detune: 0.0022, vibrato: 0.004 },
+  violin: { harm: [1, 0.72, 0.6, 0.42, 0.34, 0.22, 0.16, 0.12, 0.08], soft: [1, 0.6, 0.42, 0.26, 0.16, 0.08], attack: 0.045, decay: 5, sustain: 0.82, release: 0.2, bright: 1.6, detune: 0.0008, vibrato: 0.0042 },
+  cello: { harm: [1, 0.75, 0.5, 0.36, 0.24, 0.16, 0.1], soft: [1, 0.55, 0.3, 0.15], attack: 0.03, decay: 0.9, sustain: 0.55, release: 0.16, bright: 0.5, detune: 0.0012, vibrato: 0.002 },
+  harpsi: { harm: [1, 0.85, 0.75, 0.62, 0.52, 0.42, 0.34, 0.26, 0.2, 0.15, 0.1], soft: [1, 0.6, 0.4, 0.22, 0.1], attack: 0.002, decay: 0.42, sustain: 0, release: 0.14, bright: 0.16, detune: 0.0006, vibrato: 0 },
+  flute: { harm: [1, 0.34, 0.14, 0.05, 0.02], soft: [1, 0.24, 0.07], attack: 0.045, decay: 4, sustain: 0.86, release: 0.13, bright: 0.8, detune: 0.0006, vibrato: 0.0045 },
+  guitar: { harm: [1, 0.7, 0.55, 0.32, 0.26, 0.16, 0.12, 0.06], soft: [1, 0.4, 0.15], attack: 0.003, decay: 0.16, sustain: 0.02, release: 0.05, bright: 0.06, detune: 0.0006, vibrato: 0 },
   trumpet: { harm: [0.7, 0.95, 1, 0.8, 0.62, 0.45, 0.32, 0.22, 0.14], soft: [0.9, 1, 0.75, 0.45, 0.25, 0.12], attack: 0.018, decay: 2.2, sustain: 0.78, release: 0.07, bright: 0.7, detune: 0.0035, vibrato: 0.005 },
-  marimba: { harm: [1, 0, 0, 0.4, 0, 0, 0, 0, 0.08], soft: [1], attack: 0.003, decay: 0.2, sustain: 0, release: 0.2, bright: 0.05, detune: 0, vibrato: 0 },
   epiano: { harm: [1, 0.42, 0.2, 0.06, 0.1, 0, 0.05], soft: [1, 0.2, 0.05], attack: 0.006, decay: 1.3, sustain: 0.12, release: 0.22, bright: 0.22, detune: 0.0018, vibrato: 0.0015 },
   vibes: { harm: [1, 0, 0, 0.28, 0, 0, 0, 0, 0, 0.05], soft: [1, 0, 0, 0.03], attack: 0.004, decay: 1.1, sustain: 0.05, release: 0.7, bright: 0.3, detune: 0.001, vibrato: 0.003 },
-  flugel: { harm: [1, 0.62, 0.34, 0.16, 0.07, 0.03], soft: [1, 0.42, 0.16, 0.05], attack: 0.05, decay: 3, sustain: 0.78, release: 0.16, bright: 0.9, detune: 0.0015, vibrato: 0.004 },
-  harp: { harm: [1, 0.55, 0.32, 0.2, 0.12, 0.07], soft: [1, 0.25, 0.06], attack: 0.004, decay: 0.9, sustain: 0, release: 0.9, bright: 0.25, detune: 0, vibrato: 0 },
 };
 const TABLE = 1024;
 const tables = new Map<string, Float32Array>();
@@ -64,6 +66,23 @@ function tableOf(voice: Voice, which: 'harm' | 'soft', freq: number): Float32Arr
     tables.set(id, t);
   }
   return t;
+}
+
+/** 効果音を音の波にする：鉄琴のような丸い音と、押した瞬間の短い音 */
+export function renderSfx(notes: readonly (readonly [string, number, number, number])[]): Float32Array {
+  const out = new Float32Array(Math.ceil((Math.max(...notes.map(([, at, len]) => at + len)) + 0.02) * SAMPLE_RATE));
+  for (const [name, at, len, gain] of notes) {
+    const w = 2 * Math.PI * freqOf(name);
+    const from = Math.round(at * SAMPLE_RATE);
+    const n = Math.round(len * SAMPLE_RATE);
+    for (let i = 0; i < n; i++) {
+      const t = i / SAMPLE_RATE;
+      const env = Math.min(1, t / 0.003) * Math.exp((-4.5 * t) / len) * (1 - i / n);
+      out[from + i] += gain * env * (Math.sin(w * t) + 0.18 * Math.sin(2 * w * t) * Math.exp(-t * 40));
+    }
+  }
+  for (let i = 0; i < SAMPLE_RATE * 0.006; i++) out[i] += SFX_CLICK * Math.sin((2 * Math.PI * 1500 * i) / SAMPLE_RATE) * (1 - i / (SAMPLE_RATE * 0.006)) * Math.min(1, i / 12);
+  return out;
 }
 
 export interface Rendered { left: Float32Array; right: Float32Array; }
@@ -173,6 +192,9 @@ export function* renderSong(song: Song): Generator<void, Rendered> {
     else if (kind === 'clap') put(sec(0.2), (t) => hiss() * (Math.exp(-((t % 0.011) * 260)) * (t < 0.033 ? 1 : 0) + Math.exp(-t * 22) * 0.6) * 0.55, 0.2);
     else if (kind === 'whistle') put(sec(0.17), (t) => Math.sin(2 * Math.PI * (2350 * t + 0.9 * Math.sin(2 * Math.PI * 38 * t))) * (0.7 + 0.3 * Math.sin(2 * Math.PI * 38 * t)) * Math.min(1, (0.17 - t) * 30) * 0.13, 0.35);
     else if (kind === 'rim') put(sec(0.06), (t) => (Math.sin(2 * Math.PI * 820 * t) * 0.6 + hiss() * 0.4) * Math.exp(-t * 85) * 0.3, 0.2);
+    else if (kind === 'open') put(sec(0.26), (t) => hiss() * Math.exp(-t * 13) * 0.12, -0.3);
+    else if (kind === 'shaker') put(sec(0.05), (t) => hiss() * Math.min(1, t * 90) * Math.exp(-t * 60) * 0.1, 0.45);
+    else if (kind === 'cymbal') put(sec(1.3), (t) => hiss() * Math.exp(-t * 3.2) * 0.1, 0.25);
     else put(sec(0.06), (t) => hiss() * Math.exp(-t * 75) * 0.13, -0.3);
   };
   const plan = song.drumPlan.split(/\s+/);
@@ -180,7 +202,7 @@ export function* renderSong(song: Song): Generator<void, Rendered> {
   for (let bar = 0; bar < plan.length; bar++) {
     for (const [kind, pat] of Object.entries(song.drums[plan[bar]])) {
       if (pat.length !== 16) throw new Error(`打楽器の長さが${pat.length}です`);
-      [...pat].forEach((c, at) => { if (c !== '.') hit(kind, startOf(bar, at), c === 'X' ? 1 : 0.62); });
+      [...pat].forEach((c, at) => { if (c !== '.') hit(kind, startOf(bar, at), c === 'X' ? 1 : c === 'o' ? 0.26 : 0.62); });
     }
     yield;
   }

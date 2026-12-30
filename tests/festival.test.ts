@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RIVAL_EFFECT, RIVAL_HEAT, RIVAL_KEEP, RIVAL_LEVELS } from '../src/config/festival';
-import { allstarsOf, nominate, nominees } from '../src/core/allstar';
+import { allstarLine, allstarsOf, nominate, nominees } from '../src/core/allstar';
+import { ipLabel } from '../src/core/season/stats';
 import { computeGate, updateFans } from '../src/core/gate';
 import { Rng } from '../src/core/rng';
 import { addHeat, openRivals, rivalGame, rivalLevel, rivalOf } from '../src/core/rivalry';
@@ -38,6 +39,25 @@ describe('オールスター', () => {
     const [before, games] = [total(), w.season.schedule.days[w.season.dayIndex].games.length];
     const out = advanceDay(w)!;
     expect(out.allstar).toHaveLength(2);
+    // 自球団の選手の成績が、試合の記録と同じ数字で残る（出なかった試合は「出場なし」）
+    const mineIds = allstarsOf(w, 1).map((x) => x.p.id);
+    w.season.allstar!.games!.forEach((g, i) => {
+      expect(g.own!.map((x) => x.id)).toEqual(mineIds);
+      const r = out.allstar![i].result;
+      for (const x of g.own!) {
+        const b = r.batting.flat().find((y) => y.playerId === x.id);
+        const t = r.pitching.flat().find((y) => y.playerId === x.id);
+        if (x.bat) expect(x.bat.slice(0, 4)).toEqual([b!.ab, b!.h, b!.hr, b!.rbi]);
+        else if (x.pitch) expect(x.pitch.slice(0, 4)).toEqual([t!.outs, t!.h, t!.k, t!.r]);
+        else { expect(allstarLine(x)).toBe(x.hurt ? 'けがで欠場' : '出場なし'); expect(b ?? t).toBeUndefined(); }
+      }
+    });
+    expect(allstarLine({ id: 1, bat: [3, 2, 1, 2, 1, 0] })).toBe('3打数2安打 1本塁打 2打点 1四死球');
+    expect(allstarLine({ id: 1, pitch: [4, 1, 2, 0, 'W'] })).toBe(`${ipLabel(4)}回 被安打1 奪三振2 無失点（勝ち）`);
+    // 選ばれた選手の多くが、どちらかの試合に出る
+    const used = new Set(out.allstar!.flatMap((g) => [...g.result.batting.flat(), ...g.result.pitching.flat()]).map((x) => x.playerId));
+    const all = w.teams.flatMap((t) => allstarsOf(w, t.id)).map((x) => x.p);
+    expect(all.filter((p) => used.has(p.id)).length / all.length).toBeGreaterThan(0.75);
     expect(out.allstar![0].result.plays!.length).toBeGreaterThan(50);
     expect(total() - before).toBe(games * 2);
     expect(a.games).toHaveLength(2);

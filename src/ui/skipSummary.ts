@@ -24,7 +24,7 @@ export function showSkipSummary(s: SkipSummary, reason = ''): void {
   const moved = w + l + t > 0 || s.balance[0] !== s.balance[1];
   const fanTotal = s.fans.to[0] + s.fans.to[1] - s.fans.from[0] - s.fans.from[1];
   const man = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toLocaleString()}`;
-  const quiet = !moved && !s.fans.rows.length && !(s.offers + s.replies.length + s.ups.length + s.downs.length + s.injuries.length + s.moves.length + s.others.length + s.feats.length + s.turns.length + s.fa.length);
+  const quiet = !moved && !s.fans.rows.length && !(s.offers + s.replies.length + s.ups.length + s.downs.length + s.injuries.length + s.moves.length + s.others.length + s.feats.length + s.turns.length + s.allstar.length + s.fa.length);
   const root = document.createElement('div');
   root.className = 'lv sk-over';
   root.setAttribute('role', 'dialog');
@@ -45,7 +45,7 @@ export function showSkipSummary(s: SkipSummary, reason = ''): void {
       ${s.offers ? `<h2>トレードの打診</h2><div class="card"><p class="small">${s.offers}件の打診が届いています。月が替わると取り下げられます。</p><button data-sk-go="trade" style="width:100%">打診を見る（補強）</button></div>` : ''}
       ${s.replies.length ? `<h2>交渉の回答（${s.replies.length}）</h2><div class="card small">${s.replies.map((r) => `<div class="sk-reply"><div><b>${esc(r.name)}</b> ${resultBadge(app.world!, r)}</div><div>${esc(r.message)}</div>${marksHtml(r.marks)}</div>`).join('')}<button data-sk-go="${s.replies[0].kind === 'foreign' ? 'foreign' : 'market'}" style="width:100%;margin-top:6px">交渉の画面へ（補強）</button></div>` : ''}
       ${s.fans.rows.length ? `<h2>ファンの動き</h2><div class="card">${fanTable(s.fans.from, s.fans.to, s.fans.rows)}</div>` : ''}
-      ${list('選手の話題', s.turns, 'sk-feat')}${list('達成した記録', s.feats, 'sk-feat')}${list('伸びた選手', s.ups, 'sk-up')}${list('衰えた選手', s.downs, 'sk-down')}
+      ${list('オールスター（自球団の選手）', s.allstar, 'sk-feat')}${list('選手の話題', s.turns, 'sk-feat')}${list('達成した記録', s.feats, 'sk-feat')}${list('伸びた選手', s.ups, 'sk-up')}${list('衰えた選手', s.downs, 'sk-down')}
       ${list('ほかの選手の行き先', s.fa)}${list('故障と復帰', s.injuries)}${list('一軍と二軍の入れ替え', s.moves)}${list('そのほかの出来事', s.others)}
     </div>
     <div class="lv-ctl"><button id="sk-close" style="width:100%">閉じる</button></div></div>`;

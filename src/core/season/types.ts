@@ -718,7 +718,19 @@ export interface AllstarState {
   leagues: [AllstarLeague, AllstarLeague];
   /** 画面のカードを閉じたか（出場選手の発表、試合の結果） */
   closed?: 'before' | 'after';
-  games?: { date: string; park: string; teams: [string, string]; score: [number, number]; line: GameResult['line']; hits: [number, number]; errors: [number, number]; mvp: { id: number; name: string; teamId: number; line: string } }[];
+  games?: { date: string; park: string; teams: [string, string]; score: [number, number]; line: GameResult['line']; hits: [number, number]; errors: [number, number]; mvp: { id: number; name: string; teamId: number; line: string };
+    /** 自球団の選手の成績（出なかった選手は out）。記録を取り始める前の試合にはない */
+    own?: AllstarLine[] }[];
+}
+/** オールスターでの、1人1試合の成績 */
+export interface AllstarLine {
+  id: number;
+  /** その日はけがをしていた */
+  hurt?: true;
+  /** 打数・安打・本塁打・打点・四死球・盗塁 */
+  bat?: [number, number, number, number, number, number];
+  /** アウトの数・被安打・奪三振・失点と、勝ち負け・セーブ */
+  pitch?: [number, number, number, number, 'W' | 'L' | 'S' | null];
 }
 
 export interface Moment {

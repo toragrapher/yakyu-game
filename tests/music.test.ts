@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SONGS, type SongKey } from '../src/config/bgm';
-import { freqOf, parseNotes, renderSong, SAMPLE_RATE, songSeconds } from '../src/core/music';
+import { SFX } from '../src/config/sfx';
+import { freqOf, parseNotes, renderSfx, renderSong, SAMPLE_RATE, songSeconds } from '../src/core/music';
 
 describe('BGM', () => {
   it('音の名前を高さに、文字を音符に直す。長さの合わない小節は断る', () => {
@@ -28,6 +29,18 @@ describe('BGM', () => {
       expect(Math.abs(mean / ch.length)).toBeLessThan(0.005);
       expect(longest / SAMPLE_RATE).toBeLessThan(0.3);
       expect(Math.abs(ch[0] - ch.at(-1)!)).toBeLessThan(0.1);
+    }
+  });
+
+  it('効果音：どれも短く、音割れせず、始まりと終わりで途切れる音がしない', () => {
+    for (const notes of Object.values(SFX)) {
+      const wave = renderSfx(notes);
+      expect(wave.length / SAMPLE_RATE).toBeLessThan(0.6);
+      const peak = wave.reduce((a, x) => Math.max(a, Math.abs(x)), 0);
+      expect(peak).toBeGreaterThan(0.1);
+      expect(peak).toBeLessThan(0.95);
+      expect(Math.abs(wave[0])).toBeLessThan(0.05);
+      expect(Math.abs(wave.at(-1)!)).toBeLessThan(0.02);
     }
   });
 });

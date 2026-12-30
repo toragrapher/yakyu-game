@@ -247,6 +247,9 @@ export function visit(w: World, id: number): string | null {
 /** ドラフト会議の途中か（1位指名を始めてから、終わるまで） */
 export const draftMeeting = (w: World | null | undefined): boolean => !!w?.draft && w.draft.phase !== 'scouting' && w.draft.phase !== 'done';
 
+/** もうすぐドラフト会議を始められるか（ポストシーズンが終わった後か、設立の年の最初） */
+export const draftSoon = (w: World | null | undefined): boolean => w?.draft?.phase === 'scouting' && (!!w.season.postseason?.finished || !!w.draft.firstYear);
+
 // ---------- 指名 ----------
 
 export function available(d: DraftState): Player[] {
