@@ -1,4 +1,5 @@
 // 球場の画面：特色と図、席の入り、改修、新球場。成績の「球場」の比較もここで作る
+import { ask, tell } from './ask';
 import { NEW_PARK, SCALES, SEAT_WORK, SITES, VISION, type ScaleKey, type SiteKey } from '../config/ballpark';
 import type { SeatKey } from '../config/gate';
 import {
@@ -153,12 +154,12 @@ export function renderParkTab(w: World): string {
 }
 
 export function bindParkTab(el: HTMLElement, w: World): void {
-  el.querySelectorAll<HTMLElement>('[data-work]').forEach((b) => b.addEventListener('click', () => {
+  el.querySelectorAll<HTMLElement>('[data-work]').forEach((b) => b.addEventListener('click', async () => {
     const to = b.dataset.to || undefined;
     const o = workOptions(w).find((x) => x.key === b.dataset.work && x.to === to);
-    if (!o || !confirm(`${o.name}工事を頼みますか？\n工事費 ${moneyLabel(o.cost)}${o.upkeep ? `・維持費 年${moneyLabel(o.upkeep)}` : ''}\n${o.done}年の開幕から使えます。取り消しはできません。`)) return;
+    if (!o || !await ask(`${o.name}工事を頼みますか？\n工事費 ${moneyLabel(o.cost)}${o.upkeep ? `・維持費 年${moneyLabel(o.upkeep)}` : ''}\n${o.done}年の開幕から使えます。取り消しはできません。`)) return;
     const why = orderWork(w, o.key as WorkKey, to);
-    if (why) alert(why);
+    if (why) tell(why);
     app.refresh();
   }));
   el.querySelectorAll<HTMLDetailsElement>('details[data-pk]').forEach((d) => d.addEventListener('toggle', () => { if (d.dataset.pk === 'seat') seatOpen = d.open; else shapeOpen = d.open; }));
@@ -176,12 +177,12 @@ export function bindParkTab(el: HTMLElement, w: World): void {
     app.refresh();
   }));
   el.querySelectorAll<HTMLInputElement>('[data-plan-on]').forEach((c) => c.addEventListener('change', () => { if (plan) plan[c.dataset.planOn as 'terrace' | 'dome'] = c.checked; app.refresh(); }));
-  el.querySelector('#pk-order')?.addEventListener('click', () => {
+  el.querySelector('#pk-order')?.addEventListener('click', async () => {
     if (!plan) return;
     const c = planCost(plan);
-    if (!confirm(`「${plan.name.trim()}」を建てますか？\n頭金 ${moneyLabel(c.down)}をすぐに払い、残りは年${moneyLabel(c.yearly)}を${NEW_PARK.years}年間払います。\n取り消しはできません。`)) return;
+    if (!await ask(`「${plan.name.trim()}」を建てますか？\n頭金 ${moneyLabel(c.down)}をすぐに払い、残りは年${moneyLabel(c.yearly)}を${NEW_PARK.years}年間払います。\n取り消しはできません。`)) return;
     const why = orderPark(w, plan);
-    if (why) alert(why);
+    if (why) tell(why);
     else plan = null;
     app.refresh();
   });

@@ -54,7 +54,7 @@ function make(key: SongKey): void {
         makeNext();
         return;
       }
-    } catch { return; }
+    } catch { t.making = false; return; }
     setTimeout(tick, 4);
   };
   tick();
@@ -133,6 +133,8 @@ function sync(): void {
 /** 画面が押されたとき：iPhoneでは、押されるまで音を出せない */
 function unlock(): void {
   if (silent()) return;
+  // 自動で直らなかったときは、押されたときに音の出口を作り直す（iPhoneは、押されたときしか作れない）
+  if (ctx && stuck >= STUCK_LIMIT) discard();
   if (!ctx) {
     try {
       // 消音モードに従い、ほかのアプリの音楽を止めない（対応している版だけ）
@@ -152,10 +154,43 @@ function unlock(): void {
   } else if (ctx.state !== 'running') sync();
 }
 
+// ---------- 電話や標準の小窓などで音が止められたとき、鳴らし直す ----------
+/** 確かめる間隔（ミリ秒）と、作り直すまでの回数 */
+const WATCH_EVERY = 1000;
+const STUCK_LIMIT = 2;
+/** 前に見たときの、音の時計 */
+let clock = -1;
+/** 鳴っているはずなのに時計が進んでいなかった、続けての回数 */
+let stuck = 0;
+function watch(): void {
+  if (!ctx || silent() || document.hidden) { clock = -1; stuck = 0; return; }
+  const now = ctx.currentTime;
+  if (ctx.state === 'running' && now !== clock) { clock = now; stuck = 0; return; }
+  clock = now;
+  stuck++;
+  // 「鳴っている」と言いながら時計が止まっていることもある。そのときは、いちど止めてから動かす
+  if (ctx.state === 'running') { const c = ctx; void c.suspend().then(() => { if (c === ctx) sync(); }).catch(() => {}); } else sync();
+}
+/** 今の音の出口を捨てる。作った曲と、ふだんの曲の続きの場所は残す */
+function discard(): void {
+  const old = ctx!;
+  for (const t of Object.values(tracks)) {
+    clearTimeout(t.stopTimer);
+    if (t.src && t.buffer) t.offset = (t.offset + old.currentTime - t.startedAt) % t.buffer.duration;
+    t.src = null;
+    t.gain = null;
+  }
+  ctx = master = effects = null;
+  clock = -1;
+  stuck = 0;
+  void old.close().catch(() => {});
+}
+
 /** 起動のとき1回だけ呼ぶ */
 export function installBgm(): void {
   for (const e of ['touchend', 'click', 'keydown']) document.addEventListener(e, unlock, { capture: true, passive: true });
   document.addEventListener('visibilitychange', sync);
+  setInterval(watch, WATCH_EVERY);
 }
 
 /** 試合速報を開いた・閉じた */

@@ -1,4 +1,5 @@
 // 優先して使う選手に入れる・外すボタン（ロッカーと選手のページ）
+import { tell } from './ask';
 import { isPriority, togglePriority } from '../core/priority';
 import type { World } from '../core/season/types';
 import type { Player } from '../core/types';
@@ -15,7 +16,7 @@ export function priorityBox(w: World, p: Player): string {
 export function bindPriority(el: HTMLElement, w: World, done: () => void): void {
   el.querySelectorAll<HTMLElement>('[data-pri]').forEach((b) => b.addEventListener('click', () => {
     const why = togglePriority(w, Number(b.dataset.pri));
-    if (why) return alert(why);
+    if (why) return tell(why);
     // 自動で組んだスタメンや先発に、すぐ反映する（動かしている途中なら、そのまま残す）
     if (app.locker && !app.locker.dirty) app.locker = null;
     done();

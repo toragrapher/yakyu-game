@@ -80,6 +80,8 @@ export interface Player {
   ikuseiFrom?: number;
   career: Career;
   proYears: number; // プロ在籍年数
+  /** 所属年数：この球団（t）で終えた年数。最初に年度を締めたときから数える（clubYears.ts） */
+  stay?: { t: number; n: number };
   firstTeamDays: number; // 一軍登録日数の累計
   /** FA権の日数の累計（1年に数える上限あり）と、前に年度を締めたときの firstTeamDays */
   faDays?: number;

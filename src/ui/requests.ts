@@ -1,4 +1,5 @@
 // 選手からの相談、約束の進み具合、引退の表明（メインに出す）
+import { ask, tell } from './ask';
 import { farewellPlayers, careerLine, lastHomeDate } from '../core/farewell';
 import { fullName } from '../core/labels';
 import { answerRequest, answersOf, openRequests, promiseDue, promiseProgress, promises, promiseText, REQUEST_TITLE, type RequestAnswer } from '../core/requests';
@@ -40,10 +41,10 @@ export function requestCards(w: World): string {
 
 export function bindRequests(el: HTMLElement, w: World): void {
   reply = '';
-  el.querySelectorAll<HTMLElement>('[data-rq]').forEach((b) => b.addEventListener('click', () => {
+  el.querySelectorAll<HTMLElement>('[data-rq]').forEach((b) => b.addEventListener('click', async () => {
     if (app.busy) return;
     const a = b.dataset.rqA as RequestAnswer;
-    if (a === 'refuse' && !confirm('きっぱり断りますか？（愛着と調子が下がります）')) return;
+    if (a === 'refuse' && !await ask('きっぱり断りますか？（愛着と調子が下がります）')) return;
     const rng = new Rng(0);
     rng.state = w.rngState;
     reply = answerRequest(w, rng, Number(b.dataset.rq), a);
@@ -53,7 +54,7 @@ export function bindRequests(el: HTMLElement, w: World): void {
   el.querySelectorAll<HTMLInputElement>('[data-bye]').forEach((x) => x.addEventListener('change', () => {
     const p = pById(w, Number(x.dataset.bye));
     if (p?.retiring) p.retiring.game = x.checked;
-    if (p && !x.checked) alert(`${fullName(p)}の引退試合は行いません。`);
+    if (p && !x.checked) tell(`${fullName(p)}の引退試合は行いません。`);
     app.refresh();
   }));
 }

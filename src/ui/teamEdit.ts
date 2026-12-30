@@ -1,4 +1,5 @@
 // ほかの球団の名前・略称・ロゴ・色・球場名を変える欄。設立の確認の画面と、始めた後の「球団」→「設定」で使う
+import { tell } from './ask';
 import { SHORT_NAME_MAX, STADIUM_NAME_MAX, TEAM_NAME_MAX } from '../config/founding';
 import { LEAGUE_NAMES } from '../config/league';
 import { COLOR_CANDIDATES } from '../config/teams';
@@ -65,7 +66,7 @@ export function bindTeamEdit(el: HTMLElement, teams: readonly Team[]): void {
   $('te-save')!.addEventListener('click', () => {
     read();
     const why = editTeam(teams, open!.team.id, open!.draft);
-    if (why) return alert(why);
+    if (why) return tell(why);
     open = null;
     app.refresh();
   });

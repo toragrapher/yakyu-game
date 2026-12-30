@@ -1,4 +1,5 @@
 // 補強の「自由契約交渉」：候補の一覧、1人ずつの交渉、まとめて条件を出す
+import { andThen, ask, tell } from './ask';
 import { offerRoom, roomProblem } from '../core/room';
 import { BULK_CUTS, FREE_WORRY } from '../config/freeAgents';
 import { seenSort, then, type Cmp } from '../core/playerSort';
@@ -102,7 +103,7 @@ export function renderFreeTab(w: World): string {
 }
 
 export function bindFreeTab(el: HTMLElement, w: World): void {
-  const on = (sel: string, ev: string, fn: (b: HTMLElement) => void) => el.querySelectorAll<HTMLElement>(sel).forEach((b) => b.addEventListener(ev, () => { fn(b); app.refresh(); }));
+  const on = (sel: string, ev: string, fn: (b: HTMLElement) => void | Promise<void>) => el.querySelectorAll<HTMLElement>(sel).forEach((b) => b.addEventListener(ev, () => andThen(fn(b), () => app.refresh())));
   const withRng = <T>(fn: (rng: Rng) => T): T => { const rng = new Rng(0); rng.state = w.rngState; const r = fn(rng); w.rngState = rng.state; return r; };
   bindMoneyInputs(el);
   bindTalks(el, w);
@@ -118,18 +119,18 @@ export function bindFreeTab(el: HTMLElement, w: World): void {
   on('#fr-suggest', 'click', () => {
     const ids = suggestFree(w, waitingTalks(w).filter((t) => t.kind === 'free').map((t) => t.playerId), ikusei);
     for (const id of ids) if (ikusei || chosen.size < offerRoom(w)) chosen.add(id);
-    if (!ids.length && !ikusei && !offerRoom(w)) alert(roomProblem(w));
-    else if (!ids.length) alert(waitingTalks(w).length ? '回答待ちの選手で足りる見込みです。1週間進めて、回答を待ってください。' : '使える資金の中で選べる選手がいません。');
+    if (!ids.length && !ikusei && !offerRoom(w)) tell(roomProblem(w) ?? '');
+    else if (!ids.length) tell(waitingTalks(w).length ? '回答待ちの選手で足りる見込みです。1週間進めて、回答を待ってください。' : '使える資金の中で選べる選手がいません。');
   });
-  on('#fr-bulk', 'click', () => {
+  on('#fr-bulk', 'click', async () => {
     const ids = [...chosen];
-    if (!confirm(`${ids.length}人にまとめて条件を出しますか？\n${ikusei ? '育成契約' : `支配下・1年契約・${cut ? `希望額から−${Math.round(cut * 100)}%` : '希望額どおり'}`}\n回答は5〜9日後に届きます。`)) return;
+    if (!await ask(`${ids.length}人にまとめて条件を出しますか？\n${ikusei ? '育成契約' : `支配下・1年契約・${cut ? `希望額から−${Math.round(cut * 100)}%` : '希望額どおり'}`}\n回答は5〜9日後に届きます。`)) return;
     const r = withRng((rng) => sendBulk(w, rng, ids, cut, ikusei));
     chosen.clear();
-    alert(`${r.sent}人に条件を出しました。「1週間進む」で回答を待ってください。${r.errors.length ? `\n\n出せなかった選手（${r.errors.length}人）\n${r.errors.slice(0, 6).join('\n')}${r.errors.length > 6 ? '\nほか' : ''}` : ''}`);
+    tell(`${r.sent}人に条件を出しました。「1週間進む」で回答を待ってください。${r.errors.length ? `\n\n出せなかった選手（${r.errors.length}人）\n${r.errors.slice(0, 6).join('\n')}${r.errors.length > 6 ? '\nほか' : ''}` : ''}`);
   });
-  on('#fr-fill', 'click', () => {
-    if (!confirm('残った選手から、足りない人数をその場で獲りますか？（支配下を中心に、今の希望額で契約します）')) return;
+  on('#fr-fill', 'click', async () => {
+    if (!await ask('残った選手から、足りない人数をその場で獲りますか？（支配下を中心に、今の希望額で契約します）')) return;
     withRng((rng) => emergencyFill(w, rng));
   });
 }

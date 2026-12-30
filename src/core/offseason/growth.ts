@@ -1,4 +1,5 @@
 // 成長と衰え（年に1回、年度を締めるときに計算する。design.md 4.3）
+import { addClubYear } from '../clubYears';
 import { PEAK_AGES } from '../../config/generate';
 import {
   DECLINE_MONTHLY_SHARE, FARM_WEIGHT, FULL_IP_RELIEVER,
@@ -78,6 +79,7 @@ export function applyGrowth(w: World, rng: Rng, players: Player[]): void {
     fadeStage(p, w.season.year);
     fadeWear(p);
     p.age++;
+    addClubYear(w, p);
     p.proYears++;
   }
 }

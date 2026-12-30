@@ -1,4 +1,5 @@
 // 名選手の殿堂に入れるかを決める欄（メインと「歴史」に出す）
+import { ask } from './ask';
 import { careerOf, decideHall } from '../core/career';
 import { fullName } from '../core/labels';
 import type { World } from '../core/season/types';
@@ -24,8 +25,8 @@ export function bindHall(el: HTMLElement, w: World): void {
     decideHall(w, id, true, !!el.querySelector<HTMLInputElement>(`[data-hall-no="${id}"]`)?.checked);
     app.refresh();
   }));
-  el.querySelectorAll<HTMLElement>('[data-hall-skip]').forEach((b) => b.addEventListener('click', () => {
-    if (!confirm('殿堂入りを見送りますか？（あとから入れることはできません）')) return;
+  el.querySelectorAll<HTMLElement>('[data-hall-skip]').forEach((b) => b.addEventListener('click', async () => {
+    if (!await ask('殿堂入りを見送りますか？（あとから入れることはできません）')) return;
     decideHall(w, Number(b.dataset.hallSkip), false, false);
     app.refresh();
   }));

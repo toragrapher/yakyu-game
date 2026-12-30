@@ -1,4 +1,5 @@
 // 視察の結果：どの能力がわかったかを、視察の前と後で並べて見せる
+import { tell } from './ask';
 import { ABILITY_NAME } from '../core/abilities';
 import type { AbilityKey } from '../config/camp';
 import { scoutReport, seenCount, visit, visitsLeftThisMonth, widthFactor, type ScoutReport } from '../core/draft';
@@ -20,7 +21,7 @@ export function visitAndShow(w: World, id: number): void {
   const k = widthFactor(w, p);
   const before: ScoutReport = scoutReport(d, p, k);
   const why = visit(w, id);
-  if (why) return alert(why);
+  if (why) return tell(why);
   const after = scoutReport(d, p, k);
   const got = d.scout[id].last ?? [];
   const move = (a: Range, b: Range) => {

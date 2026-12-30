@@ -1,4 +1,5 @@
 // 秋の教育リーグの画面：「コーチ・育成」で選ぶ欄と、終わった後の結果
+import { ask, tell } from './ask';
 import { ownSort } from '../core/playerSort';
 import { sorter } from './sortBar';
 import type { Player } from '../core/types';
@@ -35,11 +36,11 @@ export function autumnCard(w: World): string {
 
 export function bindAutumn(el: HTMLElement, w: World): void {
   el.querySelector('#au-open')?.addEventListener('click', () => { open = !open; app.refresh(); });
-  el.querySelectorAll<HTMLElement>('[data-au]').forEach((b) => b.addEventListener('click', () => { const why = pickAutumn(w, Number(b.dataset.au)); if (why) alert(why); app.refresh(); }));
+  el.querySelectorAll<HTMLElement>('[data-au]').forEach((b) => b.addEventListener('click', () => { const why = pickAutumn(w, Number(b.dataset.au)); if (why) tell(why); app.refresh(); }));
 }
 
 /** だれも選ばずに契約更改を終えようとしたとき、確かめる */
-export const autumnSkipOk = (w: World): boolean => !autumnOpen(w) || autumnPicks(w).length > 0 || !autumnCandidates(w).length || confirm('秋の教育リーグに送る選手を選んでいません。「球団」の「コーチ・育成」で選べます。\nこのまま契約更改を終えますか？');
+export const autumnSkipOk = async (w: World): Promise<boolean> => !autumnOpen(w) || autumnPicks(w).length > 0 || !autumnCandidates(w).length || await ask('秋の教育リーグに送る選手を選んでいません。「球団」の「コーチ・育成」で選べます。\nこのまま契約更改を終えますか？');
 
 const WORD = { big: '大きくつかんだ！', normal: '', tired: '疲れが残った' } as const;
 /** 結果を1枚の画面で見せる（まだ見せていないときだけ） */

@@ -1,4 +1,5 @@
 // オーナーの緊急支援を頼む欄（資金が足りないときに、メイン・契約更改・お金に出す）
+import { ask, tell } from './ask';
 import { SUPPORT_TRUST_LOSS } from '../config/owner';
 import { supportAmount, supportProblem, takeSupport } from '../core/owner';
 import type { World } from '../core/season/types';
@@ -16,12 +17,12 @@ export function supportCard(w: World, showWhy = false): string {
 }
 
 export function bindSupport(el: HTMLElement, w: World): void {
-  el.querySelectorAll('[data-support]').forEach((b) => b.addEventListener('click', () => {
+  el.querySelectorAll('[data-support]').forEach((b) => b.addEventListener('click', async () => {
     if (app.busy) return;
     const now = Math.round(w.owner!.trust);
-    if (!confirm(`オーナーに緊急支援を頼みますか？\n受け取る額：${moneyLabel(supportAmount(now))}\n信頼：100点満点の${now}から${Math.max(0, now - SUPPORT_TRUST_LOSS)}に下がります。次の支援の額と、目標の追加予算も減ります。`)) return;
+    if (!await ask(`オーナーに緊急支援を頼みますか？\n受け取る額：${moneyLabel(supportAmount(now))}\n信頼：100点満点の${now}から${Math.max(0, now - SUPPORT_TRUST_LOSS)}に下がります。次の支援の額と、目標の追加予算も減ります。`)) return;
     const why = takeSupport(w);
-    if (why) alert(why);
+    if (why) tell(why);
     app.refresh();
   }));
 }

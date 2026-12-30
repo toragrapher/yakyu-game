@@ -1,4 +1,5 @@
 // 海外リーグの画面：挑戦の希望への返事（契約更改の画面）、復帰の知らせ（自由契約交渉）、海外にいる選手の一覧（歴史）
+import { ask, tell } from './ask';
 import { ABROAD_FA_YEARS } from '../config/overseas';
 import { abroadAnswers, answerAbroad, openAsks, persuadeChance, returneeOf, type AbroadAnswer } from '../core/overseas';
 import { fullName } from '../core/labels';
@@ -31,12 +32,12 @@ export function abroadCards(w: World): string {
 
 const ASK: Record<AbroadAnswer, string> = { allow: '海外リーグへの挑戦を認めますか？\n来年からチームを離れます。', wait: 'もう1年待ってもらいますか？', refuse: '挑戦を認めませんか？\n愛着が大きく下がります。', persuade: '引き留めますか？\nうまくいかなければ、そのまま海外へ行きます。' };
 export function bindAbroad(el: HTMLElement, w: World): void {
-  el.querySelectorAll<HTMLElement>('[data-ab]').forEach((b) => b.addEventListener('click', () => {
+  el.querySelectorAll<HTMLElement>('[data-ab]').forEach((b) => b.addEventListener('click', async () => {
     const id = Number(b.dataset.ab);
     const key = b.dataset.abA as AbroadAnswer;
     const p = w.players.find((x) => x.id === id);
-    if (!p || !confirm(`${fullName(p)}\n${ASK[key]}`)) return;
-    alert(answerAbroad(w, id, key));
+    if (!p || !await ask(`${fullName(p)}\n${ASK[key]}`)) return;
+    tell(answerAbroad(w, id, key));
     app.refresh();
   }));
 }

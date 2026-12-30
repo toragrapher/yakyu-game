@@ -1,4 +1,5 @@
 // 補強の画面の「スカウト配置」のタブ
+import { ask, tell } from './ask';
 import { REGIONS, SCOUT_MAX, SCOUT_MAX_PER_REGION, SCOUT_SALARY, WIDTH_BY_SCOUTS, type RegionKey } from '../config/scouts';
 import { availableFunds } from '../core/finance';
 import { canMoveScouts, regionOf, scoutTotal, setScouts, type ScoutPlan } from '../core/scouts';
@@ -40,10 +41,10 @@ export function bindScoutTab(el: HTMLElement, w: World): void {
   on('[data-sc-minus]', (b) => { plan![b.dataset.scMinus as RegionKey]--; app.refresh(); });
   on('[data-sc-plus]', (b) => { plan![b.dataset.scPlus as RegionKey]++; app.refresh(); });
   on('#sc-reset', () => { plan = null; app.refresh(); });
-  on('#sc-save', () => {
-    if (!confirm('この配置に決めますか？（今月はもう変えられません）')) return;
+  on('#sc-save', async () => {
+    if (!await ask('この配置に決めますか？（今月はもう変えられません）')) return;
     const why = setScouts(w, plan!, availableFunds(w));
-    if (why) alert(why);
+    if (why) tell(why);
     else plan = null;
     app.refresh();
   });

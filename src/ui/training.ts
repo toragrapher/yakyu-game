@@ -1,4 +1,5 @@
 // 球団の画面の「コーチ・育成」のタブ
+import { ask, tell } from './ask';
 import { coachFace, faceOf } from './face';
 import { COACH_DEFS, FOCUS_PLAYERS, type CoachKind } from '../config/coach';
 import { availableFunds } from '../core/finance';
@@ -79,17 +80,17 @@ export function renderTrainingTab(w: World): string {
 export function bindTrainingTab(el: HTMLElement, w: World): void {
   bindAutumn(el, w);
   const on = (sel: string, fn: (b: HTMLElement) => void) => el.querySelectorAll<HTMLElement>(sel).forEach((b) => b.addEventListener('click', () => fn(b)));
-  const done = (why: string | null) => { if (why) alert(why); app.refresh(); };
+  const done = (why: string | null) => { if (why) tell(why); app.refresh(); };
   on('[data-co-open]', (b) => { const k = b.dataset.coOpen as CoachKind; openKind = openKind === k ? null : k; app.refresh(); });
-  on('[data-co-hire]', (b) => {
+  on('[data-co-hire]', async (b) => {
     const c = w.club!.coachPool!.find((x) => x.id === Number(b.dataset.coHire))!;
     const old = w.club!.coaches?.[c.kind];
-    if (!confirm(`${c.name}コーチを雇いますか？${old ? `（${old.name}コーチは退任します）` : ''}`)) return;
+    if (!await ask(`${c.name}コーチを雇いますか？${old ? `（${old.name}コーチは退任します）` : ''}`)) return;
     const why = hireCoach(w, c.id, availableFunds(w));
     if (!why) openKind = null;
     done(why);
   });
-  on('[data-co-fire]', (b) => { if (confirm(`退任してもらいますか？（${b.dataset.coFire === 'head' ? '采配との相性がなくなります' : '枠が空くと、担当する能力が伸びにくくなります'}）`)) done(fireCoach(w, b.dataset.coFire as CoachKind)); });
+  on('[data-co-fire]', async (b) => { if (await ask(`退任してもらいますか？（${b.dataset.coFire === 'head' ? '采配との相性がなくなります' : '枠が空くと、担当する能力が伸びにくくなります'}）`)) done(fireCoach(w, b.dataset.coFire as CoachKind)); });
   on('[data-focus]', (b) => done(toggleFocus(w, Number(b.dataset.focus))));
   on('[data-ff]', (b) => { focusFilter = b.dataset.ff as 'P' | 'F'; focusShown = 15; app.refresh(); });
   on('#ff-more', () => { focusShown += 20; app.refresh(); });

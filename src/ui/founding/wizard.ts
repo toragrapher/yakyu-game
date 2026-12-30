@@ -1,4 +1,5 @@
 // 球団設立の画面：①リーグ設定 → ②球団（名前・本拠地・球場・ロゴ） → ③初期メンバー → ④確認
+import { ask, tell } from '../ask';
 import { secondKeysFor, sortCandidates, sortKeysFor, type SortKey } from '../../core/candidateSort';
 import { faceOf } from '../face';
 import {
@@ -381,17 +382,17 @@ export function renderWizard(el: HTMLElement): void {
     $('wz-back')!.addEventListener('click', () => { read(); go(1); });
     $('wz-next')!.addEventListener('click', () => {
       read();
-      if (!ws.nickname) return alert('愛称を入れてください');
+      if (!ws.nickname) return tell('愛称を入れてください');
       go(3);
     });
   }
 
   if (ws.step === 3) {
-    el.querySelectorAll<HTMLButtonElement>('[data-method]').forEach((b) => b.addEventListener('click', () => {
+    el.querySelectorAll<HTMLButtonElement>('[data-method]').forEach((b) => b.addEventListener('click', async () => {
       const m = b.dataset.method as MemberMethod;
       if (!ws.founding) ws.founding = startFounding(ws.seed, FIRST_SEASON, ws.config, ws.userLeague, teamInput());
       if (ws.founding.method !== m) {
-        if (ws.founding.picks.length && !confirm('獲得した選手の選択が消えます。よろしいですか？')) return;
+        if (ws.founding.picks.length && !await ask('獲得した選手の選択が消えます。よろしいですか？')) return;
         chooseMethod(ws.founding, m);
         ws.filter = 'all';
         ws.shown = 40;
@@ -404,7 +405,7 @@ export function renderWizard(el: HTMLElement): void {
   if (ws.step === 4 && f) {
     el.querySelectorAll<HTMLButtonElement>('[data-pick]').forEach((b) => b.addEventListener('click', () => {
       const why = pick(f, Number(b.dataset.pick));
-      if (why) alert(why);
+      if (why) tell(why);
       app.refresh();
     }));
     el.querySelectorAll<HTMLButtonElement>('[data-unpick]').forEach((b) => b.addEventListener('click', () => { unpick(f, Number(b.dataset.unpick)); app.refresh(); }));
@@ -436,7 +437,7 @@ export function renderWizard(el: HTMLElement): void {
     bindTeamEdit(el, f.teams);
     $('wz-back')!.addEventListener('click', () => go(f.method === 'omakase' ? 3 : 4));
     $('wz-start')!.addEventListener('click', () => {
-      if (f.method !== 'omakase' && f.picks.length !== INITIAL_MEMBERS) return alert(`初期メンバーはちょうど${INITIAL_MEMBERS}人選んでください（今${f.picks.length}人）`);
+      if (f.method !== 'omakase' && f.picks.length !== INITIAL_MEMBERS) return tell(`初期メンバーはちょうど${INITIAL_MEMBERS}人選んでください（今${f.picks.length}人）`);
       app.world = finishFounding(f);
       app.lastGame = null;
       ws = initial();

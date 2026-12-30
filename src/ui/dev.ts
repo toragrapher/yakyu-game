@@ -1,4 +1,5 @@
 // 開発用の画面（第1段階）：選手の生成と1試合のシミュレーションを確かめる
+import { tell } from './ask';
 import { LEAGUE_NAMES } from '../config/league';
 import { generateAiTeams } from '../core/generate/team';
 import { ORDER_FIT_LABEL, handLabel, playerTag, salaryLabel } from '../core/labels';
@@ -149,7 +150,7 @@ function render(): void {
   document.getElementById('home')?.addEventListener('change', (e) => (homeId = Number((e.target as HTMLSelectElement).value)));
   document.getElementById('play')?.addEventListener('click', () => {
     if (awayId === homeId) {
-      alert('ビジターとホームは別の球団を選んでください');
+      tell('ビジターとホームは別の球団を選んでください');
       return;
     }
     playGame();

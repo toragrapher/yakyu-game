@@ -1,4 +1,5 @@
 // 選手のページ：顔・能力・契約・年度別成績・タイトル・移籍の歩み。顔や名前（data-player）を押すか、選手の行を長押し（longPress.ts）すると、どの画面からでも開く
+import { tell } from './ask';
 import { adaptLabel, fitNotes } from '../core/awakening';
 import { stageWord } from '../core/stage';
 import { bindPriority, priorityBox } from './priorityBox';
@@ -98,7 +99,7 @@ export function showPlayer(id: number): void {
   bindPriority(root, w, () => { app.refresh(); showPlayer(id); });
   root.querySelector('#pp-no')?.addEventListener('change', (e) => {
     const why = setNumber(w, p, Number((e.target as HTMLSelectElement).value));
-    if (why) return alert(why);
+    if (why) return tell(why);
     app.refresh();
     showPlayer(id);
   });

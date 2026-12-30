@@ -1,4 +1,5 @@
 // 補強の画面：ドラフト候補（シーズン中の視察とドラフト会議）、助っ人外国人、スカウト配置
+import { ask, tell } from './ask';
 import { reputationNote } from './reputation';
 import { faceOf } from './face';
 import { MAX_IKUSEI_PICKS, MAX_REGULAR_PICKS } from '../config/draft';
@@ -196,15 +197,15 @@ function renderDraft(el: HTMLElement, w: World, tabs: string): void {
   const on = (sel: string, fn: (b: HTMLElement) => void) => el.querySelectorAll<HTMLElement>(sel).forEach((b) => b.addEventListener('click', () => fn(b)));
   on('#dr-begin', () => showBriefing(w, d, () => { beginRound1(w); app.refresh(); }));
   el.querySelector<HTMLDetailsElement>('#bf')?.addEventListener('toggle', (e) => { briefOpen = (e.target as HTMLDetailsElement).open; });
-  on('#dr-pass', () => {
-    if (!confirm(d.phase === 'ikusei' ? '育成の指名を終えますか？' : '支配下の指名を終えますか？（育成ドラフトに進みます）')) return;
+  on('#dr-pass', async () => {
+    if (!await ask(d.phase === 'ikusei' ? '育成の指名を終えますか？' : '支配下の指名を終えますか？（育成ドラフトに進みます）')) return;
     userPass(w);
     app.refresh();
   });
-  on('#dr-pass1', () => {
-    if (!confirm('1位指名を見送りますか？（2位以降の指名には参加できます）')) return;
+  on('#dr-pass1', async () => {
+    if (!await ask('1位指名を見送りますか？（2位以降の指名には参加できます）')) return;
     const why = passRound1(w);
-    if (why) alert(why);
+    if (why) tell(why);
     app.refresh();
   });
   on('#dr-home', () => { app.screen = 'home'; app.refresh(); });
@@ -212,12 +213,12 @@ function renderDraft(el: HTMLElement, w: World, tabs: string): void {
   on('#dr-more', () => { shown += 40; app.refresh(); });
   on('[data-visit]', (b) => visitAndShow(w, Number(b.dataset.visit)));
   el.querySelector('#dr-round')?.addEventListener('change', (e) => { const v = (e.target as HTMLSelectElement).value; boardAt = v === roundName(rounds.at(-1)!) ? null : v; app.refresh(); });
-  on('[data-pick]', (b) => {
+  on('[data-pick]', async (b) => {
     const id = Number(b.dataset.pick);
     const p = d.candidates.find((c) => c.id === id)!;
-    if (!confirm(`${fullName(p)}を指名しますか？`)) return;
+    if (!await ask(`${fullName(p)}を指名しますか？`)) return;
     const why = d.phase === 'round1' ? submitRound1(w, id) : userPick(w, id);
-    if (why) alert(why);
+    if (why) tell(why);
     app.refresh();
   });
   on('[data-career]', (b) => { career = b.dataset.career as typeof career; shown = 40; app.refresh(); });
@@ -228,7 +229,7 @@ function renderDraft(el: HTMLElement, w: World, tabs: string): void {
     if (evs.length || d.lottery) {
       void runDraftShow(w, evs, d.lottery, (i) => {
         const why = drawLottery(w, i);
-        if (why) alert(why);
+        if (why) tell(why);
         app.refresh();
       }, () => app.refresh());
     }

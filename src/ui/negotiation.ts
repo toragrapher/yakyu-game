@@ -1,4 +1,5 @@
 // 契約交渉の画面の部品：相手の希望、条件の入力、回答待ちの表示、オフの日付
+import { andThen, ask, tell } from './ask';
 import { DEAL_MAX_YEARS } from '../config/deal';
 import { DEADLINE_NOTICE, OFF_CALENDAR } from '../config/calendar';
 import { MAX_TRIES } from '../config/negotiation';
@@ -157,7 +158,7 @@ export function talkResults(w: World, kind: Talk['kind']): string {
 }
 
 export function bindTalks(el: HTMLElement, w: World): void {
-  const on = (sel: string, fn: (b: HTMLElement) => void) => el.querySelectorAll<HTMLElement>(sel).forEach((b) => b.addEventListener('click', () => { fn(b); app.refresh(); }));
+  const on = (sel: string, fn: (b: HTMLElement) => void | Promise<void>) => el.querySelectorAll<HTMLElement>(sel).forEach((b) => b.addEventListener('click', () => andThen(fn(b), () => app.refresh())));
   bindTerms(el, w);
   on('[data-ng-open]', (b) => { openId = Number(b.dataset.ngOpen); });
   on('[data-ng-close]', () => { openId = null; });
@@ -166,18 +167,18 @@ export function bindTalks(el: HTMLElement, w: World): void {
     app.refresh();
     document.querySelector(`[data-ng-send="${openId}"]`)?.closest('.ng-row')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }));
-  on('[data-ng-back]', (b) => { if (confirm('出している条件を取り下げますか？')) withdrawOffer(w, Number(b.dataset.ngBack)); });
-  on('[data-ng-send]', (b) => {
+  on('[data-ng-back]', async (b) => { if (await ask('出している条件を取り下げますか？')) withdrawOffer(w, Number(b.dataset.ngBack)); });
+  on('[data-ng-send]', async (b) => {
     const id = Number(b.dataset.ngSend);
     const d = draftOf(w, id);
     const x = target(w, id);
     if (x) d.bonus = d.ikusei ? 0 : autoBonus(x.kind, d.salary);
-    if (!x || !confirm(`この条件を出しますか？\n${termsText(d)}${d.years > 1 ? `\n${d.years}年の間、年俸は変わりません。途中で自由契約にすると、残りの年俸を払います。` : ''}${d.incentive ? `\n出来高：達成した年度の終わりに払います。達成しなければ払いません。` : ''}${d.firstTeam ? '\n一軍確約：二軍に落とすと、違約金などの代償があります。' : ''}`)) return;
+    if (!x || !await ask(`この条件を出しますか？\n${termsText(d)}${d.years > 1 ? `\n${d.years}年の間、年俸は変わりません。途中で自由契約にすると、残りの年俸を払います。` : ''}${d.incentive ? `\n出来高：達成した年度の終わりに払います。達成しなければ払いません。` : ''}${d.firstTeam ? '\n一軍確約：二軍に落とすと、違約金などの代償があります。' : ''}`)) return;
     const rng = new Rng(0);
     rng.state = w.rngState;
     const why = sendOffer(w, rng, id, { ...d, ...(d.incentive ? { incentive: { ...d.incentive } } : {}) });
     w.rngState = rng.state;
-    if (why) alert(why);
+    if (why) tell(why);
     else {
       openId = null;
       clearDraft(id);
@@ -206,7 +207,7 @@ export function bindOffBar(el: HTMLElement, w: World): void {
   el.querySelectorAll('[data-off-week]').forEach((b) => b.addEventListener('click', () => {
     const start = startSkip(w);
     const why = passWeek(w);
-    if (why) return alert(why);
+    if (why) return tell(why);
     const events = takeMarketEvents(w);
     const sum = endSkip(w, start);
     app.refresh();

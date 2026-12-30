@@ -1,5 +1,6 @@
 // ロッカールーム（方針とチーム分析のタブもある）：野手・投手の一軍（左）と二軍（右）を並べ、長押しで動かすか、押して選んで入れ替える。
 // 入れ替えは仮の状態で、「確定」を押すまで反映しない。「リセット」で最後に確定した状態に戻す。
+import { ask } from './ask';
 import { faceOf } from './face';
 import { PROMISE_FINE } from '../config/deal';
 import { dealLabel } from '../core/deal';
@@ -123,11 +124,11 @@ function emptySlot(slot: string, label: string): string {
 }
 
 /** 一軍確約を破ることになるなら、代償を伝えて確かめる。進めてよければ true */
-export function confirmPromises(w: World, L: LockerState): boolean {
+export async function confirmPromises(w: World, L: LockerState): Promise<boolean> {
   const ps = brokenPromises(w, L);
   if (!ps.length) return true;
   const fine = ps.reduce((s, p) => s + Math.round((p.salary * PROMISE_FINE) / 10) * 10, 0);
-  return confirm(`${ps.map(fullName).join('、')}とは、一軍に置く約束（一軍確約）をしています。\n二軍に落とすと、違約金 ${moneyLabel(fine)}を払い、愛着が大きく下がります。この1年は、ほかの選手との交渉でも信用が下がります。\nそれでも確定しますか？`);
+  return ask(`${ps.map(fullName).join('、')}とは、一軍に置く約束（一軍確約）をしています。\n二軍に落とすと、違約金 ${moneyLabel(fine)}を払い、愛着が大きく下がります。この1年は、ほかの選手との交渉でも信用が下がります。\nそれでも確定しますか？`);
 }
 
 /** その枠にいる選手 */
@@ -268,8 +269,8 @@ export function renderLocker(el: HTMLElement): void {
   el.querySelector('#auto-roster')?.addEventListener('change', (e) => { st.autoRoster = (e.target as HTMLInputElement).checked; after(); });
   el.querySelector('#auto-youth')?.addEventListener('change', (e) => { if ((e.target as HTMLInputElement).checked) delete st.youth; else st.youth = false; after(); });
   el.querySelectorAll<HTMLSelectElement>('[data-pos]').forEach((s) => s.addEventListener('change', () => { setLineupPos(L, Number(s.dataset.pos), s.value as LineupPos); after(); }));
-  el.querySelector('#lk-commit')?.addEventListener('click', () => {
-    if (!confirmPromises(w, L)) return;
+  el.querySelector('#lk-commit')?.addEventListener('click', async () => {
+    if (!await confirmPromises(w, L)) return;
     const why = commitLocker(w, L, todayOf(w));
     message = why ?? '';
     if (!why) {

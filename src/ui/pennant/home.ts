@@ -1,4 +1,5 @@
 // ホーム画面：自球団の今の様子、次の試合、日送りのボタン、直近の試合、順位、成績上位、選手の様子
+import { ask, choose, tell } from '../ask';
 import { DEFAULT_INTERLEAGUE_GAMES, DEFAULT_INTERLEAGUE_MODE, DEFAULT_TEAM_COUNTS, LEAGUE_NAMES } from '../../config/league';
 import { advanceDay, createWorld, currentDate } from '../../core/season/advance';
 import { addDays, dateLabel, daysBetween } from '../../core/season/dates';
@@ -138,7 +139,7 @@ function renderStart(el: HTMLElement): void {
       app.screen = 'home';
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      if (confirm(`セーブ${slot}を読み込めませんでした（${msg}）。\nこのセーブを消しますか？`)) {
+      if (await ask(`セーブ${slot}を読み込めませんでした（${msg}）。\nこのセーブを消しますか？`)) {
         await deleteSave(slot);
         app.saves = null;
       }
@@ -147,7 +148,7 @@ function renderStart(el: HTMLElement): void {
   }));
   el.querySelectorAll<HTMLButtonElement>('[data-del]').forEach((b) => b.addEventListener('click', async () => {
     const slot = Number(b.dataset.del);
-    if (!confirm(`セーブ${slot}を消しますか？（元には戻せません）`)) return;
+    if (!await ask(`セーブ${slot}を消しますか？（元には戻せません）`)) return;
     await deleteSave(slot);
     app.saves = null;
     app.refresh();
@@ -214,19 +215,19 @@ function stepOneDay(): boolean {
  * 進める前に、ロッカールームの未確定の変更を片付ける。
  * 確定して進む／変更を捨てて進む／やめる を聞く。進めてよければ true
  */
-function settleLocker(): boolean {
+async function settleLocker(): Promise<boolean> {
   const w = app.world!;
   const L = app.locker;
   if (L?.dirty) {
-    if (confirm('ロッカールームに未確定の変更があります。\n確定して進みますか？\n（キャンセルを押すと、変更を捨てるかを聞きます）')) {
-      if (!confirmPromises(w, L)) return false;
+    const how = await choose('ロッカールームに未確定の変更があります。', ['確定して進む', '変更を捨てて進む', 'やめる']);
+    if (how === 2) return false;
+    if (how === 0) {
+      if (!await confirmPromises(w, L)) return false;
       const why = commitLocker(w, L, todayOf(w));
       if (why) {
-        alert(`確定できませんでした：${why}\nロッカールームで直してください。`);
+        tell(`確定できませんでした：${why}\nロッカールームで直してください。`);
         return false;
       }
-    } else if (!confirm('変更を捨てて進みますか？')) {
-      return false;
     }
   }
   // 日が進むと一軍の顔ぶれが変わることがあるので、次に開くときに作り直す
@@ -235,21 +236,21 @@ function settleLocker(): boolean {
 }
 
 /** 進むと月が替わって、今月の視察が無駄になるときに確かめる。進めてよければ true */
-function confirmVisits(w: World, days: number | 'end'): boolean {
+async function confirmVisits(w: World, days: number | 'end'): Promise<boolean> {
   const left = visitsOpen(w);
   if (!left) return true;
   const now = currentDate(w);
   const next = w.season.schedule.days[w.season.dayIndex + 1]?.date;
   const to = days === 'end' ? null : days === 1 ? next : addDays(now, days);
   if (to && to.slice(0, 7) === now.slice(0, 7)) return true;
-  return confirm(`${Number(now.slice(5, 7))}月のドラフト候補の視察が、まだ${left}回残っています。\n月が替わると、残りの回数は使えなくなります。\n視察をせずに進みますか？`);
+  return ask(`${Number(now.slice(5, 7))}月のドラフト候補の視察が、まだ${left}回残っています。\n月が替わると、残りの回数は使えなくなります。\n視察をせずに進みますか？`);
 }
 
 /** 日数を指定して進める（途中で画面を更新し、固まらないようにする） */
-function run(days: number | 'end'): void {
+async function run(days: number | 'end'): Promise<void> {
   const w = app.world!;
   if (app.busy || w.season.finished) return;
-  if (!confirmVisits(w, days) || !settleLocker()) return;
+  if (!await confirmVisits(w, days) || !await settleLocker() || app.busy) return;
   const startDate = currentDate(w);
   app.busy = true;
   let played = false;
@@ -306,10 +307,10 @@ function pitcherLine(w: World, p: Player | null): string {
 }
 
 /** ポストシーズンを進める（1日、今のシリーズの終わりまで、または最後まで） */
-function runPost(mode: 'day' | 'series' | 'end'): void {
+async function runPost(mode: 'day' | 'series' | 'end'): Promise<void> {
   const w = app.world!;
   if (app.busy) return;
-  if (!settleLocker()) return;
+  if (!await settleLocker() || app.busy) return;
   if (!w.season.postseason) startPostseason(w);
   const step = () => {
     const out = advancePostseasonDay(w);
@@ -795,20 +796,20 @@ export function renderHome(el: HTMLElement): void {
   el.querySelectorAll<HTMLElement>('[data-st-view]').forEach((b) => b.addEventListener('click', () => { showWild = b.dataset.stView === 'wild'; app.refresh(); }));
   el.querySelector('#go-autumn')?.addEventListener('click', () => { openClubTab('training'); app.screen = 'club'; app.refresh(); });
   el.querySelector('#go-contract')?.addEventListener('click', () => { openReinforceTab('contract'); app.screen = 'reinforce'; app.refresh(); });
-  el.querySelector('#os-close')?.addEventListener('click', () => {
-    if (!confirm(`${w.season.year}年度を締めますか？（表彰・成長・引退・決算を行います）`)) return;
+  el.querySelector('#os-close')?.addEventListener('click', async () => {
+    if (!await ask(`${w.season.year}年度を締めますか？（表彰・成長・引退・決算を行います）`)) return;
     closeYear(w);
     app.locker = null;
     app.refresh();
   });
   el.querySelectorAll<HTMLInputElement>('input[name=camp]').forEach((r) => r.addEventListener('change', () => { campChoice = r.value; }));
-  el.querySelector('#os-camp')?.addEventListener('click', () => {
+  el.querySelector('#os-camp')?.addEventListener('click', async () => {
     const left = offTodoProblem(w);
-    if (left) return alert(left);
+    if (left) return tell(left);
     const site = CAMP_SITES.find((x) => x.id === campChoice)!;
-    if (!confirm(`${site.name}でキャンプを行い、${w.season.year + 1}年のシーズンを始めますか？（費用 ${moneyLabel(CAMP_RANKS[site.rank].cost)}）`)) return;
+    if (!await ask(`${site.name}でキャンプを行い、${w.season.year + 1}年のシーズンを始めますか？（費用 ${moneyLabel(CAMP_RANKS[site.rank].cost)}）`)) return;
     const why = finishCamp(w, campChoice);
-    if (why) return alert(why);
+    if (why) return tell(why);
     app.lastGame = null;
     app.locker = null;
     app.refresh();
@@ -824,8 +825,8 @@ export function renderHome(el: HTMLElement): void {
     initAiClubs(w);
     app.refresh();
   });
-  el.querySelector('#new-season')!.addEventListener('click', () => {
-    if (confirm(`セーブ${app.slot}の球団を消して、最初からやり直しますか？（元には戻せません）`)) {
+  el.querySelector('#new-season')!.addEventListener('click', async () => {
+    if (await ask(`セーブ${app.slot}の球団を消して、最初からやり直しますか？（元には戻せません）`)) {
       app.world = null;
       app.lastGame = null;
       app.locker = null;

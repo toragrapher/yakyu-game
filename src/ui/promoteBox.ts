@@ -1,4 +1,5 @@
 // 育成選手を支配下に上げる操作（ロッカーと選手のページ）
+import { ask, tell } from './ask';
 import { MIN_SALARY_ROSTER } from '../config/budget';
 import { ROSTER_LIMIT } from '../config/league';
 import { IKUSEI_YEARS } from '../config/growth';
@@ -21,11 +22,11 @@ export function promoteBox(w: World, p: Player): string {
 }
 /** ボタンの動き。上げられたら done を呼ぶ */
 export function bindPromote(el: HTMLElement, w: World, done: () => void): void {
-  el.querySelectorAll<HTMLElement>('[data-pm]').forEach((b) => b.addEventListener('click', () => {
+  el.querySelectorAll<HTMLElement>('[data-pm]').forEach((b) => b.addEventListener('click', async () => {
     const p = w.players.find((x) => x.id === Number(b.dataset.pm))!;
-    if (!confirm(`${fullName(p)}を支配下に上げますか？\n年俸は${moneyLabel(Math.max(p.salary, MIN_SALARY_ROSTER))}になり、背番号も変わります。\n支配下の枠を1つ使い、シーズン中は育成に戻せません。`)) return;
+    if (!await ask(`${fullName(p)}を支配下に上げますか？\n年俸は${moneyLabel(Math.max(p.salary, MIN_SALARY_ROSTER))}になり、背番号も変わります。\n支配下の枠を1つ使い、シーズン中は育成に戻せません。`)) return;
     const why = promoteIkusei(w, p.id);
-    if (why) return alert(why);
+    if (why) return tell(why);
     done();
   }));
 }

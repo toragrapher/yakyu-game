@@ -1,4 +1,5 @@
 // オフの準備の表示：ホームの一覧、球団の各タブの完了ボタン、メニューとタブに出す残りの数
+import { ask, tell } from './ask';
 import { PRICE_NAME } from '../config/revenue';
 import { defaultPrices } from '../core/gate';
 import { SEATS } from '../config/gate';
@@ -82,15 +83,15 @@ function unsavedPrice(w: World): boolean {
 
 export function bindOffTodo(el: HTMLElement, w: World): void {
   const on = (sel: string, fn: (b: HTMLElement) => void) => el.querySelectorAll<HTMLElement>(sel).forEach((b) => b.addEventListener('click', () => { if (!app.busy) fn(b); }));
-  on('[data-ot-done]', (b) => {
+  on('[data-ot-done]', async (b) => {
     const key = b.dataset.otDone as OffTodoKey;
     if (key === 'ticket' && unsavedPrice(w)) {
-      alert('入力した値段が、まだ決まっていません。\n先に「この値段に決める」を押してください。');
+      tell('入力した値段が、まだ決まっていません。\n先に「この値段に決める」を押してください。');
       document.querySelector('#price-save')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
     const warn = offTodoWarning(w, key);
-    if (warn && !confirm(`${warn}\nこのまま完了にしますか？`)) return;
+    if (warn && !await ask(`${warn}\nこのまま完了にしますか？`)) return;
     markOffTodo(w, key, true);
     app.refresh();
   });

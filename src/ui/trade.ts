@@ -1,4 +1,5 @@
 // 補強の画面の「トレード」のタブ
+import { ask, tell } from './ask';
 import { faceOf } from './face';
 import { BALANCE_RANGE, TRADE_CASH_STEP, TRADE_MAX_CASH, TRADE_MAX_PLAYERS } from '../config/trade';
 import { availableFunds } from '../core/finance';
@@ -196,34 +197,34 @@ export function bindTradeTab(el: HTMLElement, w: World): void {
   on('#tr-reset', 'click', () => { reset(); app.refresh(); });
   on('#tr-more', 'toggle', (b) => { moreOpen = (b as HTMLDetailsElement).open; });
   on('[data-tr-cash]', 'click', (b) => { cash = Math.max(-TRADE_MAX_CASH, Math.min(TRADE_MAX_CASH, cash + Number(b.dataset.trCash) * TRADE_CASH_STEP)); app.refresh(); });
-  on('[data-tr-pick]', 'change', (b) => {
+  on('[data-tr-pick]', 'change', async (b) => {
     const id = Number(b.dataset.trPick);
     const cur = side === 'give' ? give : get;
     if (cur.includes(id)) cur.splice(cur.indexOf(id), 1);
-    else if (cur.length >= TRADE_MAX_PLAYERS) alert(`1回に選べるのは${TRADE_MAX_PLAYERS}人までです`);
+    else if (cur.length >= TRADE_MAX_PLAYERS) tell(`1回に選べるのは${TRADE_MAX_PLAYERS}人までです`);
     else {
       // 1回のトレードの相手は1球団だけ
       const from = w.players.find((p) => p.id === id)!.teamId;
       if (side === 'get' && get.length && partner(w) !== from) {
-        if (confirm(`トレードの相手は1球団だけです。\n相手を${w.teams.find((t) => t.id === from)!.name}に変えて、選び直しますか？`)) get = [id];
+        if (await ask(`トレードの相手は1球団だけです。\n相手を${w.teams.find((t) => t.id === from)!.name}に変えて、選び直しますか？`)) get = [id];
       } else cur.push(id);
     }
     app.refresh();
   });
-  on('#tr-go', 'click', () => {
+  on('#tr-go', 'click', async () => {
     const plan: TradePlan = { teamId: partner(w)!, give: [...give], get: [...get], cash };
-    if (!confirm('この条件で打診しますか？（相手が応じると、その場で成立します）')) return;
+    if (!await ask('この条件で打診しますか？（相手が応じると、その場で成立します）')) return;
     const r = proposeTrade(w, plan);
     if (r.ok) {
-      alert('トレードが成立しました');
+      tell('トレードが成立しました');
       reset();
-    } else alert(r.reason);
+    } else tell(r.reason);
     app.refresh();
   });
-  on('[data-tr-yes]', 'click', (b) => {
-    if (!confirm('この打診を受けますか？（その場で成立します）')) return;
+  on('[data-tr-yes]', 'click', async (b) => {
+    if (!await ask('この打診を受けますか？（その場で成立します）')) return;
     const why = answerOffer(w, Number(b.dataset.trYes), true);
-    alert(why ?? 'トレードが成立しました');
+    tell(why ?? 'トレードが成立しました');
     if (!why) reset();
     app.refresh();
   });

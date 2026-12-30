@@ -1,4 +1,5 @@
 // 球団の画面：施設・球場・営業・コーチと育成・お金・設定
+import { ask, tell } from './ask';
 import { FACILITIES, FACILITY_MAX, RUNNING_COST, UPGRADE_COST, type FacilityKey } from '../config/facilities';
 import { growthLag } from '../core/newClub';
 import { downgradeFacility, facilityCost, facilityLevel, upgradeFacility } from '../core/facilities';
@@ -68,18 +69,18 @@ export function renderClub(el: HTMLElement): void {
   if (tab === 'sales') bindSalesTab(el, w);
   if (tab === 'setting') bindTeamEdit(el, w.teams);
   const nameOf = (k: string) => FACILITIES.find((f) => f.key === k)!.name;
-  on('[data-up]', (b) => {
+  on('[data-up]', async (b) => {
     const key = b.dataset.up as FacilityKey;
-    if (!confirm(`${nameOf(key)}のレベルを上げますか？（工事費 ${moneyLabel(UPGRADE_COST[facilityLevel(w, key) - 1])}）`)) return;
+    if (!await ask(`${nameOf(key)}のレベルを上げますか？（工事費 ${moneyLabel(UPGRADE_COST[facilityLevel(w, key) - 1])}）`)) return;
     const why = upgradeFacility(w, key);
-    if (why) alert(why);
+    if (why) tell(why);
     app.refresh();
   });
-  on('[data-down]', (b) => {
+  on('[data-down]', async (b) => {
     const key = b.dataset.down as FacilityKey;
-    if (!confirm(`${nameOf(key)}のレベルを1つ下げますか？（工事費は戻りません）`)) return;
+    if (!await ask(`${nameOf(key)}のレベルを1つ下げますか？（工事費は戻りません）`)) return;
     const why = downgradeFacility(w, key);
-    if (why) alert(why);
+    if (why) tell(why);
     app.refresh();
   });
 }

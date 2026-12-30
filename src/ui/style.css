@@ -1005,3 +1005,11 @@ input[type=color]::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .gm-row select { min-width: 7em; }
 .gm-sum { margin-top: 10px; }
 .gm-line { margin: 6px 0; }
+
+/* ---------- 確認と知らせの小窓 ---------- */
+.ask-over { position: fixed; inset: 0; z-index: 230; display: flex; align-items: center; justify-content: center; padding: calc(env(safe-area-inset-top) + 16px) 20px calc(env(safe-area-inset-bottom) + 16px); background: rgba(0,0,0,.66); touch-action: none; }
+.ask-box { display: flex; flex-direction: column; width: min(340px, 100%); max-height: 100%; padding: 18px 16px 16px; background: linear-gradient(160deg, var(--card2), var(--card)); border: 1px solid var(--gold); box-shadow: 0 12px 36px rgba(0,0,0,.6); }
+.ask-text { margin: 0 0 16px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; white-space: pre-line; overflow-wrap: anywhere; font-size: 15px; line-height: 1.6; }
+.ask-btns { display: flex; flex-shrink: 0; gap: 10px; }
+.ask-btns button { flex: 1; }
+.ask-col { flex-direction: column; }

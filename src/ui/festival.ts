@@ -1,4 +1,5 @@
 // オールスターのカード（メイン）と、因縁の相手の表示（対戦カード・順位表）
+import { tell } from './ask';
 import { ALLSTAR_DAYS, RIVAL_LEVELS, RIVAL_NAMES } from '../config/festival';
 import { LEAGUE_NAMES } from '../config/league';
 import { allstarHosts, allstarLine, allstarsOf, nominate, nominees, type AllstarGame } from '../core/allstar';
@@ -63,7 +64,7 @@ export function allstarCard(w: World): string {
 export function bindAllstar(el: HTMLElement, w: World): void {
   el.querySelector('#as-close')?.addEventListener('click', () => { const a = w.season.allstar!; a.closed = a.games ? 'after' : 'before'; app.refresh(); });
   el.querySelector<HTMLDetailsElement>('#as-all')?.addEventListener('toggle', (e) => { open = (e.target as HTMLDetailsElement).open; });
-  el.querySelector('#as-nominee')?.addEventListener('change', (e) => { const why = nominate(w, Number((e.target as HTMLSelectElement).value)); if (why) alert(why); app.refresh(); });
+  el.querySelector('#as-nominee')?.addEventListener('change', (e) => { const why = nominate(w, Number((e.target as HTMLSelectElement).value)); if (why) tell(why); app.refresh(); });
   el.querySelectorAll<HTMLElement>('[data-as-live]').forEach((b) => b.addEventListener('click', () => {
     const g: AllstarGame | undefined = app.allstar?.[Number(b.dataset.asLive)];
     if (g && !app.busy) showLiveGame({ ...g, userTeamId: w.userTeamId, after: '' });

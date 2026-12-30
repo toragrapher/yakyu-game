@@ -45,7 +45,7 @@ function leave(w: World, p: Player, fee: number): void {
   const off = w.offseason!;
   noteMove(w, p, from, '海外リーグへ挑戦');
   const q = structuredClone(p);
-  for (const k of ['deal', 'incentive', 'injury', 'no', 'noTeam', 'adapt', 'fresh', 'omen', 'abroadWish'] as const) delete q[k];
+  for (const k of ['deal', 'incentive', 'injury', 'no', 'noTeam', 'adapt', 'fresh', 'omen', 'abroadWish', 'stay'] as const) delete q[k];
   q.teamId = null;
   q.fatigue = 0;
   (w.overseas ??= []).push({ player: q, from, left: w.season.year, salary: Math.max(p.salary, salaryFor(p)), form: '' });

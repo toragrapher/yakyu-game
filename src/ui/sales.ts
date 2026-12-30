@@ -1,4 +1,5 @@
 // 球団の「営業」のタブ：収入の内訳、契約、年間シートとファンクラブ、イベント・広告・地域活動、人気選手
+import { ask, tell } from './ask';
 import { fold } from './fold';
 import { ACADEMY, AD, EVENT_MONTHS, EVENTS, LOCAL, NAMING, PRICE_NAME, TV, type EventKey, type PriceKey, type TvKind } from '../config/revenue';
 import { fameGoods, fameOf, fameStars } from '../core/fame';
@@ -116,10 +117,10 @@ export function renderSalesTab(w: World): string {
 
 export function bindSalesTab(el: HTMLElement, w: World): void {
   const on = (sel: string, fn: (b: HTMLElement) => void) => el.querySelectorAll<HTMLElement>(sel).forEach((b) => b.addEventListener('click', () => fn(b)));
-  const done = (why: string | null) => { if (why) alert(why); app.refresh(); };
-  on('[data-sl-tv]', (b) => { const k = b.dataset.slTv as Exclude<TvKind, 'auto'>; if (confirm(`放映権を「${TV[k].name}」と${TV[k].years}年契約しますか？\n途中で変えることはできません。`)) done(chooseTv(w, k)); });
-  on('[data-sl-sp]', (b) => { const i = Number(b.dataset.slSp); const o = sponsorOffers(w)[i]; if (confirm(`${o.name}と${o.years}年契約しますか？\n年${moneyLabel(o.base)}${o.bonus ? `・3位以内なら＋${moneyLabel(o.bonus)}` : ''}\n途中で変えることはできません。`)) done(chooseSponsor(w, i)); });
-  on('[data-sl-nm]', (b) => { const i = Number(b.dataset.slNm); const o = namingOffers(w)[i]; if (confirm(`${o.name}に命名権を売りますか？（年${moneyLabel(o.yearly)}・${o.years}年契約）\n球場名がすぐに変わり、ファンが少し離れます。途中でやめることはできません。`)) done(sellNaming(w, i)); });
+  const done = (why: string | null) => { if (why) tell(why); app.refresh(); };
+  on('[data-sl-tv]', async (b) => { const k = b.dataset.slTv as Exclude<TvKind, 'auto'>; if (await ask(`放映権を「${TV[k].name}」と${TV[k].years}年契約しますか？\n途中で変えることはできません。`)) done(chooseTv(w, k)); });
+  on('[data-sl-sp]', async (b) => { const i = Number(b.dataset.slSp); const o = sponsorOffers(w)[i]; if (await ask(`${o.name}と${o.years}年契約しますか？\n年${moneyLabel(o.base)}${o.bonus ? `・3位以内なら＋${moneyLabel(o.bonus)}` : ''}\n途中で変えることはできません。`)) done(chooseSponsor(w, i)); });
+  on('[data-sl-nm]', async (b) => { const i = Number(b.dataset.slNm); const o = namingOffers(w)[i]; if (await ask(`${o.name}に命名権を売りますか？（年${moneyLabel(o.yearly)}・${o.years}年契約）\n球場名がすぐに変わり、ファンが少し離れます。途中でやめることはできません。`)) done(sellNaming(w, i)); });
   on('[data-sl-price]', (b) => { const [k, v] = b.dataset.slPrice!.split(':'); done(setPrice(w, k as 'seat' | 'club', v as PriceKey)); });
   on('[data-sl-level]', (b) => { const [k, v] = b.dataset.slLevel!.split(':'); done(setLevel(w, k as 'ad' | 'local' | 'academy', Number(v))); });
   on('#sl-auto', () => { autoPromo(w); app.refresh(); });

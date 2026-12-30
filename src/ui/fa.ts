@@ -1,4 +1,5 @@
 // 補強の画面の「契約更改」のタブのうち、FAと現役ドラフトの段階
+import { ask, tell } from './ask';
 import { faTurnsLeft } from '../core/negotiation';
 import { offerRoom } from '../core/room';
 import { ownSort, seenSort, then, type Cmp, type SeenRow } from '../core/playerSort';
@@ -160,7 +161,7 @@ export function bindMarketPhase(el: HTMLElement, w: World): void {
   const on = (sel: string, ev: string, fn: (b: HTMLElement) => void) => el.querySelectorAll<HTMLElement>(sel).forEach((b) => b.addEventListener(ev, () => fn(b)));
   /** 理由があれば出して、描き直す */
   const done = (why: string | null, top = false) => {
-    if (why) alert(why);
+    if (why) tell(why);
     app.refresh();
     if (top && !why) window.scrollTo(0, 0);
   };
@@ -168,10 +169,10 @@ export function bindMarketPhase(el: HTMLElement, w: World): void {
   bindMoneyInputs(el);
   bindTalks(el, w);
   bindOffBar(el, w);
-  on('#fa-go', 'click', () => {
+  on('#fa-go', 'click', async () => {
     const n = waitingTalks(w).length;
     const no = unoffered(w);
-    if (!confirm(`FAの期間を最後（12月5日）まで進めますか？${no.length ? `\n自球団の${no.slice(0, 5).map(name).join('、')}${no.length > 5 ? ` ほか${no.length - 5}人` : ''}に、まだ残留の条件を出していません。ほかの球団へ移るか、自由契約になります。` : ''}${n ? `\n待っている${n}件の回答も届きます。まとまらなかった選手には、もう条件を出せません。` : ''}`)) return;
+    if (!await ask(`FAの期間を最後（12月5日）まで進めますか？${no.length ? `\n自球団の${no.slice(0, 5).map(name).join('、')}${no.length > 5 ? ` ほか${no.length - 5}人` : ''}に、まだ残留の条件を出していません。ほかの球団へ移るか、自由契約になります。` : ''}${n ? `\n待っている${n}件の回答も届きます。まとまらなかった選手には、もう条件を出せません。` : ''}`)) return;
     const start = startSkip(w);
     answerFa(w);
     const events = takeMarketEvents(w);
@@ -182,24 +183,24 @@ export function bindMarketPhase(el: HTMLElement, w: World): void {
   on('[data-fa-f]', 'click', (b) => { faFilter = b.dataset.faF as typeof faFilter; app.refresh(); });
   on('#fa-cut', 'change', (x) => { stayCut = Number((x as HTMLSelectElement).value); });
   on('#fa-years', 'change', (x) => { stayYears = !!(x as HTMLSelectElement).value; });
-  on('#fa-stay', 'click', () => {
+  on('#fa-stay', 'click', async () => {
     const ids = unoffered(w);
-    if (!confirm(`${ids.length}人に、${stayCut ? `希望額から−${Math.round(stayCut * 100)}%` : '希望額どおり'}・${stayYears ? '選手の希望の年数' : '1年契約'}で、残留の条件を出しますか？${stayYears ? '\n年数の間は年俸が変わらず、途中で自由契約にすると残りの年俸を払います。' : ''}`)) return;
+    if (!await ask(`${ids.length}人に、${stayCut ? `希望額から−${Math.round(stayCut * 100)}%` : '希望額どおり'}・${stayYears ? '選手の希望の年数' : '1年契約'}で、残留の条件を出しますか？${stayYears ? '\n年数の間は年俸が変わらず、途中で自由契約にすると残りの年俸を払います。' : ''}`)) return;
     const rng = new Rng(0);
     rng.state = w.rngState;
     const r = sendBulk(w, rng, ids, stayCut, false, stayYears);
     w.rngState = rng.state;
     done(r.errors.length ? `${r.sent}人に条件を出しました。出せなかった選手：\n${r.errors.slice(0, 6).join('\n')}` : null);
   });
-  on('[data-fa-money]', 'click', (b) => { if (confirm('補償を金銭だけにしますか？')) done(receiveCompensation(w, Number(b.dataset.faMoney), null)); });
-  on('[data-fa-take]', 'click', (b) => { if (confirm(`人的補償で${name(Number(b.dataset.faTake))}を獲得しますか？`)) done(receiveCompensation(w, Number(b.dataset.faFor), Number(b.dataset.faTake))); });
+  on('[data-fa-money]', 'click', async (b) => { if (await ask('補償を金銭だけにしますか？')) done(receiveCompensation(w, Number(b.dataset.faMoney), null)); });
+  on('[data-fa-take]', 'click', async (b) => { if (await ask(`人的補償で${name(Number(b.dataset.faTake))}を獲得しますか？`)) done(receiveCompensation(w, Number(b.dataset.faFor), Number(b.dataset.faTake))); });
   on('[data-fa-prot]', 'change', (b) => done(toggleProtect(w, Number(b.dataset.faProt))));
   on('#fa-protect', 'click', () => done(submitProtect(w), true));
   on('#fa-next', 'click', () => done(finishFa(w), true));
   on('[data-ad-list]', 'change', (b) => done(toggleActiveList(w, Number(b.dataset.adList))));
   on('#ad-list', 'click', () => done(submitActiveList(w), true));
-  on('#ad-auto', 'click', () => { if (confirm('出す選手・投票・指名を、すべておまかせにしますか？')) { autoActive(w); done(null, true); } });
-  on('[data-ad-vote]', 'click', (b) => { if (confirm(`${name(Number(b.dataset.adVote))}に投票しますか？`)) done(voteActiveDraft(w, Number(b.dataset.adVote)), true); });
-  on('[data-ad-pick]', 'click', (b) => { if (confirm(`${name(Number(b.dataset.adPick))}を指名しますか？`)) done(pickActive(w, Number(b.dataset.adPick)), true); });
+  on('#ad-auto', 'click', async () => { if (await ask('出す選手・投票・指名を、すべておまかせにしますか？')) { autoActive(w); done(null, true); } });
+  on('[data-ad-vote]', 'click', async (b) => { if (await ask(`${name(Number(b.dataset.adVote))}に投票しますか？`)) done(voteActiveDraft(w, Number(b.dataset.adVote)), true); });
+  on('[data-ad-pick]', 'click', async (b) => { if (await ask(`${name(Number(b.dataset.adPick))}を指名しますか？`)) done(pickActive(w, Number(b.dataset.adPick)), true); });
   on('#ad-next', 'click', () => done(finishActive(w), true));
 }
