@@ -32,7 +32,7 @@ export function teamEditList(teams: readonly Team[]): string {
     const list = others.filter((t) => t.league === lg);
     return list.length ? `<h2>${LEAGUE_NAMES[lg]}</h2><div class="card">${list.map((t) => `<div class="te-row"><div class="row te-head">${logoSvg(t.logo, 36)}<div class="grow"><b>${esc(t.name)}</b><div class="small">${teamChip(t)} <span class="muted">${esc(t.homePref)}</span></div></div>
       ${open?.team === t ? '' : `<button class="sub" data-te-open="${t.id}" aria-label="${esc(t.name)}を変える">変える</button>`}</div>${open?.team === t ? form(t, open.draft) : ''}</div>`).join('')}</div>` : '';
-  }).join('') + '<p class="muted small">変わるのは見た目と呼び方だけで、球団の強さ・本拠地の場所・球場の特性は変わりません。</p>';
+  }).join('') + '';
 }
 
 export function bindTeamEdit(el: HTMLElement, teams: readonly Team[]): void {

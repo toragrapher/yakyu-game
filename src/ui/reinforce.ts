@@ -1,9 +1,8 @@
 // 補強の画面：ドラフト候補（シーズン中の視察とドラフト会議）、助っ人外国人、スカウト配置
 import { reputationNote } from './reputation';
 import { faceOf } from './face';
-import { MAX_IKUSEI_PICKS, MAX_REGULAR_PICKS, SCOUT_VISITS_PER_MONTH } from '../config/draft';
+import { MAX_IKUSEI_PICKS, MAX_REGULAR_PICKS } from '../config/draft';
 import { regionOf } from '../core/scouts';
-import { extraVisits } from '../core/facilities';
 import {
   available, isAcademy, beginRound1, currentTeam, drawLottery, ensureDraftCandidates, passRound1, scoutReport, submitRound1, widthFactor, takeDraftEvents, userPass, userPick,
   visitedThisMonth, visitsLeftThisMonth, visitsOpen,
@@ -17,7 +16,7 @@ import { bindScoutTab, renderScoutTab } from './scouting';
 import { bindMarketPhase, renderMarketPhase } from './fa';
 import { bindFreeTab, renderFreeTab } from './freeAgents';
 import { bindForeignTab, renderForeignTab } from './foreign';
-import { candidateAbilities, SEEN_NOTE, visitNote } from './report';
+import { candidateAbilities, visitNote } from './report';
 import { visitAndShow } from './visitResult';
 import { bindTradeTab, renderTradeTab } from './trade';
 import { briefingHtml, showBriefing } from './briefing';
@@ -25,8 +24,6 @@ import { rosterSummary } from './rosterSummary';
 import { draftShowing, runDraftShow } from './draftShow';
 import { boardHtml, boardRounds, resultCells, roundName } from './draftBoard';
 import { fold } from './fold';
-import { LEAGUE_NAMES } from '../config/league';
-import { priorityLeague } from '../core/draft';
 import { syncFirstYear } from '../core/offseason/offseason';
 import { bindContractTab, renderContractTab } from './contracts';
 import { seenSort, then, type Cmp, type SeenRow } from '../core/playerSort';
@@ -122,7 +119,7 @@ function renderDraft(el: HTMLElement, w: World, tabs: string): void {
   let status = '';
   if (d.phase === 'scouting') {
     const ready = !!w.season.postseason?.finished || !!d.firstYear;
-    status = `<p>候補を見比べ、気になる選手を<b>視察</b>すると、4つの能力のうち1〜3個の幅が少し狭まります（どれが見えるかは、行ってみるまでわかりません）。視察は<b>1か月に${SCOUT_VISITS_PER_MONTH + extraVisits(w)}回まで</b>、同じ選手は同じ月に1回までです（今月の残り${visitsLeftThisMonth(w)}回）。</p>
+    status = `<p>今月の視察 <b>残り${visitsLeftThisMonth(w)}回</b></p>
       ${ready ? '<button id="dr-begin" style="width:100%">ドラフト会議を始める（1位指名へ）</button>' : '<p class="muted small">ドラフト会議はポストシーズンの後に行います。</p>'}`;
   } else if (d.phase === 'round1') {
     const lost = mine.length === 0 && d.log.length > 0;
@@ -178,8 +175,7 @@ function renderDraft(el: HTMLElement, w: World, tabs: string): void {
   const rounds = boardRounds(d);
   const at = rounds.find((x) => roundName(x) === boardAt) ?? rounds.at(-1)!;
   const board = d.phase === 'scouting' ? '' : fold(d.phase === 'done' ? 'boardDone' : 'boardNow', '指名ボード', `<label class="sort-bar small"><span>見る巡</span><select id="dr-round">${rounds.map((x) => `<option ${x === at ? 'selected' : ''}>${roundName(x)}</option>`).join('')}</select></label>
-    ${boardHtml(w, at, resultCells(w, at))}
-    ${d.phase === 'round1' ? '' : `<p class="muted small">左上から右へ、指名する順に並んでいます（数字が順番。1位は全球団が同時に入札するので、2位の順で並べています）。${d.firstYear ? '最初の年は新球団が最初で、ほかはくじで決めました。' : `2位は下位の球団から、両リーグ交互に指名します（今年は${LEAGUE_NAMES[priorityLeague(d)]}が先）。`}巡ごとに、順番が逆になります。</p>`}`, { open: d.phase === 'done', note: `${roundName(at)}・全球団の指名` })
+    ${boardHtml(w, at, resultCells(w, at))}`, { open: d.phase === 'done', note: `${roundName(at)}・全球団の指名` })
     + `${d.log.length ? fold('draftLog', '指名の経過', `<div class="small">${d.log.map((l) => `<div>${esc(l)}</div>`).join('')}</div>`, { note: `${d.log.length}件` }) : ''}`;
   el.innerHTML = `
     ${tabs}
@@ -190,7 +186,6 @@ function renderDraft(el: HTMLElement, w: World, tabs: string): void {
     ${board}
     ${d.phase !== 'done' ? `
     <h2>候補（${list.length}人）</h2>
-    <p class="muted small">能力はスカウト報告の幅です（本当の値はこの幅の中）。${d.phase === 'scouting' ? `今月の視察 残り${visitsLeftThisMonth(w)}回。` : ''}${SEEN_NOTE}</p>
     ${seg('career', career, [['all', '全員'], ['highSchool', '高校'], ['college', '大学'], ['industrial', '社会人']])}
     ${seg('pos', pos, [['all', '全員'], ['P', '投手'], ['C', '捕手'], ['IF', '内野'], ['OF', '外野']])}
     ${order.html}

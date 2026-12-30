@@ -1,6 +1,5 @@
 // 球団の画面：施設・球場・営業・コーチと育成・お金・設定
 import { FACILITIES, FACILITY_MAX, RUNNING_COST, UPGRADE_COST, type FacilityKey } from '../config/facilities';
-import { GROWTH_LAG_CLEAR } from '../config/newClub';
 import { growthLag } from '../core/newClub';
 import { downgradeFacility, facilityCost, facilityLevel, upgradeFacility } from '../core/facilities';
 import { availableFunds } from '../core/finance';
@@ -29,11 +28,11 @@ function facilityTab(w: World): string {
     const top = lv >= FACILITY_MAX;
     const lag = key === 'batting' || key === 'pitching' ? growthLag(w, lv) : 0;
     return `<div class="card fac">
-      <div class="fac-head"><div><b>${f.name}</b><div class="muted small">${f.note}</div></div>
+      <div class="fac-head"><b>${f.name}</b>
         <div class="fac-lv" aria-label="レベル${lv}">Lv<b>${lv}</b></div></div>
       <div class="fac-bar">${Array.from({ length: FACILITY_MAX }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div>
       <div class="small">今：${f.effect[lv - 1]}</div>
-      ${lag > 0 ? `<div class="small lose">設立したばかりなので、${key === 'pitching' ? '投手' : '野手'}の伸び −${Math.round(lag * 100)}%（Lv${GROWTH_LAG_CLEAR}でなくなる。年数でも和らぐ）</div>` : ''}
+      ${lag > 0 ? `<div class="small lose">設立したばかりなので、${key === 'pitching' ? '投手' : '野手'}の伸び −${Math.round(lag * 100)}%</div>` : ''}
       ${top ? '' : `<div class="small muted">次：${f.effect[lv]}</div>`}
       <div class="small muted">運用費 年${moneyLabel(RUNNING_COST[lv - 1])}${top ? '' : ` → ${moneyLabel(RUNNING_COST[lv])}`}</div>
       <div class="row fac-btns">
@@ -45,13 +44,12 @@ function facilityTab(w: World): string {
   return `<div class="card">
       <div class="row" style="justify-content:space-between"><span>使える資金</span><b class="big">${moneyLabel(availableFunds(w))}</b></div>
       <div class="row small" style="justify-content:space-between"><span>施設の運用費の合計</span><span>年${moneyLabel(facilityCost(w))}</span></div>
-      <p class="muted small">工事費はその場で払い、効果はすぐに出ます。選手の伸びは年度の終わりに、その年の平均のレベルで決まります。レベルを下げると運用費は減りますが、工事費は戻りません。</p>
     </div>
     ${FACILITIES.map((f) => card(f.key)).join('')}`;
 }
 
 function settingTab(w: World): string {
-  return `<div class="card"><b>ほかの球団の名前とロゴ</b><p class="small">球団名・略称・ロゴ・色・球場名を、いつでも変えられます。変えると、順位表・試合・成績などの表示がすぐに変わります。これまでのお知らせの文は、前の名前のままです。</p></div>${teamEditList(w.teams)}`;
+  return `<div class="card"><b>ほかの球団の名前とロゴ</b></div>${teamEditList(w.teams)}`;
 }
 
 export function renderClub(el: HTMLElement): void {

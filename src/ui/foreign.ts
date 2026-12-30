@@ -1,6 +1,5 @@
 // 補強の画面の「助っ人外国人」のタブ
 import { faceOf } from './face';
-import { FOREIGN_FIRST_TEAM_LIMIT } from '../config/league';
 import { seenSort, then, type Cmp } from '../core/playerSort';
 import { abilityItems, sorter } from './sortBar';
 import { availableFunds } from '../core/finance';
@@ -38,7 +37,6 @@ export function renderForeignTab(w: World): string {
   const seg = <T extends string>(name: string, cur: T, items: [T, string][]) =>
     `<div class="seg">${items.map(([k, l]) => `<button class="${cur === k ? 'on' : ''}" data-${name}="${k}">${l}</button>`).join('')}</div>`;
   return `${offBar(w)}${deadlineNotice(w)}<div class="card">
-      <p class="small">交渉できるのは、年度を締めてから<b>1月31日まで</b>と、開幕から<b>7月31日まで</b>です。条件を出すと、5〜9日後に回答が届きます。支配下70人に数えます。<b>一軍に登録できるのは${FOREIGN_FIRST_TEAM_LIMIT}人まで</b>です。</p>
       <div class="row small" style="justify-content:space-between"><span>今の助っ人</span><b>${foreignCount(w, w.userTeamId)}人</b></div>
       <div class="row small" style="justify-content:space-between"><span>使える資金</span><b>${moneyLabel(funds)}</b></div>
       ${closed ? `<p class="lose small">${closed}</p>` : ''}
@@ -46,7 +44,6 @@ export function renderForeignTab(w: World): string {
     ${talkResults(w, 'foreign')}
     ${!w.foreign?.candidates.length ? '<div class="card"><p class="muted">今、候補はいません。年度を締めると、新しい候補が出ます。</p></div>' : `
     ${waryNote(w)}<h2>候補（${cands.length}人）</h2>
-    <p class="muted small">能力は報告の幅です。海外のスカウトとデータ分析室で狭まり、相手の希望もくわしくわかるようになります。希望額は評判で決まるので、実力とずれることがあります。待っている間に、ほかの球団に決まることもあります。</p>
     ${seg('fk', kind, [['all', '全員'], ['P', '投手'], ['IF', '内野'], ['OF', '外野']])}
     ${order.html}
     <div class="card">${order.sort(cands).map(({ p, rep }) => {

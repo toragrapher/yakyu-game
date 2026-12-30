@@ -51,8 +51,7 @@ const btn = (x: OffTodo) => (x.done ? `<button class="sub" data-ot-undo="${x.key
 export function offTodoCard(w: World): string {
   const list = offTodoLeft(w);
   if (!list.length) return '';
-  return fold('offTodo', 'オフの準備', `<p class="muted small">オフの間にしかできないことです。変えなくてよいものも、確かめて「完了」を押してください。完了したものは消え、全部終わると開幕へ進めます。</p>
-    ${list.map((x) => `<div class="ot-row"><div class="ot-body"><b>${nameHtml(x)}</b><div class="small muted">${nowText(w, x.key)}</div></div>
+  return fold('offTodo', 'オフの準備', `${list.map((x) => `<div class="ot-row"><div class="ot-body"><b>${nameHtml(x)}</b><div class="small muted">${nowText(w, x.key)}</div></div>
       <div class="ot-btns"><button class="sub" data-ot-open="${x.key}">開く</button>${btn(x)}</div></div>`).join('')}`, { open: true, note: `残り${list.length}件`, cls: 'ot-card' });
 }
 

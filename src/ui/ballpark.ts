@@ -81,7 +81,7 @@ function gainText(w: World, o: WorkOption): string {
 }
 
 function workCard(w: World, o: WorkOption): string {
-  return `<div class="pk-work"><b>${o.name}</b><div class="small muted">${o.note}</div>${gainText(w, o)}
+  return `<div class="pk-work"><b>${o.name}</b>${/%/.test(o.note) ? `<div class="small muted">${o.note}</div>` : ''}${gainText(w, o)}
     <div class="small">工事費 ${moneyLabel(o.cost)}${o.upkeep ? `・維持費 年${moneyLabel(o.upkeep)}` : ''}・${o.done}年の開幕から</div>
     ${o.why ? `<div class="small muted">${o.why}</div>` : canBuild(w) ? `<button class="sub" data-work="${o.key}" data-to="${o.to ?? ''}">この工事を頼む</button>` : ''}</div>`;
 }
@@ -117,11 +117,9 @@ function planCard(w: World, t: Team): string {
   const opt = (v: string, l: string, cur: string) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`;
   const sel = (key: string, label: string, list: [string, string][], cur: string) => `<label class="pk-field"><span>${label}</span><select data-plan="${key}">${list.map(([v, l]) => opt(v, l, cur)).join('')}</select></label>`;
   return `<details class="card" id="pk-plan" ${planOpen ? 'open' : ''}><summary><b>新しい球場を建てる</b></summary>
-    <p class="small">数年がかりの大事業です。頭金を払って着工し、<b>${NEW_PARK.build}シーズン後</b>に開場します。残りは${NEW_PARK.years}年の分割で、年度の終わりに払います。</p>
-    <p class="small">使用料がなくなる分、1席あたりの球場運営費が下がり、グッズ・飲食の売上が${Math.round((NEW_PARK.goods - 1) * 100)}%増えます。開場から${NEW_PARK.fresh.length}年は、話題で客足も伸びます。今の球場の増設やビジョンは引き継げません。席が埋まる人気がないと、支払いが重い負担になります。</p>
     <label class="pk-field"><span>球場名</span><input data-plan-name value="${esc(x.name)}" maxlength="${NAME_MAX}"></label>
     ${sel('site', '場所', SITES.map((s) => [s.key, `${s.name}（${moneyLabel(s.cost)}）`]), x.site)}
-    <p class="muted small">${site.note}${site.light ? `（ライト層の来場 +${Math.round(site.light * 100)}%）` : ''}</p>
+    ${site.light ? `<p class="muted small">ライト層の来場 +${Math.round(site.light * 100)}%</p>` : ''}
     ${sel('scale', '客席', SCALES.map((s) => [s.key, `${s.name}（${moneyLabel(s.cost)}）`]), x.scale)}
     <p class="muted small">約${Math.round(33000 * scale.seats).toLocaleString()}席</p>
     ${sel('size', '広さ', Object.entries(SIZE), x.size)}${sel('fence', 'フェンス', Object.entries(FENCE), x.fence)}${sel('turf', '芝', Object.entries(TURF), x.turf)}
@@ -148,7 +146,7 @@ export function renderParkTab(w: World): string {
     ${p?.works.length ? `<h2>工事中</h2><div class="card">${p.works.map((x) => `<div class="pk-work"><b>${x.name}</b><div class="small">${x.done}年の開幕から使えます</div></div>`).join('')}</div>` : ''}
     <h2>球場の改修</h2>
     <div class="card"><div class="row" style="justify-content:space-between"><span>使える資金</span><b class="big">${moneyLabel(availableFunds(w))}</b></div>
-      <p class="muted small">${canBuild(w) ? '工事費はその場で払います。座席と屋根は大きな工事なので、終わるのは次の年です。' : '工事を頼めるのは、シーズンが終わってから開幕までの間だけです。'}広さやフェンスは打者向き・投手向きを変えるもので、相手チームにも同じように効きます。</p></div>
+      ${canBuild(w) ? '' : '<p class="muted small">工事を頼めるのは、シーズンが終わってから開幕までの間だけです。</p>'}</div>
     <details class="card" data-pk="seat" ${seatOpen ? 'open' : ''}><summary><b>座席・ビジョン</b></summary>${seats.map((o) => workCard(w, o)).join('')}</details>
     <details class="card" data-pk="shape" ${shapeOpen ? 'open' : ''}><summary><b>フェンス・テラス・芝・屋根</b></summary>${shape.map((o) => workCard(w, o)).join('')}</details>
     <h2>新球場</h2>${planCard(w, t)}`;
@@ -195,10 +193,10 @@ let picked: number | null = null;
 export function parkCompare(w: World): string {
   const list = w.teams.map((t) => ({ t, v: hrFactor(w, t), s: w.season.parkStats?.[t.id] })).sort((a, b) => b.v - a.v);
   const cur = w.teams.find((t) => t.id === picked) ?? w.teams.find((t) => t.id === w.userTeamId) ?? w.teams[0];
-  return `<div class="card"><p class="small">本塁打の出やすさは、広さ・フェンス・テラス・気温から出した目安です（全球場の平均が1.00）。球場名を押すと、下に特色が出ます。</p>
+  return `<div class="card">
     <table class="box pk-list"><tr><th class="tl">球場</th><th>出やすさ</th><th>1試合の本塁打</th><th>1試合の得点</th></tr>
     ${list.map(({ t, v, s }) => `<tr class="${t.id === w.userTeamId ? 'mine' : ''}"><td class="tl">${teamChip(t)} <button class="pk-link" data-park="${t.id}">${esc(t.stadium.name)}</button></td><td><span class="fit ${hrClass(v)}" style="margin:0">${v.toFixed(2)}</span></td><td>${s ? (s.hr / s.g).toFixed(2) : '-'}</td><td>${s ? (s.r / s.g).toFixed(1) : '-'}</td></tr>`).join('')}</table>
-    <p class="muted small">1試合の本塁打と得点は、今年その球場で行った一軍の試合の、両チームの合計です。</p></div>
+    </div>
     <h2 id="pk-picked">${esc(cur.name)}の球場</h2><div class="card">${profileCard(w, cur, cur.id === w.userTeamId)}</div>`;
 }
 export function bindParkCompare(el: HTMLElement): void {

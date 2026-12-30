@@ -1,7 +1,6 @@
 // 試合数を決める欄：1カードの試合数と交流戦を選ぶと、1年の試合数と期間が出る（球団設立と、オフの「順位表」で共用）
-import { LEAGUE_NAMES, MAX_GAMES_PER_CARD, PAIR_MIN, type InterleagueMode, type InterleaguePer } from '../config/league';
+import { LEAGUE_NAMES, MAX_GAMES_PER_CARD, type InterleagueMode, type InterleaguePer } from '../config/league';
 import { DIVISION_EXTRA } from '../config/postseason';
-import { slotsFor } from '../core/season/divisions';
 import { INTERLEAGUE_CHOICES, pairGames, pairOptions, seasonDates, seasonPlan } from '../core/schedule/plan';
 import type { LeagueConfig } from '../core/types';
 
@@ -20,20 +19,11 @@ export function gamesText(c: LeagueConfig): string {
 export function gamesFields(c: LeagueConfig, year: number): string {
   const p = seasonPlan(c);
   const d = seasonDates(c, year);
-  const options = pairOptions(c);
   const modes: [InterleagueMode, string][] = [['period', '決まった時期に集中'], ['spread', '1年を通して少しずつ']];
-  const notes = [
-    '3月から9月に入る組み合わせだけを選べます。',
-    ...(p.per === 3 ? ['交流戦の3試合は、どちらか片方の球場で行い、毎年入れ替わります。'] : p.per === 6 ? ['交流戦の6試合は、両方の球場で3試合ずつです。'] : []),
-    ...(options.every((g) => g < PAIR_MIN) ? [`球団数が多く${PAIR_MIN}試合では入りきらないので、${options.join('試合・')}試合から選びます。`] : []),
-    ...(p.more.some((x) => x) ? ['「そろえる分」は、両リーグの試合数を同じにするために、同じリーグの相手と増やす試合です。'] : []),
-    ...(c.postseason.format === 'wild' && !p.division.some((x) => x) && c.teamCounts.some((n) => slotsFor(n).divisions > 1) ? ['期間に余裕がないため、同じ地区の相手との試合は増えません。'] : []),
-  ];
-  return `<label class="gm-row"><span>1カードの最低の試合数<br><small>同じリーグの相手1球団と</small></span><select id="gm-pair">${options.map((g) => opt(g, `${g}試合`, g === p.pair)).join('')}</select></label>
+  return `<label class="gm-row"><span>1カードの最低の試合数<br><small>同じリーグの相手1球団と</small></span><select id="gm-pair">${pairOptions(c).map((g) => opt(g, `${g}試合`, g === p.pair)).join('')}</select></label>
     <label class="gm-row"><span>交流戦<br><small>相手リーグの1球団と</small></span><select id="gm-per">${INTERLEAGUE_CHOICES.map((v) => opt(v, { 0: 'なし', 3: '3試合', 6: '6試合' }[v], v === p.per)).join('')}</select></label>
     ${p.per ? `<label class="gm-row"><span>交流戦の時期</span><select id="gm-mode">${modes.map(([v, l]) => opt(v, l, v === c.interleague.mode)).join('')}</select></label>` : ''}
-    <div class="gm-sum">${gamesText(c)}<p class="small">開幕 ${md(d.from)}ごろ 〜 最後の試合 ${md(d.to)}ごろ（${year}年の場合）</p></div>
-    <p class="muted small">${notes.join('')}</p>`;
+    <div class="gm-sum">${gamesText(c)}<p class="small">開幕 ${md(d.from)}ごろ 〜 最後の試合 ${md(d.to)}ごろ（${year}年の場合）</p></div>`;
 }
 
 /** 欄の内容を設定に入れる */

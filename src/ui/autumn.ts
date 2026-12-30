@@ -1,4 +1,4 @@
-// 秋の教育リーグの画面：契約更改の間に選ぶ欄と、終わった後の結果
+// 秋の教育リーグの画面：「コーチ・育成」で選ぶ欄と、終わった後の結果
 import { ownSort } from '../core/playerSort';
 import { sorter } from './sortBar';
 import type { Player } from '../core/types';
@@ -16,7 +16,7 @@ import { moneyLabel } from './money';
 
 let open = false;
 
-/** 選ぶ欄（契約更改の画面） */
+/** 選ぶ欄（「球団」の「コーチ・育成」。契約更改の間だけ） */
 export function autumnCard(w: World): string {
   if (!autumnOpen(w)) return '';
   const picks = autumnPicks(w);
@@ -26,7 +26,7 @@ export function autumnCard(w: World): string {
   if (!list.length) return '';
   const name = (id: number) => esc(fullName(w.players.find((p) => p.id === id)!));
   return `<div class="card au-card"><div class="ot-head"><b>秋の教育リーグ</b><span class="ot-left">選んだ選手<b>${picks.length}</b>/${AUTUMN_MAX}人</span></div>
-    <p class="small">${AUTUMN_AGE}歳以下の若手を${AUTUMN_MAX}人まで送り出せます（1人${moneyLabel(AUTUMN_COST)}）。多くは少し伸び、まれに大きくつかみます。疲れがたまって、キャンプに出遅れる（成果が小さくなる）こともあります。結果は、契約更改を終えると出ます。</p>
+    <p class="small">${AUTUMN_AGE}歳以下・1人 ${moneyLabel(AUTUMN_COST)}</p>
     ${picks.length ? `<p class="small">${picks.map(name).join('、')}</p>` : ''}
     <button class="sub" id="au-open" style="width:100%">${open ? '閉じる' : '選手を選ぶ'}</button>
     ${open ? `<div style="margin-top:8px">${order.html}${order.sort(list).map((p) => { const on = picks.includes(p.id); return `<div class="prow">${faceOf(p)}<div class="grow"><b>${esc(fullName(p))}</b> <span class="muted small">${posShort(p)} ${p.age}歳${p.contract === 'ikusei' ? '・育成' : ''}</span><div class="abil">${abilityLine(p)} <span class="ab1">将来性${rankBadge(potentialOverall(p))}</span></div></div>
@@ -39,7 +39,7 @@ export function bindAutumn(el: HTMLElement, w: World): void {
 }
 
 /** だれも選ばずに契約更改を終えようとしたとき、確かめる */
-export const autumnSkipOk = (w: World): boolean => !autumnOpen(w) || autumnPicks(w).length > 0 || !autumnCandidates(w).length || confirm('秋の教育リーグに送る選手を選んでいません。このまま契約更改を終えますか？');
+export const autumnSkipOk = (w: World): boolean => !autumnOpen(w) || autumnPicks(w).length > 0 || !autumnCandidates(w).length || confirm('秋の教育リーグに送る選手を選んでいません。「球団」の「コーチ・育成」で選べます。\nこのまま契約更改を終えますか？');
 
 const WORD = { big: '大きくつかんだ！', normal: '', tired: '疲れが残った' } as const;
 /** 結果を1枚の画面で見せる（まだ見せていないときだけ） */

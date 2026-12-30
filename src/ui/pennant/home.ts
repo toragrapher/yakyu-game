@@ -12,8 +12,10 @@ import type { GameMoney, GateResult, World } from '../../core/season/types';
 import { fullName } from '../../core/labels';
 import { TICKER_DAYS, TIRED_NOTICE } from '../../config/season';
 import { teamSchedule } from '../../core/schedule/schedule';
-import { facilityLevel } from '../../core/facilities';
-import { lastRank, markEvade, markPower, markWord, titleStreak } from '../../core/mark';
+import { ABILITY_NAME } from '../../core/abilities';
+import { AUTUMN_MAX } from '../../config/autumn';
+import { autumnCandidates, autumnOpen, autumnPicks } from '../../core/autumn';
+import { markWord } from '../../core/mark';
 import type { LeagueConfig, Player, Team } from '../../core/types';
 import { POSTSEASON_NAMES } from '../../config/postseason';
 import { app, DEV_MODE } from '../app';
@@ -185,7 +187,7 @@ function nearCard(w: World): string {
 function omenCard(w: World): string {
   const list = omens(w);
   return list.length ? fold('omen', `コーチの声`, `${list.map((p) => `<div class="prow">${faceOf(p, 48)}<div class="grow"><b>${playerLink(p)}</b> <span class="muted small">${p.level === 'first' ? '一軍' : '二軍'}</span><div class="small">${esc(p.omen!.say)}</div></div></div>`).join('')}
-    <p class="muted small">次に月が替わるとき、大きく伸びることがあります。一軍で使う、強化指定にすると、起きやすくなります。</p>`, { open: true, note: `${list.length}人` }) : '';
+    `, { open: true, note: `${list.length}人` }) : '';
 }
 
 /** 試合の精算の表示（席種の内訳がないとき） */
@@ -373,7 +375,6 @@ export function awayBox(m: GameMoney): string {
       <div><span class="bc-k">応援に来たファン</span><b>${m.fans.toLocaleString()}<small>人</small></b></div>
       <div><span class="bc-k">グッズ</span><b>+${moneyLabel(m.goods)}</b></div>
     </div>
-    <div class="muted small">ビジターの試合は、入場料と試合運営費がありません（相手球団の分です）。</div>
     <div class="bc-net">この試合の純損益 <b class="win">+${moneyLabel(m.goods)}</b></div>
   </div>`;
 }
@@ -385,24 +386,24 @@ let campChoice: string = CAMP_SITES.find((x) => x.rank === 'B')!.id;
 function offseasonPanel(w: World): string {
   const off = w.offseason;
   if (!off) {
-    return `<p class="small">ドラフト会議が終わりました。<b>年度を締める</b>と、表彰・成長と衰え・引退・決算（年俸の支払いとスポンサー収益）を行います。</p>
+    return `<p class="small">ドラフト会議が終わりました。</p>
       <button id="os-close" style="width:100%">${w.season.year}年度を締める</button>`;
   }
   const cal = offBar(w);
-  if (off.phase === 'contracts') return `${cal}<p><b>契約更改</b>：自球団の選手と年俸を交渉します。</p><button id="go-contract" style="width:100%">契約更改へ（補強）</button>`;
-  if (off.phase === 'fa') return `${cal}<p><b>FA交渉</b>：FAの選手に条件を出します。自球団の選手にも、残ってほしければ条件を出してください。回答は約1週間後です。</p><button id="go-market" style="width:100%">FA交渉へ</button>`;
-  if (off.phase === 'active') return `${cal}<p><b>現役ドラフト</b>：各球団が選手を出し合い、1人ずつ獲ります。</p><button id="go-contract" style="width:100%">現役ドラフトへ（補強）</button>`;
-  if (off.phase === 'roster') return `${cal}<p><b>自由契約交渉</b>：自由契約の選手に条件を出し、${off.firstYear ? '開幕に必要な人数をそろえます' : '足りない選手を補います'}。回答は約1週間後です。</p><button id="go-market" style="width:100%">自由契約交渉へ</button>
-    <p style="margin-top:12px"><b>戦力の整理</b>：支配下を70人以内にし、必要な人数がそろったら、キャンプへ進みます。トレードと助っ人の獲得も、この間にできます。</p><button class="sub" id="go-contract" style="width:100%">戦力の整理へ</button>`;
+  if (off.phase === 'contracts') return `${cal}<p><b>契約更改</b></p><button id="go-contract" style="width:100%">契約更改へ（補強）</button>${autumnOpen(w) && autumnCandidates(w).length ? `<button class="sub" id="go-autumn" style="width:100%;margin-top:8px">教育リーグ派遣へ（球団）　${autumnPicks(w).length}/${AUTUMN_MAX}人</button>` : ''}`;
+  if (off.phase === 'fa') return `${cal}<p><b>FA交渉</b></p><button id="go-market" style="width:100%">FA交渉へ</button>`;
+  if (off.phase === 'active') return `${cal}<p><b>現役ドラフト</b></p><button id="go-contract" style="width:100%">現役ドラフトへ（補強）</button>`;
+  if (off.phase === 'roster') return `${cal}<p><b>自由契約交渉</b></p><button id="go-market" style="width:100%">自由契約交渉へ</button>
+    <p style="margin-top:12px"><b>戦力の整理</b></p><button class="sub" id="go-contract" style="width:100%">戦力の整理へ</button>`;
   const funds = availableFunds(w);
-  return `<p><b>キャンプ</b>：キャンプ地を選ぶと、全選手の能力が上がります。ランクが高いほど効果が大きく、費用もかかります。</p>
+  return `<p><b>キャンプ</b></p>
     <p class="small">使える資金：<b>${moneyLabel(funds)}</b></p>
     ${CAMP_SITES.map((site) => {
       const { cost, mult } = CAMP_RANKS[site.rank];
       const ok = site.rank === 'C' || funds >= cost;
       return `<label class="prow" style="${ok ? '' : 'opacity:.5'}"><input type="radio" name="camp" value="${site.id}" ${campChoice === site.id ? 'checked' : ''} ${ok ? '' : 'disabled'}>
         <div class="grow"><b>${esc(site.name)}</b> <span class="rank rank-${site.rank === 'S' ? 'S' : site.rank === 'A' ? 'A' : site.rank === 'B' ? 'B' : 'C'}">${site.rank}</span>
-        <div class="small muted">${esc(site.note)}（効果×${mult}）</div></div><span class="small">${moneyLabel(cost)}</span></label>`;
+        <div class="small muted">${site.focus === 'all' || site.focus.length === 8 ? '全能力' : site.focus.map((k) => ABILITY_NAME[k]).join('・')}（効果×${mult}）</div></div><span class="small">${moneyLabel(cost)}</span></label>`;
     }).join('')}
     ${offTodoStop(w)}
     <button id="os-camp" style="width:100%;margin-top:8px" ${offTodoProblem(w) ? 'disabled' : ''}>キャンプを行い、${off.firstYear ? w.season.year : w.season.year + 1}年の開幕へ</button>`;
@@ -412,7 +413,7 @@ function offseasonPanel(w: World): string {
 function stageCard(w: World): string {
   const list = stagePlayers(w, w.userTeamId);
   return list.length ? fold('stage', 'ポストシーズンの経験', `${list.map((p) => `<div class="near">${playerLink(p)}<span>${p.stage!.g}試合　愛着 <b class="win">+${p.stage!.love}</b>　経験 <b>${stageWord(p)}</b></span></div>`).join('')}
-    <p class="muted small">大舞台に出た選手は愛着が上がり、伸び盛りの選手は年度末に少し多く伸びます。経験がたまっている選手ほど、覚醒の前ぶれも出やすくなります（効果は1年ごとに薄れます）。</p>`, { note: `${list.length}人`, cls: 'small' }) : '';
+    `, { note: `${list.length}人`, cls: 'small' }) : '';
 }
 
 /** 年度を締めたあとの記録（表彰・引退・決算） */
@@ -437,7 +438,7 @@ function yearSummary(w: World): string {
     <tr><th class="tl">落ちた選手</th><th>総合</th><th>変化</th></tr>${downs.map(gRow).join('') || '<tr><td class="tl muted" colspan="3">いません</td></tr>'}</table>`, { open: true }) : '';
   const log = w.season.fanLog;
   const f = w.fans?.[w.userTeamId];
-  const fans = log && f && !off.firstYear ? fold('fanYear', `${off.year}年のファンの動き`, `${fanTable(log.from, [f.core, f.light], fanRows(log))}${log.partial ? '<p class="muted small">この年は、途中から記録しています。</p>' : ''}<p class="muted small">年度を締めるとき、ライト層の5%がコア層に移ります。コア層は、毎年3%が自然に離れます。</p>`) : '';
+  const fans = log && f && !off.firstYear ? fold('fanYear', `${off.year}年のファンの動き`, `${fanTable(log.from, [f.core, f.light], fanRows(log))}${log.partial ? '<p class="muted small">この年は、途中から記録しています。</p>' : ''}`) : '';
   return `${ownerResult(w)}${report}${stageCard(w)}${fans}${awards}
     ${off.fanLoss?.length ? fold('fanLoss', `選手の扱いで離れたファン`, `${off.fanLoss.map((x) => `<div>${esc(x.text)}：コア層 <span class="lose">−${x.lost.toLocaleString()}人</span></div>`).join('')}`, { cls: 'small' }) : ''}
     ${fold('retire', `引退`, `${mineRetired.length ? mineRetired.map((r) => `<div>${esc(r.name)}（${r.age}歳・${esc(r.note)}）</div>`).join('') : '<p class="muted">自球団の引退選手はいません。</p>'}
@@ -453,7 +454,7 @@ function firstYearPanel(w: World): string {
   const cur = off.phase === 'draft' ? 0 : off.phase === 'roster' ? 1 : 2;
   const bar = `<div class="seg" style="margin-bottom:8px">${steps.map((x, i) => `<button class="${i === cur ? 'on' : ''}" disabled>${x}</button>`).join('')}</div>`;
   if (off.phase === 'draft') {
-    return `${bar}<p><b>球団設立の年です。</b>今いる選手は${w.players.filter((p) => p.teamId === w.userTeamId && !p.retired).length}人です。開幕の前に、まず${off.year}年のドラフト会議で新人を指名し、そのあと自由契約交渉で足りない選手を補強します。</p>
+    return `${bar}<p><b>球団設立の年です。</b>今いる選手は${w.players.filter((p) => p.teamId === w.userTeamId && !p.retired).length}人です。</p>
       <button id="go-draft" style="width:100%">ドラフト会議へ（補強）</button>`;
   }
   return bar + offseasonPanel(w);
@@ -560,22 +561,6 @@ function newsCard(w: World): string {
 }
 
 /** 次の試合のカード（レギュラーシーズンとポストシーズンで同じ形） */
-/** 上位球団へのマークの説明（相手の分析室のことは出さない） */
-function markLine(w: World, opp: Team): string {
-  const lv = facilityLevel(w, 'data');
-  const [me, they] = [markWord(w, w.userTeamId), markWord(w, opp.id)];
-  const pc = (v: number) => `${Math.round(v * 100)}%`;
-  const lines: string[] = [];
-  if (me) {
-    const streak = titleStreak(w, w.userTeamId);
-    const last = lastRank(w, w.userTeamId);
-    const why = streak >= 2 ? `${streak}年続けて1位` : last && last <= 3 ? `昨年${last}位` : '今年の順位が上';
-    lines.push(`上位球団（${why}）としてマークされ、試合で力が少し落ちます。${markEvade(w, w.userTeamId) ? `データ分析室Lv${lv}で${pc(markEvade(w, w.userTeamId))}をかわしています` : 'データ分析室をLv6以上にすると、かわせるようになります'}`);
-  }
-  if (they) lines.push(`${esc(opp.shortName)}は上位球団です。こちらのマークの力は${pc(markPower(w, w.userTeamId))}（データ分析室Lv${lv}）`);
-  return lines.length ? `<div class="small muted bc-markline">${lines.join('<br>')}</div>` : '';
-}
-
 function matchCard(w: World, m: { date: string; opp: Team; home: boolean; tag: string; line: (t: Team) => string }): string {
   const me = w.teams.find((t) => t.id === w.userTeamId)!;
   const homeTeam = m.home ? me : m.opp;
@@ -587,7 +572,7 @@ function matchCard(w: World, m: { date: string; opp: Team; home: boolean; tag: s
   return `
       <div class="bc-strip"><span>次の試合</span><b>${dateLabel(m.date)}</b>${m.tag ? `<span class="bc-tag">${esc(m.tag)}</span>` : ''}</div>
       <div class="bc-vs">${side(me, m.home)}<div class="bc-mid">対</div>${side(m.opp, !m.home, true)}</div>
-      ${rivalLine(w, m.opp.id)}${markLine(w, m.opp)}
+      ${rivalLine(w, m.opp.id)}
       <div class="bc-stadium">${esc(homeTeam.stadium.name)}<div class="small">${parkShort(w, homeTeam)}</div></div>
       <div class="bc-starters">
         <div><span class="bc-k">予告先発</span></div>
@@ -761,7 +746,6 @@ export function renderHome(el: HTMLElement): void {
       ${cold.length ? `<p><span class="cond cond-1">⬇ 絶不調</span>　${cold.map((p) => esc(fullName(p))).join('、')}</p>` : ''}
       ${tired.length ? `<p><span class="lose">疲れ気味</span>　${tired.map((p) => esc(fullName(p))).join('、')}</p>` : ''}
       ${hurt.length ? `<p><span class="inj">故障</span>　${hurt.map((p) => `${esc(fullName(p))}（${esc(p.injury!.name)}・約${p.injury!.days}日）`).join('、')}</p>` : ''}
-      <p class="muted">打順や一軍・二軍の入れ替えは「ロッカー」で変えられます。</p>
     `, { note: [hot.length ? `絶好調${hot.length}` : '', cold.length ? `絶不調${cold.length}` : '', tired.length ? `疲れ${tired.length}` : '', hurt.length ? `故障${hurt.length}` : ''].filter(Boolean).join('・'), cls: 'small' }) : ''}
 
     ${logs.length > 1 ? `<details class="card"><summary><b>最近の結果（一軍）</b></summary><table class="box">
@@ -793,6 +777,7 @@ export function renderHome(el: HTMLElement): void {
   el.querySelector('#go-visit')?.addEventListener('click', () => { if (app.busy) return; openReinforceTab('draft'); app.screen = 'reinforce'; app.refresh(); });
   el.querySelector('#go-draft')?.addEventListener('click', () => { openReinforceTab('draft'); app.screen = 'reinforce'; app.refresh(); });
   el.querySelector('#go-market')?.addEventListener('click', () => { openReinforceTab('market'); app.screen = 'reinforce'; app.refresh(); });
+  el.querySelector('#go-autumn')?.addEventListener('click', () => { openClubTab('training'); app.screen = 'club'; app.refresh(); });
   el.querySelector('#go-contract')?.addEventListener('click', () => { openReinforceTab('contract'); app.screen = 'reinforce'; app.refresh(); });
   el.querySelector('#os-close')?.addEventListener('click', () => {
     if (!confirm(`${w.season.year}年度を締めますか？（表彰・成長・引退・決算を行います）`)) return;

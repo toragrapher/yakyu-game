@@ -23,9 +23,9 @@ export function abroadCards(w: World): string {
         <div class="abil">${abilityLine(p)} <span class="ab1">将来性${rankBadge(potentialOverall(p))}</span></div>
         <p class="small">「海外リーグで、自分の力を試したいです」</p></div></div>
       ${a.free ? `<p class="small">一軍の日数が${ABROAD_FA_YEARS}年分たまり、<b>自分で決められる選手</b>（海外FA）です。譲渡金は入りません。引き留めがうまくいく見込み：<b>${chanceWord(persuadeChance(p))}</b></p>`
-        : `<p class="small">認めると、譲渡金 <b>${moneyLabel(a.fee)}</b>がすぐに入ります。送り出すと、残る選手の愛着とコア層のファンも少し上がります。</p>`}
+        : `<p class="small">譲渡金 <b>${moneyLabel(a.fee)}</b></p>`}
       ${abroadAnswers(a).map((x, i) => `<button class="${i ? 'sub' : ''}" data-ab="${p.id}" data-ab-a="${x.key}" style="width:100%;margin-top:6px">${x.label}</button>`).join('')}
-      <p class="muted small">${a.free ? '' : '待ってもらうと愛着が少し、認めないと大きく下がります。'}海外に行った選手は、何年かして日本に帰ってくることがあります。</p></div>`;
+      </div>`;
   }).join('')}`;
 }
 
@@ -54,7 +54,6 @@ export function returneeCard(w: World, list: Player[]): string {
   if (!xs.length) return '';
   return `<div class="card ab-card"><b>海外リーグから復帰を目指す選手（${xs.length}人）</b>
     <p class="small">${xs.map((p) => `${esc(fullName(p))}（${posShort(p)}・${p.age}歳）`).join('、')}</p>
-    <p class="muted small">希望額は、今の力ではなく昔の実績で決まります。年をとって帰るほど力が落ちていることが多く、まれに、もう一度活躍する選手もいます。能力は幅で確かめてください。</p>
     <button class="sub" data-fr-filter="abroad" style="width:100%">この選手たちを見る</button></div>`;
 }
 

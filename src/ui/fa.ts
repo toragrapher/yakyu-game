@@ -11,8 +11,7 @@ import { BULK_CUTS } from '../config/freeAgents';
 import { Rng } from '../core/rng';
 import { endSkip, startSkip } from '../core/skipSummary';
 import { faceOf } from './face';
-import { ACTIVE_LIST_MAX, ACTIVE_LIST_MIN, ACTIVE_MAX_SALARY } from '../config/activeDraft';
-import { FA_MAX_SIGN, FA_PROTECT } from '../config/fa';
+import { FA_PROTECT } from '../config/fa';
 import { activeCandidates, activeChoices, pickActive, submitActiveList, toggleActiveList, votesFor } from '../core/activeDraft';
 import { compensation, protectCandidates, receiveCompensation, submitProtect, toggleProtect, unoffered, unprotected } from '../core/fa';
 import { availableFunds } from '../core/finance';
@@ -56,7 +55,6 @@ function stayCard(w: World): string {
   const own = w.offseason!.fa!.list.filter((x) => w.offseason!.faInfo![x.playerId].from === w.userTeamId);
   if (!own.length) return '';
   return `<div class="card"><p><b>自球団の選手</b>　${own.length}人（条件を出していない選手 <b class="${ids.length ? 'lose' : ''}">${ids.length}人</b>）</p>
-    <p class="muted small">条件を出さず、どの球団も手を挙げなければ、自由契約になります。1人ずつ条件を変えるときは、下の一覧から出します。</p>
     ${ids.length ? `<div class="row"><label class="small">年俸 <select id="fa-cut">${BULK_CUTS.map((c) => `<option value="${c}" ${stayCut === c ? 'selected' : ''}>${c ? `希望額から−${Math.round(c * 100)}%` : '希望額どおり'}</option>`).join('')}</select></label>
       <label class="small">年数 <select id="fa-years"><option value="1" ${stayYears ? 'selected' : ''}>選手の希望どおり</option><option value="" ${stayYears ? '' : 'selected'}>1年</option></select></label></div>
     <button class="sub" id="fa-stay" style="width:100%;margin-top:6px">${ids.length}人にまとめて残留の条件を出す</button>` : ''}</div>`;
@@ -79,8 +77,6 @@ function faView(w: World): string {
     const shown = rows.filter((r) => faFilter === 'all' || (faFilter === 'mine') === mineOf(r));
     return `<div class="mk-title"><span>ストーブリーグ</span><b>FA交渉</b></div>${offBar(w)}${waryNote(w)}<div class="card">
         <p>FAの選手 ${fa.list.length}人（まだ決まっていない選手 ${fa.list.filter((x) => x.status === 'open').length}人）</p>
-        <p class="small">獲りたい選手に条件を出すと、5〜9日後に回答が届きます。<b>1週間進む</b>ごとに、ほかの選手の行き先も決まっていきます。他球団の選手と交渉できるのは<b>${FA_MAX_SIGN}人まで</b>です。自球団から宣言した選手にも、残留の条件を出せます。</p>
-        <p class="muted small">合意できる条件でも、元の球団への思い・地元・チームの強さで、ほかの球団を選ぶことがあります。Aランク・Bランクの選手を獲ると、元の球団に補償（金銭、またはプロテクト${FA_PROTECT}人の外から1人＋金銭）が必要です。相手の希望は、スカウトルームとデータ分析室のレベルが高いほど、くわしくわかります。</p>
         <p class="small">使える資金：<b>${moneyLabel(availableFunds(w))}</b></p>
         <button class="sub" id="fa-go" style="width:100%">FAを終える（残りの日を進める）</button>
       </div>
@@ -133,8 +129,6 @@ function activeView(w: World): string {
     const cands = order.sort(activeCandidates(w, me));
     return `<div class="card">
         <p><b>現役ドラフト</b>　出す選手を選んでください（${mine.size}人）</p>
-        <p class="small">出番の少ない選手に、新しい球団でのチャンスを作る仕組みです。各球団が${ACTIVE_LIST_MIN}〜${ACTIVE_LIST_MAX}人を出し、<b>必ず1人を獲って、1人が出ます</b>。</p>
-        <p class="muted small">助っ人、年俸${moneyLabel(ACTIVE_MAX_SALARY)}以上の選手、新人、FA権を持つ選手、この冬に移籍した選手は対象外です。</p>
         <div class="row"><button id="ad-list">この選手を出す</button><button class="sub" id="ad-auto">すべておまかせ</button></div>
       </div>
       ${order.html}<div class="card">${cands.map((p) => `<label class="prow"><input type="checkbox" class="tr-pick" data-ad-list="${p.id}" ${mine.has(p.id) ? 'checked' : ''}>${faceOf(p)}<div class="grow">${head(p)}${ability(w, p)}</div></label>`).join('')}</div>`;
@@ -142,7 +136,7 @@ function activeView(w: World): string {
   const row = (p: Player, attr: string, label: string) => `<div class="prow">${faceOf(p)}<div class="grow">${head(p)} ${teamChip(teamOf(w, p.teamId))}${ability(w, p)}</div><button data-${attr}="${p.id}">${label}</button></div>`;
   if (a.phase === 'vote') {
     return `<div class="card"><p><b>現役ドラフト</b>　いちばん欲しい選手に投票してください</p>
-        <p class="small">出した選手が票を多く集めた球団から、指名できます。次は、選手を取られた球団の番です。</p></div>
+        </div>
       ${seenList(w, 'vote').html}
       ${w.teams.filter((t) => t.id !== me).map((t) => `<div class="card">${seenList(w, 'vote').sort(a.lists[t.id].map((id) => pById(w, id))).map((p) => row(p, 'ad-vote', '投票')).join('')}</div>`).join('')}`;
   }

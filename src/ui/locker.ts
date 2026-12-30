@@ -5,7 +5,7 @@ import { PROMISE_FINE } from '../config/deal';
 import { dealLabel } from '../core/deal';
 import type { World } from '../core/season/types';
 import { moneyLabel } from './money';
-import { FIRST_TEAM_SIZE, ROTATION_MIN, ROTATION_SIZE, SETUP_MIN, SETUP_SIZE } from '../config/league';
+import { FIRST_TEAM_SIZE, ROTATION_MIN } from '../config/league';
 import { todayOf } from '../core/draft';
 import { fullName, POS_LABEL, ROLE_LABEL, shortName } from '../core/labels';
 import {
@@ -27,7 +27,7 @@ import { bindOps, opsCard } from './opsCard';
 import { fitMark, headCard } from './headCoach';
 import { fitAt, roleFit } from '../core/sim/lineup';
 import { promoteClosed } from '../core/ikusei';
-import { USES, USE_NAME, USE_NOTE, type UseKey } from '../config/wear';
+import { USES, USE_NAME, type UseKey } from '../config/wear';
 import { wearWord } from '../core/wear';
 import { renderAnalysis } from './analysis';
 import { app } from './app';
@@ -165,11 +165,8 @@ export function renderLocker(el: HTMLElement): void {
     const st = w.season.settings[w.userTeamId];
     body = `${headCard(w)}<div class="card">
       <label>攻撃の方針<br><select id="off" class="wide">${OFFENSE.map(([v, l]) => `<option value="${v}" ${v === st.tactics.offense ? 'selected' : ''}>${l}${fitMark(w, v)}</option>`).join('')}</select></label>
-      <p class="muted small">打て打て：長打の高い選手が力を発揮。機動力重視：盗塁が増え、走塁の高い選手が力を発揮。スモール：送りバントが増え、巧打の高い選手が力を発揮。守り勝つ：チームの守備が上がる。</p>
       <label>継投の方針<br><select id="pit" class="wide">${PITCHING.map(([v, l]) => `<option value="${v}" ${v === st.tactics.pitching ? 'selected' : ''}>${l}${fitMark(w, v)}</option>`).join('')}</select></label>
       <label>起用の方針<br><select id="use" class="wide">${USES.map((v) => `<option value="${v}" ${v === (st.tactics.use ?? 'normal') ? 'selected' : ''}>${USE_NAME[v]}</option>`).join('')}</select></label>
-      <p class="muted small">${USES.map((v) => `${USE_NAME[v]}：${USE_NOTE[v]}`).join('<br>')}<br>ポストシーズンは、どの方針でもいちばんよい顔ぶれで戦います。</p>
-      <p class="muted small">方針はすぐに反映されます（確定は不要です）。</p>
     </div>${opsCard(w, st.tactics)}`;
   } else if (tab === 'fielders') {
     const bench = order.sort(benchOf(w, L).map(pp));
@@ -255,7 +252,7 @@ export function renderLocker(el: HTMLElement): void {
       ${st.autoRoster ? `<label class="small" style="display:block;margin-top:6px"><input type="checkbox" id="auto-youth" ${st.youth === false ? '' : 'checked'}> 優勝が決まった後や、Aクラスの見込みがなくなった後は、若手を試す</label>` : ''}
     </div>
     ${detail}
-    <p class="muted small">長押しして持ち上げ、入れ替えたい選手や枠の上で離します。押して選んでから、相手を押しても入れ替わります。<b>長押しして動かさずに離すと、選手のページが開きます。</b>守備位置や番号が<span class="mis-so">黄</span>なら不慣れ、<span class="mis-ng">赤</span>なら不向きで、その試合の能力が下がります。${tab === 'pitchers' ? `先発は${ROTATION_MIN}〜${ROTATION_SIZE}人、セットアッパーは${SETUP_MIN}〜${SETUP_SIZE}人で組めます。これより少ないと、確定したときに自動で埋まります。けがや降格で抜けた枠も自動で埋まります。` : ''}<span class="pri">優</span>は、優先して使う選手、<span class="wear">勤</span>は、勤続疲労の多い選手です。</p>${order.html}` : ''}
+    ${order.html}` : ''}
     ${body}`;
 
   const analysis = el.querySelector<HTMLElement>('#lk-analysis');

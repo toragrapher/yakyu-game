@@ -174,8 +174,7 @@ function pickLottery(w: World, lot: DraftLottery, onPick: (i: number) => void): 
   el.innerHTML = `<div class="ds-panel"><div class="ds-title">抽選：${esc(p ? fullName(p) : '?')}（${lot.teams.length}球団）</div>${p ? `<div class="ds-face">${faceOf(p, 96, null)}</div>` : ''}
     <p class="small">くじを1つ選んでください。当たりは1枚です。</p>
     <div class="ds-envs">${Array.from({ length: lot.teams.length }, (_, i) => envelopeHtml(w, i, owners(i), false, false, owners(i) == null)).join('')}</div>
-    <p class="muted small">くじを選ぶ順${w.draft!.firstYear ? '' : `（下位の球団から。今年は${LEAGUE_NAMES[priorityLeague(w.draft!)]}が先）`}：${lot.teams.map((t, i) => { const name = `${esc(w.teams.find((x) => x.id === t)!.shortName)}${odds ? ` ${Math.round(odds[i] * 100)}%` : ''}`; return t === w.userTeamId ? `<b class="ds-me">${name}</b>` : name; }).join(' → ')}</p>
-    ${odds ? '<p class="muted small">選ぶ順が早いほど、少し当たりやすくなっています（弱い球団の救済）。</p>' : ''}</div>`;
+    <p class="muted small">くじを選ぶ順${w.draft!.firstYear ? '' : `（下位の球団から。今年は${LEAGUE_NAMES[priorityLeague(w.draft!)]}が先）`}：${lot.teams.map((t, i) => { const name = `${esc(w.teams.find((x) => x.id === t)!.shortName)}${odds ? ` ${Math.round(odds[i] * 100)}%` : ''}`; return t === w.userTeamId ? `<b class="ds-me">${name}</b>` : name; }).join(' → ')}</p></div>`;
   el.querySelectorAll<HTMLElement>('.ds-pick').forEach((env) => env.addEventListener('click', async () => {
     // 続けて押しても、最初の1枚だけを受け付ける
     if (!picking || el.querySelector('.ds-chosen')) return;

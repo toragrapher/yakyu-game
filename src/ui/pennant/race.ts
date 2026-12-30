@@ -31,6 +31,6 @@ export function raceView(w: World, rows: StandingRow[], title: string): RaceView
       return i === 0 ? '-' : r.gb.toFixed(1);
     },
     won: (id) => at(id).magic === 0,
-    note: !lit ? '' : `<p class="magic-note small">${m === 0 ? `<b>${name}</b>の<b>${title}</b>が決まりました` : `<b>マジック${m}</b>：${name}は、あと${m}勝で${title}。追う球団が負けても減ります`}</p>`,
+    note: !lit ? '' : `<p class="magic-note small">${m === 0 ? `<b>${name}</b>の<b>${title}</b>が決まりました` : `<b>マジック${m}</b>：${name}は、あと${m}勝で${title}`}</p>`,
   };
 }

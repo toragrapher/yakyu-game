@@ -134,7 +134,6 @@ function stepLeague(): string {
   const ps = (lg: 0 | 1) => Array.from({ length: Math.min(6, c.teamCounts[lg]) }, (_, i) => i + 1).map((n) => opt(n, `上位${n}球団`, c.postseason.teams[lg])).join('');
   return `${header('① リーグ設定')}
     <div class="card">
-      <p class="muted small">球団数は自球団を含めた数です。自球団は「新規参入球団」、ほかはすべてAI球団です。</p>
       <label>自球団が入るリーグ<br><select id="lg-user" class="wide">${opt(0, LEAGUE_NAMES[0], ws.userLeague)}${opt(1, LEAGUE_NAMES[1], ws.userLeague)}</select></label>
       <div class="row" style="margin-top:8px"><label>${LEAGUE_NAMES[0]} <select id="lg-n0">${counts(0)}</select></label></div>
       <div class="row" style="margin-top:8px"><label>${LEAGUE_NAMES[1]} <select id="lg-n1">${counts(1)}</select></label></div>
@@ -149,7 +148,7 @@ function stepLeague(): string {
       <label>ポストシーズンの方式<br><select id="lg-psf" class="wide">${opt('ladder', '上位から順に進出', c.postseason.format ?? 'ladder')}${opt('wild', '地区制＋ワイルドカード', c.postseason.format ?? 'ladder')}</select></label>
       ${c.postseason.format === 'wild' ? `<p class="small" style="margin-top:8px"><b>${LEAGUE_NAMES[0]}（${c.teamCounts[0]}球団）</b><br>${slotsText(c.teamCounts[0])}</p>
       <p class="small"><b>${LEAGUE_NAMES[1]}（${c.teamCounts[1]}球団）</b><br>${slotsText(c.teamCounts[1])}</p>
-      <p class="muted small">枠は、球団数に合わせて自動で決まります。地区は本拠地の場所で分け、同じ地区の相手との試合が多くなります。ワイルドカードは、地区優勝を逃した中で勝率の高い球団です。</p>`
+      `
       : `<p style="margin-top:8px">進出する球団</p>
       <div class="row"><label>${LEAGUE_NAMES[0]} <select id="lg-ps0">${ps(0)}</select></label></div>
       <div class="row" style="margin-top:8px"><label>${LEAGUE_NAMES[1]} <select id="lg-ps1">${ps(1)}</select></label></div>
@@ -175,7 +174,6 @@ function stepTeam(): string {
         <select id="tm-nick-pick"><option value="">候補から選ぶ</option>${NICKNAME_CANDIDATES.map((n) => `<option>${n}</option>`).join('')}</select></div>
       <div class="row" style="margin-top:8px"><label>略称 <input id="tm-short" value="${esc(ws.shortName)}" maxlength="${SHORT_NAME_MAX}" style="width:5em"></label><span class="muted small">${SHORT_NAME_MAX}文字まで（順位表やスコアに使います）</span></div>
       <label style="display:block;margin-top:8px">本拠地<br><select id="tm-pref" class="wide">${PREFECTURES.map((p) => opt(p.name, p.name, ws.homePref)).join('')}</select></label>
-      <p class="muted small">本拠地は、地元出身の選手の判定と、気候（春先の気温など）に使います。</p>
     </div>
     <div class="card">
       <div class="row"><label>球場名 <input id="st-name" value="${esc(s.name)}" style="width:11em"></label></div>
@@ -191,7 +189,6 @@ function stepTeam(): string {
         <label><input type="checkbox" id="st-dome" ${s.dome ? 'checked' : ''}> ドーム（屋根あり）</label>
         <label><input type="checkbox" id="st-sea" ${s.seaside ? 'checked' : ''} ${s.dome ? 'disabled' : ''}> 海沿い（風が強い）</label>
       </div>
-      <p class="muted small">狭い・フェンスが低い・テラスありは打者向き、広い・フェンスが高いは投手向きです。有利不利はつきません。</p>
     </div>
     <div class="row"><button class="sub" id="wz-back">戻る</button><button id="wz-next">次へ</button></div>`;
 }
@@ -206,7 +203,6 @@ function stepMethod(): string {
       <button data-method="${m}">${cur === m ? '選択中（続きへ）' : 'この方法にする'}</button>
     </div>`;
   return `${header('③ 初期メンバーの集め方')}
-    <p class="muted small">どの方法でも、最初に在籍するのは${INITIAL_MEMBERS}人（育成0人）です。残りは、このあとのドラフト会議と、ストーブリーグの自由契約交渉で自分で補強します。集め方による戦力の差は、選んだ難しさとして扱います（あとでそろえません）。</p>
     ${card('omakase', 'おまかせ', 'ふつう', `ポジションの釣り合いを取った${INITIAL_MEMBERS}人を自動でもらいます。力はほかの球団の主力の平均より下です。`)}
     ${card('expansion', 'エクスパンションドラフト', 'やや難しい', `既存の球団がプロテクトした${EXPANSION_PROTECT}人以外から、${INITIAL_MEMBERS}人を指名します。目利きしだいで強くも弱くもなります。`)}
     ${card('tryout', 'トライアウト＋新人', '難しい', `自由契約の選手と、特別ドラフトの新人から、合わせて${INITIAL_MEMBERS}人を獲ります。有望な新人は他球団と取り合いです。最初は弱いですが、新人が育てば強くなります。`)}
@@ -255,14 +251,13 @@ function stepPick(): string {
   list = sortCandidates(list, { key: ws.sortKey, desc: ws.desc }, ws.sortKey2 === 'none' ? null : { key: ws.sortKey2, desc: ws.desc2 });
   const seconds = secondKeysFor(ws.filter, ws.sortKey);
   const firsts = sortKeysFor(ws.filter);
-  const nameOf = (key: SortKey) => SORTS.find(([k]) => k === key)![1];
   const rookies = f.picks.filter((id) => isRookieCandidate(f, f.players.find((p) => p.id === id)!)).length;
   const counter = f.method === 'expansion'
     ? `指名 ${f.picks.length}/${INITIAL_MEMBERS}人（1球団${expansionMaxPerTeam(f)}人まで）`
     : `獲得 ${f.picks.length}/${INITIAL_MEMBERS}人（うち新人 ${rookies}人）`;
   const filters: [WizardState['filter'], string][] = [['all', '全員'], ['P', '投手'], ['C', '捕手'], ['IF', '内野'], ['OF', '外野'], ...(f.method === 'tryout' ? [['veteran', '自由契約'], ['rookie', '新人']] as [WizardState['filter'], string][] : []), ['picked', '獲得済み']];
   return `${header(f.method === 'expansion' ? '③ エクスパンションドラフト' : '③ トライアウト＋新人')}
-    <div class="card"><b>${counter}</b><p class="muted small">ちょうど${INITIAL_MEMBERS}人選ぶと先へ進めます。足りないポジションは、ドラフトと自由契約交渉で補強します。「総合」と「即」は今の力、「将」は将来性（ランクのみ）です。</p>
+    <div class="card"><b>${counter}</b><p class="muted small">ちょうど${INITIAL_MEMBERS}人選ぶと先へ進めます</p>
       <div class="row"><button class="sub" id="pk-auto">おまかせで${INITIAL_MEMBERS}人まで選ぶ</button><button id="wz-next" ${f.picks.length === INITIAL_MEMBERS ? '' : 'disabled'}>確認へ</button></div></div>
     ${f.method === 'tryout' ? rivalCard(f) : ''}
     <div class="row" style="margin-bottom:8px">
@@ -273,7 +268,6 @@ function stepPick(): string {
       <label>第2条件 <select id="pk-sort2" ${seconds.length ? '' : 'disabled'}>${opt<string>('none', 'なし', ws.sortKey2)}${SORTS.filter(([k]) => seconds.includes(k)).map(([k, l]) => opt<string>(k, l, ws.sortKey2)).join('')}</select></label>
       ${ws.sortKey2 !== 'none' ? `<div class="seg" style="margin:0;flex:1"><button class="${ws.desc2 ? 'on' : ''}" data-desc2="1">${ws.sortKey2 === 'age' ? '年上から' : '高い順'}</button><button class="${ws.desc2 ? '' : 'on'}" data-desc2="0">${ws.sortKey2 === 'age' ? '若い順' : '低い順'}</button></div>` : ''}
     </div>
-    <p class="muted small" style="margin:0 0 8px">${!seconds.length ? '第2条件は、並び順を「おすすめ」以外にすると使えます。' : ws.sortKey2 === 'none' ? `${nameOf(ws.sortKey)}が同じ選手どうしの並びを、第2条件で決められます。` : `${nameOf(ws.sortKey)}が同じ${ws.sortKey === 'now' || ws.sortKey === 'age' ? '数字' : 'ランク'}の選手どうしは、${nameOf(ws.sortKey2)}の${ws.sortKey2 === 'age' ? (ws.desc2 ? '年上から' : '若い順') : ws.desc2 ? '高い順' : '低い順'}に並びます。`}</p>
     <div class="row" style="margin-bottom:8px">
       <label>絞り込み 総合 <select id="pk-min">${[0, 40, 50, 60, 70].map((n) => opt(n, n === 0 ? '指定なし' : `${n}以上`, ws.minOverall)).join('')}</select></label>
       <span class="muted small">${list.length}人</span>
@@ -300,7 +294,7 @@ function stepConfirm(): string {
       <p>初期メンバー：${{ omakase: 'おまかせ', expansion: 'エクスパンションドラフト', tryout: 'トライアウト＋新人' }[f.method!]}（${INITIAL_MEMBERS}人・育成0人で始めます。残りはドラフトと自由契約交渉で補強）</p>
     </div>
     ${top.length ? `<h2>主な選手</h2><div class="card">${top.map((p) => `<div class="prow">${faceOf(p, 40, f.teams.find((t) => t.isUser))}<div class="grow"><b>${esc(playerTag(p))}</b><div class="abil">${abilityLine(p)}</div></div></div>`).join('')}</div>` : ''}
-    <div class="card"><b>ほかの球団の名前とロゴ</b><p class="small">球団名・略称・ロゴ・色・球場名を変えられます。始めた後も、「球団」→「設定」で変えられます。</p></div>
+    <div class="card"><b>ほかの球団の名前とロゴ</b></div>
     ${teamEditList(f.teams)}
     <div class="row"><button class="sub" id="wz-back">戻る</button><button id="wz-start">この内容でシーズンを始める</button></div>`;
 }

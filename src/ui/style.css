@@ -586,7 +586,6 @@ body.lv-open { overflow: hidden; }
 /* 対戦カードの順位、進むボタン3つ、まとめの画面、速報の安打と失策 */
 .bc-side .bc-rank2 { background: none; font-size: 11px; margin-top: 2px; }
 .bc-side .bc-mark { background: #7a2a1c; color: #ffd9c9; font-size: 10px; margin-top: 3px; }
-.bc-markline { text-align: center; margin-top: 6px; }
 .bc-side .bc-rank2 b { font-size: 15px; color: var(--gold); }
 .bc-side .bc-rec { background: none; font-size: 11px; padding: 0; }
 .bc-go3 { grid-template-columns: 1fr 1fr 1fr; }

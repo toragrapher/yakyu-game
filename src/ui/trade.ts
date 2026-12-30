@@ -74,7 +74,7 @@ function forecastCard(w: World, fc: Forecaster): string {
     ${look.block ? `<p class="small lose">${esc(look.block)}</p>` : ''}${own ? `<p class="small lose">自球団の都合で、今は打診できません：${esc(own)}</p>` : ''}
     ${balanceBar(look)}
     ${look.notes.map((n) => `<div class="small">・${esc(n)}</div>`).join('')}
-    <p class="muted small">見えている能力の幅からの見積もりです。データ分析室のレベルを上げると、幅が狭まって正確になります。損得は、力・年齢・将来性・年俸と金銭で比べています。相手は、自分が少し得をしないと応じません。金銭は、もらう選手の価値の4分の1ほどまでしか見てもらえません。</p></div>`;
+    </div>`;
 }
 
 function row(w: World, p: Player, mine: boolean, fc: Forecaster, hit?: TradeForecast | null): string {
@@ -122,7 +122,7 @@ function searchCard(w: World, hits: number): string {
       ${sel('maxSalary', '年俸', opt('', '問わない', f.maxSalary) + SALARIES.map((n) => opt(n, `${moneyLabel(n)}以下`, f.maxSalary)).join(''))}
       ${sel('kind', '日本人・助っ人', opt('all', '問わない', f.kind) + opt('japan', '日本人だけ', f.kind) + opt('foreign', '助っ人だけ', f.kind))}
       ${sel('first', '一軍・二軍', opt('', '問わない', '') + opt('1', '一軍だけ', f.first ? '1' : ''))}</div>
-      ${side === 'get' ? '<p class="muted small">他球団の選手の力は、見えている幅の真ん中で判定します。</p>' : ''}</details>
+      </details>
     <label class="small tr-hope"><input type="checkbox" id="tr-hope" ${f.hope ? 'checked' : ''} ${ready || f.hope ? '' : 'disabled'}> 成立の見込みがある選手だけ（30%以上）</label>
     ${ready ? '' : `<p class="muted small">先に「${side === 'get' ? '出す選手' : 'もらう選手'}」を選ぶと使えます。</p>`}
     <div class="row" style="justify-content:space-between;margin-top:6px"><label class="small">並び順 <select data-tr-f="sort">${SORTS.filter(([k]) => (k !== 'chance' && k !== 'gain') || ready || f.sort === k).map(([k, l]) => opt(k, l, f.sort)).join('')}</select></label><b class="small">${hits}人</b></div>
@@ -143,11 +143,7 @@ export function renderTradeTab(w: World): string {
   const hits = closed ? [] : searchTrade(w, search[side], mine, fc, (p) => planWith(w, p, mine));
   const pay = (ids: number[]) => ids.reduce((s, id) => s + (w.players.find((p) => p.id === id)?.salary ?? 0), 0);
   const diff = pay(get) - pay(give);
-  return `${offBar(w)}${deadlineNotice(w)}<div class="card">
-      <p class="small">1回に${TRADE_MAX_PLAYERS}人までどうしと、金銭でトレードします。できるのは、年度を締めてから<b>1月31日まで</b>と、開幕から<b>7月31日まで</b>です。返事はその場で来ます。同じ球団に月3回断られると、翌月まで話を聞いてもらえません。</p>
-      <p class="muted small">愛着の強い選手や、在籍の長い生え抜きの選手を出すと、コア層のファンが離れます。</p>
-      ${closed ? `<p class="lose small">${closed}</p>` : ''}
-    </div>
+  return `${offBar(w)}${deadlineNotice(w)}${closed ? `<div class="card"><p class="lose small">${closed}</p></div>` : ''}
     ${offers.length ? `<h2>相手からの打診</h2>${offers.map((o, i) => `<div class="card">
       <div>${teamChip(w.teams.find((t) => t.id === o.teamId))}</div>
       <div class="tr-label">もらう選手</div>${o.get.map((id) => offerPlayer(w, id, false)).join('')}

@@ -22,12 +22,10 @@ function resultOf(w: World, key: OpKey): string {
 export function opsCard(w: World, t: Tactics): string {
   const changed = OPS.some(({ key }) => (t.ops?.[key] ?? OP_NORMAL) !== OP_NORMAL);
   return `<div class="card"><p><b>作戦の頻度</b></p>
-    <p class="muted small">一軍の試合で、それぞれの作戦をどのくらい使うかを決めます。だれを使うかは、控えの中から自動で選びます。退いた選手は、その試合には戻れません。すぐに反映されます。</p>
-    ${OPS.map(({ key, name, note }) => {
+    ${OPS.map(({ key, name }) => {
       const now = t.ops?.[key] ?? OP_NORMAL;
       return `<div class="op-row"><div class="op-head"><b>${name}</b><span class="muted small">${resultOf(w, key)}</span></div>
-        <div class="seg op-seg" role="group" aria-label="${name}の頻度">${OP_LEVELS.map((x) => `<button data-op="${key}" data-lv="${x.v}" class="${now === x.v ? 'on' : ''}" aria-pressed="${now === x.v}">${x.name}</button>`).join('')}</div>
-        <p class="muted small">${note}</p></div>`;
+        <div class="seg op-seg" role="group" aria-label="${name}の頻度">${OP_LEVELS.map((x) => `<button data-op="${key}" data-lv="${x.v}" class="${now === x.v ? 'on' : ''}" aria-pressed="${now === x.v}">${x.name}</button>`).join('')}</div></div>`;
     }).join('')}
     <button class="sub" id="op-reset" style="width:100%" ${changed ? '' : 'disabled'}>全部「ふつう」に戻す</button></div>`;
 }

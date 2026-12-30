@@ -1,13 +1,11 @@
 // 補強の「自由契約交渉」：候補の一覧、1人ずつの交渉、まとめて条件を出す
 import { BULK_CUTS, FREE_WORRY } from '../config/freeAgents';
-import { OPENING_MIN, ROSTER_LIMIT } from '../config/league';
 import { seenSort, then, type Cmp } from '../core/playerSort';
 import { abilityItems, sorter } from './sortBar';
 import { availableFunds } from '../core/finance';
 import { freeIkuseiChance, interest, lastSalary, worryOf } from '../core/freeAgents';
 import { fullName, POS_LABEL, ROLE_LABEL } from '../core/labels';
 import { bulkTerms, sendBulk, talkOf, waitingTalks, wishView } from '../core/negotiation';
-import { userRosterCount } from '../core/offseason/offseason';
 import { Rng } from '../core/rng';
 import type { World } from '../core/season/types';
 import { rivalReport } from '../core/trade';
@@ -71,11 +69,8 @@ export function renderFreeTab(w: World): string {
   const last = lastCall(w);
   return `<div class="mk-title"><span>ストーブリーグ</span><b>自由契約交渉</b></div>${offBar(w)}${waryNote(w)}
     <div class="card">
-      <p class="small">自由契約になった選手と交渉します。条件を出すと<b>5〜9日後</b>に回答が届きます。ほかの球団も関心を持っていると、条件しだいで取られることがあります。日がたつほど希望額は下がり、<b>年が明けると</b>、来年の所属がないことを気にして条件を大きく譲ります。ほかの球団の関心が多い選手は、あまり譲りません。</p>
-      <p class="muted small">希望額は、今年の年俸より低めです。能力は視察でわかった幅で、くわしい力は入団後にわかります。自球団が自由契約にした選手とは、この冬は契約できません。</p>
       <div class="row small" style="justify-content:space-between"><span>使える資金 <b>${moneyLabel(availableFunds(w))}</b></span><span>回答待ち <b>${waitingTalks(w).filter((t) => t.kind === 'free').length}件</b>・獲得 <b>${signed.length}人</b></span></div>
       <div class="tiles" style="margin:8px 0">${counts.map((c) => `<div class="tile"><div class="tile-k">${c.label}</div><div class="tile-v ${c.have < c.need ? 'short' : 'ok'}">${c.have}<small>/${c.need}</small></div></div>`).join('')}</div>
-      <p class="muted small">上は、開幕に必要な人数（今／必要）です。支配下だけでも投手${OPENING_MIN.roster.P}人・捕手${OPENING_MIN.roster.C}人・ほかの野手${OPENING_MIN.roster.F}人以上が必要で、支配下は${ROSTER_LIMIT}人まで（今${userRosterCount(w).roster}人）です。</p>
       ${last ? (short ? '<p class="small lose">もう回答が期限に間に合いません。足りない分は、残った選手をその場で獲れます。</p><button id="fr-fill" style="width:100%">足りない分をその場で獲る</button>' : '<p class="small">もう回答が期限に間に合わないので、新しい条件は出せません。</p>') : `<button class="sub" id="fr-suggest" style="width:100%" ${short ? '' : 'disabled'}>${short ? '足りない人数分をおまかせで選ぶ' : '必要な人数はそろっています'}</button>`}
     </div>
     ${returneeCard(w, all)}${talkResults(w, 'free')}

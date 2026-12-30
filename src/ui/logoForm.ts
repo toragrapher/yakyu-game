@@ -18,7 +18,7 @@ export function logoFields(l: Logo): string {
         <label>サブ <input type="color" id="lg-sub" value="${l.sub}"></label>
       </div>
       <div class="row" style="margin-top:8px">${COLOR_CANDIDATES.map(([m, s2], i) => `<button class="sub" data-color="${i}" aria-label="配色${i + 1}" style="min-height:32px;padding:2px;border-color:${m}"><span style="display:inline-block;width:18px;height:18px;background:${m};border-radius:4px"></span><span style="display:inline-block;width:10px;height:18px;background:${s2};border-radius:3px"></span></button>`).join('')}</div>
-      <p class="muted small">メインとサブの色は、チームカラーとして画面にも使います。</p>`;
+      `;
 }
 
 /** 入力欄の今の内容 */

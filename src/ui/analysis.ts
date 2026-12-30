@@ -102,7 +102,6 @@ export function renderAnalysis(el: HTMLElement): void {
       <p class="small">強み：<b class="up">${best[0].label}</b>（平均${sign(best[0].mine - best[0].average)}）　弱み：<b class="down">${best.at(-1)!.label}</b>（平均${sign(best.at(-1)!.mine - best.at(-1)!.average)}）</p>
       <table class="box"><tr><th class="tl">項目</th><th>自球団</th><th>平均</th><th>差</th><th>順位</th></tr>
       ${rows.map((r) => { const d = Math.round(r.mine * 10) / 10 - Math.round(r.average * 10) / 10; return `<tr><td class="tl">${r.label}</td><td><b>${r.mine.toFixed(1)}</b></td><td>${r.average.toFixed(1)}</td><td class="${d >= 0 ? 'up' : 'down'}">${sign(d)}</td><td>${r.rank}位<span class="muted small">/${r.teams}</span></td></tr>`; }).join('')}</table>
-      <p class="muted small">巧打・長打・走塁・守備は総合の高い野手9人、先発は6人、救援は7人の平均です。図の内側と外側の点は、差が見やすいように自動で変わります。</p>
     </div>
     <h2>3年後の戦力図</h2>${outlookCard(w)}
     <h2>年齢と総合</h2>
@@ -113,7 +112,6 @@ export function renderAnalysis(el: HTMLElement): void {
       ${scatter(list, all)}
       <div class="sc-legend">${KINDS.map((k) => `<span class="${k.cls}"><i>${k.mark}</i>${k.label}</span>`).join('')}</div>
       ${detail(w)}
-      <p class="muted small">横が年齢、縦が総合です。右下に多いポジションは、若返りが必要です。</p>
     </div>`;
   const on = (sel: string, fn: (b: HTMLElement) => void) => el.querySelectorAll<HTMLElement>(sel).forEach((b) => b.addEventListener('click', () => { fn(b); app.refresh(); }));
   on('[data-lv]', (b) => { level = b.dataset.lv as Level; });

@@ -49,8 +49,7 @@ export function allstarCard(w: World): string {
     <b class="small">自球団の出場選手（${mine.length}人）</b>
     ${mine.map((x) => `<div class="prow">${faceOf(x.p)}<div class="grow"><b>${playerLink(x.p)}</b> <span class="muted small">${posShort(x.p)}</span><div class="small">${starsOf(x.p)}　${x.how === '投票' ? `ファン投票 ${x.votes!.toLocaleString()}票` : x.how === '推薦' ? '成績による推薦' : '球団の推薦'}</div></div></div>`).join('') || '<p class="muted small">今年は選ばれませんでした。</p>'}
     ${!a.games && club ? `<label class="pk-field"><span>球団の推薦</span><select id="as-nominee">${nominees(w).map((p) => `<option value="${p.id}" ${p.id === club.p.id ? 'selected' : ''}>${fullName(p)}（${posShort(p)}）</option>`).join('')}</select></label>
-      <p class="muted small">1人だけ、あなたが選べます。選ばれた選手は人気と愛着が上がりますが、疲れが少したまります。成績には数えません。</p>` : ''}
-    <p class="muted small">ファン投票か成績で選ばれた選手は、他球団の選手と交流し、成長のきっかけをつかむことがあります。3年の間、一緒に出た選手との移籍の交渉もまとまりやすくなります（球団推薦の選手は含みません）。</p>
+      ` : ''}
     <details id="as-all" ${open ? 'open' : ''}><summary class="small">すべての出場選手</summary>${roster(w, 0)}${roster(w, 1)}</details>
     <button class="sub" id="as-close" style="width:100%;margin-top:8px">確認したので、このカードを消す</button>`, { open: !!a.games, note, cls: 'as-card' });
 }
@@ -87,5 +86,5 @@ export function rivalSection(w: World): string {
       <div class="rv-bar" role="img" aria-label="因縁の強さ ${r.heat}"><i style="width:${r.heat}%"></i><em style="left:${RIVAL_LEVELS[0]}%"></em><em style="left:${RIVAL_LEVELS[1]}%"></em></div>
       ${r.causes.slice(0, 2).map((c) => `<div class="small muted">${Number(c.date.slice(0, 4))}年 ${esc(c.text)}</div>`).join('')}</div>`;
   }).join('') || '<p class="muted small">まだいません。</p>'}
-    <p class="muted small">優勝争い、終盤の大逆転、サヨナラ、FAでの移籍、ポストシーズンでの対戦で強まり、年が替わると薄れます。因縁の対戦は観客が増え、勝てばファンが大きく増え、負けると大きく減ります。</p></div>`;
+    </div>`;
 }

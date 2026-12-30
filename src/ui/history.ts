@@ -54,7 +54,7 @@ function recordView(w: World): string {
     <div class="row" style="margin-bottom:8px"><label>部門 <select id="hs-kind">${RECORD_KINDS.map((x) => `<option value="${x.key}" ${x.key === kind ? 'selected' : ''}>${x.label}</option>`).join('')}</select></label></div>
     <div class="card">${list.length ? `<table class="box"><tr><th></th><th class="tl">選手</th><th>${k.label}</th>${span === 'season' ? '<th>年度</th>' : ''}</tr>${list.map((e, i) => `<tr class="${scope === 'all' && e.t === w.userTeamId ? 'mine' : ''}"><td>${i + 1}</td><td class="tl">${scope === 'all' ? `${chip(w, e.t)} ` : ''}${link(e.id) ? `<span class="pl-link" role="button" tabindex="0" data-player="${e.id}">${esc(e.name)}</span>` : esc(e.name)}</td><td><b>${val(e.v)}</b></td>${span === 'season' ? `<td>${e.y}</td>` : ''}</tr>`).join('')}</table>`
       : `<p class="muted">${span === 'season' ? '年度を締めると、ここに残ります。' : k.rate ? `通算${k.kind === 'bat' ? '3,000打席' : '1,000投球回'}以上の選手がまだいません。` : 'まだ記録がありません。'}</p>`}
-      <p class="muted small">${span === 'season' ? `${book.from}年からの記録です。` : scope === 'club' ? '自球団にいた年の成績だけを数えます。' : `${book.from}年より前の分は、能力と年数から推定した数字を含みます。`}${k.rate && span === 'career' ? '通算3,000打席・1,000投球回以上が対象です。' : ''}</p></div>
+      </div>
     ${scope === 'club' ? `<h2>1試合の球団記録</h2><div class="card"><table class="box">${GAME_RECORDS.map(([key, label, unit]) => { const g = book.game[key]; return `<tr><td class="tl small">${label}</td><td>${g ? `<b>${g.v}</b>${unit}` : '-'}</td><td class="tl small">${g ? `${esc(g.name)} ${g.date.slice(0, 4)}/${dateLabel(g.date)} 対${esc(w.teams.find((t) => t.id === g.opp)?.shortName ?? '')}` : ''}</td></tr>`; }).join('')}</table></div>` : ''}`;
 }
 

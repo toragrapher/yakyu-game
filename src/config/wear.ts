@@ -25,11 +25,6 @@ export const WEAR_START = { overall: 55, age: 22, perAge: 2, max: 30 } as const;
 export type UseKey = 'fixed' | 'normal' | 'rest';
 export const USES: readonly UseKey[] = ['fixed', 'normal', 'rest'];
 export const USE_NAME: Record<UseKey, string> = { fixed: 'メンバー固定', normal: '標準', rest: '休養を多めに' };
-export const USE_NOTE: Record<UseKey, string> = {
-  fixed: '疲れていても、いつもの顔ぶれで戦います。疲労と勤続疲労がたまりやすくなります。',
-  normal: '自動のスタメンでは、疲れのたまった野手だけを休ませます。',
-  rest: '疲れがたまる前に、主力を順番に休ませて控えを使います。中継ぎも続けて投げさせません。手で決めた打順でも、休む選手の枠だけを控えで埋め、次の試合で元に戻します。',
-};
 /** 休養を多めに：この疲労から、1試合にこの人数まで休ませる。中継ぎは、この疲労より上なら投げさせない */
 export const USE_REST = { at: 8, perGame: 3, reliever: 25 } as const;
 /** メンバー固定：中継ぎは、この疲労まで投げさせる */

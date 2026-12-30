@@ -42,4 +42,3 @@ export const candidateAbilities = (w: World, d: DraftState, p: Player): string =
 
 /** わかった回数（5回でほぼ全部わかる） */
 const seenDots = (n: number) => `<i class="sn-dots" title="視察で${n}回わかった">${'●'.repeat(Math.min(5, n))}</i>`;
-export const SEEN_NOTE = '<span class="sn-dots">●</span>は、視察でその能力がわかった回数です。多いほど幅が狭く、正確です。';

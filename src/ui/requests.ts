@@ -26,7 +26,7 @@ export function requestCards(w: World): string {
         <div class="rq-title">${REQUEST_TITLE[r.kind]}</div><p class="small">「${esc(r.words)}」</p></div></div>
       <p class="small">約束する場合の中身：<b>${promiseText(w, r, due)}</b></p>
       ${answersOf(r).map((a, i) => `<button class="${i ? 'sub' : ''}" data-rq="${r.id}" data-rq-a="${a.key}" style="width:100%;margin-top:6px">${a.label}</button>`).join('')}
-      <p class="muted small">約束を守ると愛着が上がり、破ると大きく下がって、ほかの選手との交渉にも響きます。${dateLabel(addDays(r.date, REQUEST_EXPIRE))}までに返事がないと、愛着が下がります。</p></div>`;
+      <p class="muted small">${dateLabel(addDays(r.date, REQUEST_EXPIRE))}までに返事</p></div>`;
   }).join('');
   const list = kept.length ? `<h2>選手との約束</h2><div class="card">${kept.map((r) => { const p = pById(w, r.playerId); return `<div class="rq-row"><b>${p ? playerLink(p) : esc(r.name)}</b><div class="small">${promiseText(w, r)}</div>${promiseProgress(w, r) ? `<div class="small rq-now">今：${promiseProgress(w, r)}</div>` : ''}</div>`; }).join('')}</div>` : '';
   const last = lastHomeDate(w);
@@ -34,7 +34,7 @@ export function requestCards(w: World): string {
     const on = farewellPlayers(w).includes(p);
     return `<div class="face-row rq-row">${faceOf(p, 64)}<div class="grow"><b>${playerLink(p)}</b> <span class="muted small">${p.age}歳</span><div class="small">${careerLine(w, p)}</div>
       ${p.retiring!.held ? '<div class="small rq-now">引退試合を行いました</div>' : `<label class="small"><input type="checkbox" data-bye="${p.id}" ${on ? 'checked' : ''}> ${last ? dateLabel(last) : ''}のホームゲームを引退試合にする</label>`}</div></div>`;
-  }).join('')}${leaving.some((p) => !p.retiring!.held) ? '<p class="muted small">引退試合には大勢の観客が集まり、ファンと、残る選手の愛着が上がります。</p>' : ''}</div>` : '';
+  }).join('')}</div>` : '';
   return `${open.length ? '<h2>選手からの相談</h2>' : ''}${said}${cards}${list}${bye}`;
 }
 

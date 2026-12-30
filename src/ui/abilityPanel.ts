@@ -46,8 +46,7 @@ export function abilityPanel(w: World, p: Player): string {
   return `<div class="ab-panel" data-ab='${JSON.stringify({ x: xs.map((v) => v / W), l: t.labels, v: rows.map((r) => r.values) })}'>
     <div class="ab-head small"><span data-ab-when>今</span><span class="muted">${t.labels[0]}から</span></div>
     <div class="ab-rows">${rows.map(row).join('')}</div>
-    <div class="ab-row ab-axis small muted"><span></span><span></span><div><span>${t.labels[0]}</span><span>今</span></div><span></span></div>
-    <p class="muted small">縦の目盛りは${lo}〜${hi}で、どの能力も同じです。グラフをなぞると、その時期の数字が出ます。${t.labels.length <= 2 ? '毎年の開幕と、シーズン中は月ごとに記録されていきます。' : ''}</p>${table}</div>`;
+    <div class="ab-row ab-axis small muted"><span></span><span></span><div><span>${t.labels[0]}</span><span>今</span></div><span></span></div>${table}</div>`;
 }
 
 /** グラフをなぞると、いちばん近い時期の数字を出す。離すと今に戻す */
@@ -96,8 +95,8 @@ export function fitPanel(p: Player, mine: boolean): string {
   const down = (d: number) => (d ? `−${Math.round(d)}` : '');
   if (p.pitch) {
     return `<h2>役割の適性</h2><div class="card"><div class="fit-grid three">${ROLES.map((r) => cell(ROLE_LABEL[r], roleFit(p, r), p.role === r, roleDrop(p, r) ? `能力${down(roleDrop(p, r))}` : 'そのまま')).join('')}</div>
-      <p class="muted small">本職でない役割で投げると、その試合だけ速球・制球・変化球が下がります（○は少し、△と×は大きく）。先発に向くかは体力、中継ぎと抑えに向くかは速球か変化球の高さで決まります。</p></div>`;
+      </div>`;
   }
   return `<h2>ポジション適性</h2><div class="card"><div class="fit-grid">${FIELD.map((f) => cell(POS_LABEL[f], fitAt(p, f), p.mainPos === f, `守${Math.round(defenseAt(p, f))}${posDrop(p, f) ? `<br>打走${down(posDrop(p, f))}` : ''}`)).join('')}</div>
-    <p class="muted small">${mine ? '「守」は、その位置での守備の数字です。' : ''}△と×の位置で出ると、その試合だけ、守備のほかに巧打・長打・走塁も下がります。指名打者なら下がりません。</p></div>`;
+    </div>`;
 }

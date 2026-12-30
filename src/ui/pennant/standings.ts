@@ -40,16 +40,16 @@ function formatCard(w: World): string {
   const n = w.config.teamCounts;
   return `<h2>来年のポストシーズンの方式</h2><div class="card">
     <div class="seg"><button class="${wild ? '' : 'on'}" data-psf="ladder">上位から順に進出</button><button class="${wild ? 'on' : ''}" data-psf="wild">地区制＋WC</button></div>
-    ${wild ? `<p class="small"><b>${LEAGUE_NAMES[0]}</b>：${slotsText(n[0])}<br><b>${LEAGUE_NAMES[1]}</b>：${slotsText(n[1])}</p><p class="muted small">地区は本拠地の場所で分け、同じ地区の相手との試合が多くなります。収入やオーナーの目標は、これまでどおりリーグ全体の順位で決まります。</p>`
+    ${wild ? `<p class="small"><b>${LEAGUE_NAMES[0]}</b>：${slotsText(n[0])}<br><b>${LEAGUE_NAMES[1]}</b>：${slotsText(n[1])}</p>`
       : `<p class="small">各リーグ上位${w.config.postseason.teams[0]}・${w.config.postseason.teams[1]}球団が進出し、下位から順に勝ち上がります${w.config.postseason.advantage ? '（1位に1勝のアドバンテージ）' : ''}。</p>`}
-    <p class="muted small">次の開幕から変わります。変えられるのは、オフの間だけです。</p></div>`;
+    </div>`;
 }
 
 /** 来年の試合数を変える欄（年度を締めた後、開幕までの間だけ） */
 function gamesCard(w: World): string {
   if (!w.offseason || w.offseason.firstYear) return '';
   return `<h2>来年の試合数</h2><div class="card" id="st-games">${gamesFields(w.config, w.season.year + 1)}
-    <p class="muted small">次の開幕から変わります。変えられるのは、オフの間だけです。試合が少ない年ほど、1試合に客が集まり、選手は少ない出場でも伸びます。</p></div>`;
+    </div>`;
 }
 
 export function renderStandings(el: HTMLElement): void {

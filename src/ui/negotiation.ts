@@ -4,7 +4,7 @@ import { DEADLINE_NOTICE, OFF_CALENDAR } from '../config/calendar';
 import { MAX_TRIES } from '../config/negotiation';
 import { daysToDeadline } from '../core/foreign';
 import { autoBonus, outlook, priorityText, sendOffer, talkOf, target, waitingTalks, wishView, withdrawOffer } from '../core/negotiation';
-import { TRUST_RANK, WARY_SALARY } from '../config/newClub';
+import { WARY_SALARY } from '../config/newClub';
 import { wariness } from '../core/newClub';
 import { passWeek } from '../core/offseason/offseason';
 import { phaseTo } from '../core/calendar';
@@ -59,7 +59,7 @@ export const clearDraft = (id: number) => drafts.delete(id);
 export function waryNote(w: World): string {
   const k = wariness(w);
   if (k <= 0) return '';
-  return `<div class="card small"><b>新しい球団への不安</b><p>できたばかりの球団なので、選手の希望額が約${Math.round(WARY_SALARY * k * 100)}%高く、同じ条件でも断られやすくなっています。年数がたつほど和らぎ、${TRUST_RANK}位以内に入ると早くなくなります。</p></div>`;
+  return `<div class="card small"><b>新しい球団への不安</b>　希望額 約+${Math.round(WARY_SALARY * k * 100)}%</div>`;
 }
 
 /** 相手の希望（スカウトとデータ分析室の力で、わかることが増える） */
@@ -82,7 +82,7 @@ export function termsInputs(w: World, id: number, withSalary = true): string {
   const d = draftOf(w, id);
   const free = target(w, id)?.kind === 'free';
   const kind = free ? `<label>契約 <select data-ng-i="${id}"><option value="" ${d.ikusei ? '' : 'selected'}>支配下</option><option value="1" ${d.ikusei ? 'selected' : ''}>育成</option></select></label>` : '';
-  if (d.ikusei) return `<div class="ng-in">${kind}<span class="small">年俸${moneyLabel(MIN_SALARY_IKUSEI)}。受けるかどうかは、選手しだいです。</span></div>`;
+  if (d.ikusei) return `<div class="ng-in">${kind}<span class="small">年俸${moneyLabel(MIN_SALARY_IKUSEI)}</span></div>`;
   return `<div class="ng-in">${kind}
     ${withSalary ? `<div class="ng-pay"><span>年俸</span>${moneyStepper(`data-ng-s="${id}"`, d.salary, minTerm(w, id), FOREIGN_MAX_SALARY * 2)}</div>` : ''}
     <label>年数 <select data-ng-y="${id}">${Array.from({ length: DEAL_MAX_YEARS }, (_, i) => `<option value="${i + 1}" ${d.years === i + 1 ? 'selected' : ''}>${i + 1}年</option>`).join('')}</select></label>
@@ -125,8 +125,7 @@ export function talkHtml(w: World, id: number, closed: boolean): string {
   if (closed) return wishHtml(w, id) + said;
   if (openId !== id) return `${wishHtml(w, id)}${said}<button data-ng-open="${id}">${t ? '条件を出し直す' : '交渉する'}</button>`;
   return `${wishHtml(w, id)}${said}<div class="ng-box">${termsInputs(w, id)}${outlookHtml(w, id)}
-    <div class="row"><button data-ng-send="${id}">この条件を出す</button><button class="sub" data-ng-close="1">閉じる</button></div>
-    <div class="muted small">回答まで5〜9日かかります。待っている間、この条件の分は使える資金から引かれます。</div></div>`;
+    <div class="row"><button data-ng-send="${id}">この条件を出す</button><button class="sub" data-ng-close="1">閉じる</button></div></div>`;
 }
 
 /** 入力欄の動き（契約更改の引き留めでも使う） */

@@ -17,7 +17,7 @@ export function promoteBox(w: World, p: Player): string {
   if (p.contract !== 'ikusei' || p.teamId !== w.userTeamId) return '';
   const why = promoteProblem(w, p);
   return `<div class="pm-box small"><b>育成選手</b>　支配下 ${rosterOf(w, w.userTeamId).length}/${ROSTER_LIMIT}人${ikuseiLine(w, p)}
-    ${why ? `<div class="muted">${why}</div>` : `<div class="muted">支配下に上げると、一軍に登録できるようになります。${w.offseason ? '' : 'シーズン中に上げられるのは7月31日までです。'}</div><button data-pm="${p.id}" style="width:100%;margin-top:6px">支配下に上げる</button>`}</div>`;
+    ${why ? `<div class="muted">${why}</div>` : `<button data-pm="${p.id}" style="width:100%;margin-top:6px">支配下に上げる</button>`}</div>`;
 }
 /** ボタンの動き。上げられたら done を呼ぶ */
 export function bindPromote(el: HTMLElement, w: World, done: () => void): void {

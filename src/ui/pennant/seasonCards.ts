@@ -1,7 +1,7 @@
 // メインに出す、オーナーの目標・順位予想・月間MVP・止まる設定
 import { MONTHLY_DAYS, PREDICT_DAYS, STOPS, type StopKey } from '../../config/owner';
 import { LEAGUE_NAMES } from '../../config/league';
-import { allBonus, goalBonus, goalProgress, trustWord } from '../../core/owner';
+import { goalBonus, goalProgress, trustWord } from '../../core/owner';
 import { checkPredictions, predictedRank } from '../../core/predict';
 import { daysBetween } from '../../core/season/dates';
 import { currentDate } from '../../core/season/advance';
@@ -42,7 +42,7 @@ export function ownerCard(w: World): string {
     const p = goalProgress(w, w.userTeamId, g);
     return `<div class="ow-goal ${p.ok ? 'ok' : ''}"><span class="ow-mark">${p.ok ? '○' : '・'}</span><div class="grow"><b>${goalText(w, g)}</b><div class="small muted">今 ${nowText(g, p.now)}　達成すると ＋${moneyLabel(goalBonus(g, o.trust))}</div></div></div>`;
   }).join('')}
-    <p class="muted small">年度を締めるときに判定し、達成した分は翌年の予算に足されます。全部達成すると、さらに＋${moneyLabel(allBonus(o.trust))}。信頼が高いほど、金額が上がります。${o.goals.some((g) => g.kind === 'youth') ? '若手の経験は、一軍で200打席、先発60回、または救援25登板からです。' : ''}${o.goals.some((g) => g.kind === 'profit') ? '残高は、年俸と費用を払い、スポンサー収益を受け取った後の額で見ます。' : ''}</p>${trustBar(o.trust)}`, { note: `${done}/${o.goals.length} 達成中` });
+    ${trustBar(o.trust)}`, { note: `${done}/${o.goals.length} 達成中` });
 }
 
 /** 年度を締めた後の、目標の結果 */

@@ -12,7 +12,6 @@ export function supportCard(w: World, showWhy = false): string {
   if (why != null) return showWhy && why ? `<div class="card small"><b>オーナーの緊急支援</b><p class="muted">${esc(why)}</p></div>` : '';
   return `<div class="card sup-card"><b>資金が足りません</b>
     <p class="small">オーナーに緊急支援を頼めます。今の信頼で受けられる額は <b>${moneyLabel(supportAmount(w.owner!.trust))}</b> です。</p>
-    <p class="small sup-note">支援を受けると、オーナーの信頼が大きく下がります。頼めるのは1年に1回までです。</p>
     <button data-support="1" style="width:100%">緊急支援を頼む</button></div>`;
 }
 

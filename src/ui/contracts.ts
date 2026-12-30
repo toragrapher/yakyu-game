@@ -1,6 +1,5 @@
 // 補強画面の「契約更改」と「お金」のタブ
 import { faceOf } from './face';
-import { CONTRACT } from '../config/contract';
 import { ROSTER_LIMIT } from '../config/league';
 import { annualCosts, availableFunds, expectedIncome, OFF_SEASON, BEFORE_OPENING, payroll, remainingPayroll } from '../core/finance';
 import { dealLabel, dealLeft } from '../core/deal';
@@ -9,9 +8,9 @@ import { fullName, POS_LABEL, ROLE_LABEL } from '../core/labels';
 import { minOffer, usage } from '../core/offseason/contract';
 import { bindMarketPhase, renderMarketPhase } from './fa';
 import { faNext } from '../core/multiYear';
-import { bindYears, extraTerms, faRuleNote, faSoonMark, talkTraits, yearsBox } from './multiYear';
+import { bindYears, extraTerms, faSoonMark, talkTraits, yearsBox } from './multiYear';
 import { adviseChance, adviseRetire, bulkAmount, bulkOffer, bulkTargets, canAdvise, letDeclareFa, finishContracts, finishRoster, ikuseiChance, makeOffer, offerIkusei, releaseCost, releasePlayer, userRosterCount } from '../core/offseason/offseason';
-import { FAN_PENALTY, SEATS, type SeatKey } from '../config/gate';
+import { SEATS, type SeatKey } from '../config/gate';
 import { canChangePrices, defaultPrices, fansOf } from '../core/gate';
 import { ownSort, then, type Cmp } from '../core/playerSort';
 import { potentialOverall } from '../core/ratings';
@@ -22,7 +21,7 @@ import type { Player } from '../core/types';
 import { openAsks } from '../core/overseas';
 import { app } from './app';
 import { abroadCards, bindAbroad } from './overseas';
-import { autumnCard, autumnSkipOk, bindAutumn, showAutumn } from './autumn';
+import { autumnSkipOk, showAutumn } from './autumn';
 import { abilityLine, esc, rankBadge } from './common';
 import { openingShortfall } from '../core/tryout';
 import { BULK_CUTS } from '../config/freeAgents';
@@ -57,7 +56,7 @@ function offerNote(c: ContractTalk, v: number): string {
 /** FA権を持ち、このあとFA交渉へ進む選手 */
 function goersCard(w: World, list: { c: ContractTalk; p: Player }[]): string {
   if (!list.length) return '';
-  return fold('goers', 'FA交渉へ進む選手', `<p class="small">FA権を持つ選手は、11月15日からのFA交渉で、ほかの球団とも交渉します。残ってほしい選手には、そこで条件を出してください。条件を出さず、どの球団も手を挙げなければ、自由契約になります。</p>
+  return fold('goers', 'FA交渉へ進む選手', `
     ${list.map(({ c, p }) => `<div class="prow" style="flex-wrap:wrap">${faceOf(p)}<div class="grow"><b>${esc(fullName(p))}</b> <span class="muted small">${posOf(p)} ${p.age}歳</span>${c.status === 'left' ? ` <span class="fa-mark">FA権・${w.offseason!.faInfo?.[p.id]?.rank ?? ''}</span>` : c.status === 'retired' ? ' <span class="muted">引退（コーチの候補に入りました）</span>' : ' <span class="lose">自由契約</span>'}
       <div class="abil">${abilityLine(p)}</div><div class="small muted">${seasonLine(w, p)}</div><div class="small">今 ${moneyLabel(c.current)}　希望 <b>${moneyLabel(c.wish)}</b></div></div>
       ${c.status === 'left' ? `<div class="ct-acts">${canAdvise(w, p) ? `<button class="sub" data-advise="${p.id}">引退を勧める（${chanceWord(adviseChance(w, p))}）</button>` : ''}<button class="sub" data-release="${p.id}">自由契約</button></div>` : ''}</div>`).join('')}`, { open: true, note: `${list.filter((x) => x.c.status === 'left').length}人` });
@@ -68,12 +67,10 @@ function bulkCard(w: World): string {
   const list = bulkTargets(w, bulkFa);
   const now = list.reduce((s, c) => s + c.current, 0);
   const next = list.reduce((s, c) => s + bulkAmount(c, bulkCut), 0);
-  const out = Object.values(w.offseason!.contracts).filter((c) => c.status === 'pending').length - list.length;
   return `<div class="card mk-bulk"><b>まとめて提示</b>
     <div class="row" style="margin-top:6px"><label class="small">年俸 <select id="ct-cut">${BULK_CUTS.map((c) => `<option value="${c}" ${c === bulkCut ? 'selected' : ''}>${c ? `希望額から−${Math.round(c * 100)}%` : '希望額どおり'}</option>`).join('')}</select></label>
       <label class="small"><input type="checkbox" id="ct-fa" ${bulkFa ? 'checked' : ''}> FA権を持つ選手も含める</label></div>
     <p class="small">対象 <b>${list.length}人</b>　年俸の合計 ${moneyLabel(now)} → <b>${moneyLabel(next)}</b></p>
-    <p class="muted small">減額の限度より下には下げません。${out ? `FA権を持つ選手や、あと1回断られると退団する選手（${out}人）は外しています。` : ''}</p>
     <button id="ct-all" style="width:100%" ${list.length ? '' : 'disabled'}>${list.length}人にまとめて提示する</button></div>`;
 }
 
@@ -128,7 +125,6 @@ function gateSection(w: World): string {
     `, { cls: 'small' })}
     <h2 id="ot-ticket">チケットの値段</h2>
     <div class="card small">
-      <p class="muted">値段を変えられるのは<b>年に1回、シーズンが始まる前だけ</b>です。値上げすると売上は増えますが、ライト層が来なくなり、数年後のコア層とグッズ収入が減ることがあります。</p>
       <table class="box"><tr><th class="tl">席種</th><th>値段（円）</th></tr>
       ${SEATS.map((x) => `<tr><td class="tl">${x.name}</td><td>${editable ? `${moneyInput(`data-price="${x.key}"`, prices[x.key], '6.5em')}` : `${prices[x.key].toLocaleString()}`}</td></tr>`).join('')}</table>
       ${editable ? '<button id="price-save" style="margin-top:6px">この値段に決める</button>' : '<p class="muted">シーズン中なので変えられません。</p>'}
@@ -147,7 +143,7 @@ function monthSection(w: World): string {
   return fold('months', `${w.season.year}年 月ごとの収支`, `<table class="box">
     <tr><th class="tl">月</th><th>試合</th><th>年俸</th><th>そのほか</th><th>合計</th></tr>
     ${ms.map((x) => row(name(x.m), x)).join('')}${row('計', total)}</table>
-    <p class="muted small">年俸は「何月分」の月に入れています。</p>`, { note: `計 ${signed(total.game + total.salary + total.other)}` });
+    `, { note: `計 ${signed(total.game + total.salary + total.other)}` });
 }
 
 let allGames = false;
@@ -161,7 +157,6 @@ function gameMoneySection(w: World): string {
     <tr><th class="tl">試合</th><th>入場料</th><th>グッズ</th><th>運営</th><th>損益</th></tr>
     ${shown.map((g) => `<tr><td class="tl">${Number(g.date.slice(5, 7))}/${Number(g.date.slice(8))} <span class="muted small">${g.home ? '本' : 'ビ'}${g.post ? '・PS' : ''}</span> ${esc(w.teams.find((t) => t.id === g.opponentId)?.shortName ?? '')}</td>
       <td>${g.home ? moneyShort(g.ticket) : '-'}</td><td>${moneyShort(g.goods)}</td><td>${g.home ? `−${moneyShort(g.cost)}` : '-'}</td><td><b>${signed(g.ticket + g.goods - g.cost)}</b></td></tr>`).join('')}</table>
-    <p class="muted small">本＝ホーム、ビ＝ビジター（応援に来たファンのグッズ収入だけ）、PS＝ポストシーズン。グッズはホームでは飲食を含みます。イベント試合の費用は、運営に入れています。</p>
     ${list.length > 10 ? `<button class="sub" id="gm-all" style="width:100%">${allGames ? '最近の10試合だけ見る' : `すべて見る（${list.length}試合）`}</button>` : ''}`, { note: `直近 ${signed(last.ticket + last.goods - last.cost)}` });
 }
 
@@ -179,7 +174,6 @@ export function renderMoneyTab(w: World): string {
         ${annualCosts(w).map((x) => `<tr><td class="tl">${x.label}</td><td class="lose">−${moneyLabel(x.amount)}</td></tr>`).join('')}
       </table>
       <div class="row" style="justify-content:space-between;margin-top:6px"><span>使える資金</span><b class="${availableFunds(w) < 0 ? 'lose' : ''}">${moneyLabel(availableFunds(w))}</b></div>
-      <p class="muted small">使える資金は、残高に見込みの収入を足し、これから払う年俸と費用を引いた額です（残高は超えません）。見込みの収入は、残りの試合の収支を控えめに見た額と、放映権・スポンサーなどの収入です（内訳は「営業」）。<b>選手の年俸は4〜10月分の7回に分けて</b>、その月の末日に払います（4月分は4月30日）。コーチ・スカウトの年俸と、球場・施設の費用は年度を締めるときに、契約金・工事費・キャンプの費用はそのときに払います。</p>
     </div>
     ${monthSection(w)}
     ${gameMoneySection(w)}
@@ -223,12 +217,9 @@ export function renderContractTab(w: World): string {
       <div class="card">
         <p><b>契約更改</b>　残り${pending.length}人 / ${rows.filter((x) => x.c.status !== 'option').length}人</p>
         <p class="small">使える資金：<b>${moneyLabel(funds)}</b></p>
-        <p class="muted small">一軍の出番が少ない選手は、大きな昇給を求めず、提示も受けやすくなります。希望額より低い提示は断られることがあります。<b>交渉力</b>は、プロの年数と主力だった年の数で決まり、強い選手ほど高く求め、安い提示を受けません。断られるたびに愛着が下がり、<b>${CONTRACT.maxRefusals}回断られると退団</b>（自由契約）します。減額は1億円以下で25%、1億円超で40%までです。</p>
-        <p class="muted small">${faRuleNote(w)}</p>
-        <p class="muted small">どの並べ方でも、まだ決まっていない選手が上に出ます。</p>
         <button id="ct-done" style="width:100%" ${pending.length || openAsks(w).length ? 'disabled' : ''}>契約更改を終える</button>
       </div>
-      ${abroadCards(w)}${supportCard(w)}${autumnCard(w)}${pending.length ? bulkCard(w) : ''}
+      ${abroadCards(w)}${supportCard(w)}${pending.length ? bulkCard(w) : ''}
       ${goersCard(w, goers)}
       ${order.html}<div class="card">${order.sort(rows).map(({ c, p }) => {
         const live = c.status === 'pending' || c.status === 'option';
@@ -245,7 +236,7 @@ export function renderContractTab(w: World): string {
             <button class="sub" data-adj="${p.id}" data-rate="-0.1">-10%</button>
             <button class="sub" data-adj="${p.id}" data-rate="0">希望額</button>
             <button data-send="${p.id}">${c.status === 'option' ? '延長を提案' : '提示'}</button>${off.faInfo?.[p.id] ? `<button class="sub" data-fa-let="${p.id}">宣言を認める</button>` : ''}
-          </div>${p.deal || c.status === 'option' ? '' : `<div class="row ct-sub">${p.contract === 'roster' && !p.foreign && !off.faInfo?.[p.id] ? `<button class="sub" data-ikusei="${p.id}">育成契約を提示（受ける見込み：${chanceWord(ikuseiChance(w, p))}）</button>` : ''}<button class="sub" data-release="${p.id}">自由契約</button></div>`}${canAdvise(w, p) ? `<div class="row ct-sub"><button class="sub" data-advise="${p.id}">引退を勧める（受ける見込み：${chanceWord(adviseChance(w, p))}）</button></div>` : ''}${off.faInfo?.[p.id] ? `<div style="width:100%">${wishHtml(w, p.id)}<div class="ng-box">${termsInputs(w, p.id, false)}${outlookHtml(w, p.id, val)}<div class="muted small">FA権を持つ選手は、複数年や一軍確約を付けると残りやすくなります。</div></div></div>` : p.foreign ? '' : yearsBox(w, p, c)}` : ''}
+          </div>${p.deal || c.status === 'option' ? '' : `<div class="row ct-sub">${p.contract === 'roster' && !p.foreign && !off.faInfo?.[p.id] ? `<button class="sub" data-ikusei="${p.id}">育成契約を提示（受ける見込み：${chanceWord(ikuseiChance(w, p))}）</button>` : ''}<button class="sub" data-release="${p.id}">自由契約</button></div>`}${canAdvise(w, p) ? `<div class="row ct-sub"><button class="sub" data-advise="${p.id}">引退を勧める（受ける見込み：${chanceWord(adviseChance(w, p))}）</button></div>` : ''}${off.faInfo?.[p.id] ? `<div style="width:100%">${wishHtml(w, p.id)}<div class="ng-box">${termsInputs(w, p.id, false)}${outlookHtml(w, p.id, val)}</div></div>` : p.foreign ? '' : yearsBox(w, p, c)}` : ''}
         </div>`;
       }).join('')}</div>`;
   }
@@ -270,8 +261,6 @@ export function renderContractTab(w: World): string {
     return `${offBar(w)}${deadlineNotice(w)}
       <div class="card">
         <p><b>戦力の整理</b>　支配下 <b class="${cnt.roster > ROSTER_LIMIT ? 'lose' : ''}">${cnt.roster}</b>/${ROSTER_LIMIT}人・育成 ${cnt.ikusei}人</p>
-        <p class="muted small">支配下を${ROSTER_LIMIT}人以内にし、開幕に必要な人数がそろうと、次（キャンプ）へ進めます。自由契約にした選手は退団します。</p>
-        <p class="muted small">選手の扱いにファンは敏感です。1年に${FAN_PENALTY.freeReleases}人を超える自由契約、在籍の長い選手や愛着の強い選手の自由契約、若手の育成落ちは、コア層のファンが離れる原因になります。</p>
         ${reputationNote(w)}
         ${w.offseason?.fanLoss?.length ? `<p class="small lose">離れたコア層：${w.offseason.fanLoss.reduce((s2, x) => s2 + x.lost, 0).toLocaleString()}人</p>` : ''}
         <button id="rs-done" ${cnt.roster > ROSTER_LIMIT ? 'disabled' : ''}>戦力の整理を終える</button>
@@ -287,7 +276,6 @@ export function renderContractTab(w: World): string {
 export function bindContractTab(el: HTMLElement, w: World): void {
   if (w.offseason?.phase === 'active') return bindMarketPhase(el, w);
   bindSupport(el, w);
-  bindAutumn(el, w);
   bindAbroad(el, w);
   const on = (sel: string, ev: string, fn: (x: HTMLElement) => void) => el.querySelectorAll<HTMLElement>(sel).forEach((x) => x.addEventListener(ev, () => fn(x)));
   bindMoneyInputs(el);

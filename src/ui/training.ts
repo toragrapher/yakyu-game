@@ -10,6 +10,7 @@ import { styleName } from '../core/tactics';
 import { ABILITY_NAME, canChangeCoach, coachCost, fireCoach, hireCoach, isFocus, toggleFocus } from '../core/training';
 import type { Player } from '../core/types';
 import { app } from './app';
+import { autumnCard, bindAutumn } from './autumn';
 import { abilityItems, sorter } from './sortBar';
 import { abilityLine, esc, posShort, rankBadge } from './common';
 import { moneyLabel } from './money';
@@ -34,7 +35,7 @@ export function renderTrainingTab(w: World): string {
     const pool = (club.coachPool ?? []).filter((x) => x.kind === d.kind).sort((a, b) => b.skill - a.skill);
     const open = openKind === d.kind;
     return `<div class="card">
-      <div class="row" style="justify-content:space-between"><b class="co-kind">${d.name}</b><span class="muted small">${d.note}</span></div>
+      <div class="row" style="justify-content:space-between"><b class="co-kind">${d.name}</b></div>
       <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap"><div>${c ? coachLine(c, w) : '<span class="lose">空いています</span>'}</div>
         ${change ? `<button class="sub" data-co-open="${d.kind}" style="flex:none;white-space:nowrap">${open ? '閉じる' : '替える'}</button>` : ''}</div>
       ${open && change ? `<div class="co-pool">${pool.map((x) => `<div class="prow"><div class="grow">${coachLine(x, w)}</div><button data-co-hire="${x.id}">雇う</button></div>`).join('') || '<p class="muted small">候補がいません</p>'}
@@ -61,13 +62,13 @@ export function renderTrainingTab(w: World): string {
     : '<p class="muted">シーズン中、月が替わるたびに、総合か能力のランクが上がった選手をここに出します。</p>';
 
   return `<div class="card">
-      <p class="small">コーチの<b>育成力</b>が高いほど、担当する能力が伸びやすくなります。得意な分野は、さらに伸びます。<b>ヘッドコーチ</b>は選手を伸ばす代わりに、得意な方針と「ロッカー」→「方針」の采配が合うと、試合で選手の力を引き出します。コーチを替えられるのは<b>ストーブリーグの間だけ</b>です。</p>
       <div class="row small" style="justify-content:space-between"><span>コーチの年俸の合計</span><b>年${moneyLabel(coachCost(w))}</b></div>
       ${change ? `<div class="row small" style="justify-content:space-between"><span>使える資金</span><b>${moneyLabel(availableFunds(w))}</b></div>` : ''}
     </div>
     <h2>コーチ</h2>${coaches}
+    ${autumnCard(w)}
     <h2>強化指定選手（${chosen.length}/${FOCUS_PLAYERS}人）</h2>
-    <div class="card"><p class="muted small">指定した選手は、月ごとの伸びも年度末の伸びも大きくなります。長く指定しているほど、年度末の効果が上がります。</p>
+    <div class="card">
       ${chosen.map((p) => row(p, true)).join('') || '<p class="muted small">まだいません</p>'}</div>
     ${chosen.length < FOCUS_PLAYERS ? `<div class="teamtabs" style="margin-bottom:8px"><button class="${focusFilter === 'P' ? '' : 'sub'}" data-ff="P">投手</button><button class="${focusFilter === 'F' ? '' : 'sub'}" data-ff="F">野手</button></div>
     ${order.html}<div class="card">${order.sort(list).slice(0, focusShown).map((p) => row(p, false)).join('')}
@@ -76,6 +77,7 @@ export function renderTrainingTab(w: World): string {
 }
 
 export function bindTrainingTab(el: HTMLElement, w: World): void {
+  bindAutumn(el, w);
   const on = (sel: string, fn: (b: HTMLElement) => void) => el.querySelectorAll<HTMLElement>(sel).forEach((b) => b.addEventListener('click', () => fn(b)));
   const done = (why: string | null) => { if (why) alert(why); app.refresh(); };
   on('[data-co-open]', (b) => { const k = b.dataset.coOpen as CoachKind; openKind = openKind === k ? null : k; app.refresh(); });

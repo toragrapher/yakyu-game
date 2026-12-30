@@ -24,7 +24,6 @@ export function renderScoutTab(w: World): string {
   const changed = REGIONS.some((r) => p[r.key] !== now[r.key]);
   const cands = w.draft && w.draft.phase !== 'done' ? w.draft.candidates : [];
   return `<div class="card">
-      <p class="small">スカウトの多い地域ほど、その地域の出身のドラフト候補の<b>能力の幅が狭まります</b>。いない地域は幅が広がります。配置を変えられるのは<b>1か月に1回</b>です。</p>
       <div class="row small" style="justify-content:space-between"><span>スカウト</span><b>${total}/${SCOUT_MAX}人</b></div>
       <div class="row small" style="justify-content:space-between"><span>スカウトの年俸（1人 ${moneyLabel(SCOUT_SALARY)}）</span><b>年${moneyLabel(total * SCOUT_SALARY)}</b></div>
       <div class="row small" style="justify-content:space-between"><span>使える資金</span><b>${moneyLabel(availableFunds(w))}</b></div>

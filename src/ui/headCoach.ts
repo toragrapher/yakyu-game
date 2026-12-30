@@ -25,7 +25,7 @@ export function headCard(w: World): string {
   const h = headOf(w);
   if (!h?.style) return '<div class="card"><b>ヘッドコーチ</b><p class="small">空いています。采配との相性はありません。ストーブリーグの間に「球団」→「コーチ・育成」で雇えます。</p></div>';
   return `<div class="card"><b>ヘッドコーチ　${esc(h.name)}</b><p class="small">指導力${rankBadge(h.skill)}　得意な方針：<b>${styleName(h.style)}</b></p><p class="small">${fitLine(w, h)}</p>
-    <p class="muted small">得意な方針を選ぶと、一軍の選手の力が少し上がります。同じ種類（攻撃・継投）の別の方針を選ぶと下がります。「標準」なら変わりません。</p></div>`;
+    </div>`;
 }
 
 /** 方針の選択肢に付ける印 */
@@ -45,8 +45,7 @@ export function headNotice(w: World): string {
   if (m.offense === t.offense && m.pitching === t.pitching) return '';
   return `<div class="card rq-card"><b>ヘッドコーチ　${esc(h.name)}</b><p class="small">「${styleName(h.style)}」の野球なら、選手の力をもっと引き出せます。采配を任せてもらえませんか？</p>
     <p class="small">${fitLine(w, h)}</p>
-    <button data-head="yes" style="width:100%;margin-top:6px">采配を「${styleName(h.style)}」にする</button><button class="sub" data-head="no" style="width:100%;margin-top:6px">今の采配のままにする</button>
-    <p class="muted small">後からでも「ロッカー」→「方針」で変えられます。</p></div>`;
+    <button data-head="yes" style="width:100%;margin-top:6px">采配を「${styleName(h.style)}」にする</button><button class="sub" data-head="no" style="width:100%;margin-top:6px">今の采配のままにする</button></div>`;
 }
 export function bindHeadNotice(el: HTMLElement, w: World): void {
   el.querySelectorAll<HTMLElement>('[data-head]').forEach((b) => b.addEventListener('click', () => {
