@@ -4,8 +4,11 @@ import { abilitiesOf } from '../src/core/abilities';
 import { autumnCandidates, autumnPicks, pickAutumn, runAutumn } from '../src/core/autumn';
 import { overall } from '../src/core/ratings';
 import { Rng } from '../src/core/rng';
-import { createWorld } from '../src/core/season/advance';
+import { closeYear } from '../src/core/offseason/offseason';
+import { advanceDays, createWorld } from '../src/core/season/advance';
+import { runPostseason } from '../src/core/season/postseason';
 import type { World } from '../src/core/season/types';
+import { playDraft } from './helpers';
 
 const world = (seed: number): World => {
   const w = createWorld(seed, { teamCounts: [6, 6], games: 60, interleague: { mode: 'none', games: 0 }, dh: [true, true], postseason: { teams: [3, 3], advantage: true } }, 2027);
@@ -28,6 +31,22 @@ describe('秋の教育リーグ', () => {
     expect(pickAutumn(w, old.id)).toContain('歳以下');
     w.offseason!.phase = 'fa';
     expect(pickAutumn(w, c[0].id)).toContain('契約更改の間');
+  });
+
+  it('その年のドラフトで獲った選手は、どの球団でも対象に入らない', () => {
+    const w = createWorld(2, { teamCounts: [4, 4], games: 30, interleague: { mode: 'none', games: 0 }, dh: [true, true], postseason: { teams: [2, 2], advantage: true } }, 2027);
+    advanceDays(w, 999);
+    runPostseason(w);
+    w.finance!.balance = 1e7;
+    playDraft(w, 4, 2);
+    closeYear(w);
+    expect(w.offseason!.phase).toBe('contracts');
+    const rookies = new Set(w.draft!.picks.map((x) => x.playerId));
+    for (const t of w.teams) expect(autumnCandidates(w, t.id).some((p) => rookies.has(p.id))).toBe(false);
+    const mine = w.players.filter((p) => p.teamId === w.userTeamId && rookies.has(p.id));
+    expect(mine.length).toBeGreaterThan(0);
+    for (const p of mine) expect(pickAutumn(w, p.id)).not.toBeNull();
+    expect(autumnPicks(w)).toEqual([]);
   });
 
   it('費用を払い、能力は上限を超えず、落ちない。1年に1回だけ。まれに大きくつかみ、疲れた選手はキャンプに出遅れる', () => {
