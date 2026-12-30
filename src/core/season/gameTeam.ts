@@ -1,11 +1,14 @@
 // その日の試合に出る編成を作る（一軍・二軍）
 import { ROTATION_SIZE } from '../../config/league';
 import { FATIGUE, PEN_MISFIT } from '../../config/season';
-import { pitcherOverall } from '../ratings';
+import { FIT } from '../../config/balance';
+import { USE_FIXED, USE_REST, type UseKey } from '../../config/wear';
+import { overall, pitcherOverall } from '../ratings';
 import { fitOf, headOf } from '../tactics';
-import { buildGameTeam, roleDrop } from '../sim/lineup';
+import { buildGameTeam, fitAt, roleDrop } from '../sim/lineup';
 import type { GameTeam } from '../sim/types';
-import type { Player, Team } from '../types';
+import type { FieldPos, Player, Team } from '../types';
+import { markDrop } from '../mark';
 import { playBonus } from '../priority';
 import { relieverAvailable } from './firstTeam';
 import { pitchingPlan } from './pitchingPlan';
@@ -34,6 +37,26 @@ export function rotationOf(w: World, teamId: number, level: LevelKey, players: P
   return rot;
 }
 
+/** その試合の両チーム（一軍）に、上位球団へのマークを付ける */
+export function setMarks(w: World, a: GameTeam, b: GameTeam): void {
+  a.mark = markDrop(w, a.team.id, b.team.id);
+  b.mark = markDrop(w, b.team.id, a.team.id);
+}
+
+/** 休ませる野手：スタメンになる見込みの選手のうち、疲れている順。同じ守備位置に代わりがいる選手だけ */
+function restDay(fielders: Player[], lineup?: number[]): Set<number> {
+  const off = new Set<number>();
+  const main = lineup ?? fielders.slice().sort((a, b) => overall(b) - overall(a)).slice(0, 10).map((p) => p.id);
+  const tired = fielders.filter((p) => main.includes(p.id) && p.fatigue >= USE_REST.at).sort((a, b) => b.fatigue - a.fatigue);
+  for (const p of tired) {
+    if (off.size >= USE_REST.perGame || fielders.length - off.size <= 9) break;
+    const left = fielders.filter((q) => q !== p && !off.has(q.id));
+    // 代わりの選手が、休ませる選手より疲れているなら休ませない
+    if (left.some((q) => !main.includes(q.id) && q.fatigue < p.fatigue && fitAt(q, p.mainPos as FieldPos) >= FIT.ok)) off.add(p.id);
+  }
+  return off;
+}
+
 export function makeGameTeam(w: World, team: Team, level: LevelKey, dh: boolean): GameTeam | null {
   const all = levelPlayers(w, team.id, level);
   // 故障中の選手は出さない（人数が足りなくなるときだけ、故障者も数える）
@@ -44,6 +67,8 @@ export function makeGameTeam(w: World, team: Team, level: LevelKey, dh: boolean)
   const fielders = players.filter((p) => p.mainPos !== 'P');
   if (pitchers.length === 0 || fielders.length < 9) return null;
   const settings = w.season.settings[team.id];
+  // 起用の方針は一軍だけ。ポストシーズンは、どの方針でもいちばんよい顔ぶれで戦う
+  const use: UseKey = level !== 'first' ? 'normal' : w.season.postseason ? 'fixed' : settings?.tactics.use ?? 'normal';
 
   // 先発：ローテーションの順番で、疲れの取れている投手
   const plan = level === 'first' ? pitchingPlan(w, team.id, players, settings) : null;
@@ -67,7 +92,10 @@ export function makeGameTeam(w: World, team: Team, level: LevelKey, dh: boolean)
 
   // 中継ぎ：ローテーション以外で、連投や疲労で休みでない投手
   const rotIds = new Set(rot.map((p) => p.id));
-  let pen = pitchers.filter((p) => p.id !== starter!.id && !rotIds.has(p.id) && p.fatigue <= FATIGUE.relieverReadyAt && relieverAvailable(w.season.recentPitches[p.id] ?? [0, 0]));
+  const tiredAt = use === 'rest' ? USE_REST.reliever : use === 'fixed' ? USE_FIXED.reliever : FATIGUE.relieverReadyAt;
+  // 休養を多めにする球団は、前の日に投げた中継ぎを使わない
+  const rested = (p: Player) => { const d = w.season.recentPitches[p.id] ?? [0, 0]; return relieverAvailable(d) && (use !== 'rest' || !d[0]); };
+  let pen = pitchers.filter((p) => p.id !== starter!.id && !rotIds.has(p.id) && p.fatigue <= tiredAt && rested(p));
   if (pen.length < 3) {
     // 足りなければ、疲れが少なく、中継ぎに向く投手を加える
     const cost = (p: Player) => p.fatigue + roleDrop(p, 'RP') * PEN_MISFIT;
@@ -77,12 +105,16 @@ export function makeGameTeam(w: World, team: Team, level: LevelKey, dh: boolean)
 
   // 野手：一軍で打順の設定があれば使う（抜けた選手の枠だけを、控えから埋める）
   const prefer = level === 'first' ? playBonus(w, team.id) : undefined;
-  const lineup = level === 'first' ? lineupPlan(settings?.lineup, fielders, prefer) ?? undefined : undefined;
-  let usable = fielders;
-  if (!lineup) {
+  // 休養日：疲れのたまった主力から順に、決まった人数まで休ませる（9人と捕手1人は残す）
+  const off = use === 'rest' ? restDay(fielders, settings?.lineup?.map((x) => x.playerId)) : new Set<number>();
+  const ready = fielders.filter((p) => !off.has(p.id));
+  if (level === 'first' && team.id === w.userTeamId) w.season.restDay = [...off];
+  const lineup = level === 'first' ? lineupPlan(settings?.lineup, ready, prefer) ?? undefined : undefined;
+  let usable = ready;
+  if (!lineup && use === 'normal') {
     // 疲れている野手は休ませる（ただし9人と捕手1人は残す）
-    const rested = fielders.filter((p) => p.fatigue < FATIGUE.fielderRestAt);
-    if (rested.length >= 9 && rested.some((p) => p.mainPos === 'C')) usable = rested;
+    const fresh = fielders.filter((p) => p.fatigue < FATIGUE.fielderRestAt);
+    if (fresh.length >= 9 && fresh.some((p) => p.mainPos === 'C')) usable = fresh;
   }
 
   // 抑えと勝ちパターン：休みの投手がいれば、残りの投手から自動で補う
@@ -106,7 +138,7 @@ export function makeGameTeam(w: World, team: Team, level: LevelKey, dh: boolean)
     if (head) gt.fit = fitOf(head, gt.tactics);
     if (team.id === w.userTeamId) { gt.own = true; if (head) gt.headName = head.name; }
   }
-  // 控えには休ませた野手も入れておく（代打用）
-  for (const p of fielders) if (!gt.bench.includes(p) && !gt.lineup.some((s) => s.player === p)) gt.bench.push(p);
+  // 控えには、疲れて外れた野手も入れておく（代打用）。休養日の選手は、試合に出さない
+  for (const p of fielders) if (!off.has(p.id) && !gt.bench.includes(p) && !gt.lineup.some((s) => s.player === p)) gt.bench.push(p);
   return gt;
 }

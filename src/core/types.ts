@@ -13,6 +13,7 @@ export type MainPos = 'P' | FieldPos;
 export type PitcherRole = 'SP' | 'RP' | 'CL';
 
 export type GrowthType = 'superEarly' | 'early' | 'normal' | 'late' | 'veryLate' | 'steady';
+import type { UseKey } from '../config/wear';
 import type { OpKey, OpLevel } from '../config/ops';
 import type { IncentiveKind } from '../config/relations';
 export type Personality = 'loyal' | 'ambitious' | 'money' | 'local' | 'mypace';
@@ -70,6 +71,8 @@ export interface Player {
   // 試合ごとに変わる値
   condition: number; // 調子 1(絶不調)〜5(絶好調)
   fatigue: number; // 疲労 0〜100
+  /** 勤続疲労 0〜100（年をまたいでたまる。wear.ts） */
+  wear?: number;
   // 契約・経歴
   salary: number; // 年俸（万円）
   contract: ContractType;
@@ -188,6 +191,8 @@ export type PitchingTactic = 'normal' | 'quickHook' | 'longStart';
 export interface Tactics {
   offense: OffenseTactic;
   pitching: PitchingTactic;
+  /** 起用の方針（なければ「標準」。config/wear.ts） */
+  use?: UseKey;
   /** 作戦の頻度（なければ「ふつう」。config/ops.ts） */
   ops?: Partial<Record<OpKey, OpLevel>>;
 }

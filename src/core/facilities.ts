@@ -37,7 +37,7 @@ export function facilityLevel(w: World, key: FacilityKey, teamId = w.userTeamId)
 }
 
 /** レベルごとの値を引く（年平均のレベルのように、間の値なら前後から求める） */
-function at(table: readonly number[], level: number): number {
+export function at(table: readonly number[], level: number): number {
   const lo = Math.max(1, Math.min(FACILITY_MAX, Math.floor(level)));
   const hi = Math.min(FACILITY_MAX, lo + 1);
   return table[lo - 1] + (table[hi - 1] - table[lo - 1]) * Math.max(0, level - lo);

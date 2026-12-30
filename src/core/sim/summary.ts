@@ -1,4 +1,5 @@
 // 試合後の「勝因・敗因」の文を作る
+import { MARK_NOTE_AT } from '../../config/mark';
 import { OFFENSE_NAME, PITCHING_NAME } from '../../config/tactics';
 import { shortName } from '../labels';
 import type { Player } from '../types';
@@ -95,6 +96,8 @@ export function makeSummary(r: GameResult, away: GameTeam, home: GameTeam): { wi
   const tw = tacticWin(r, wt, w);
   // 得意な方針がはまったときは、2つ目までに入れて必ず出す
   if (tw) reasons.splice((wt.fit?.offense ?? 0) > 0 || (wt.fit?.pitching ?? 0) > 0 ? 1 : reasons.length, 0, tw);
+  // 上位球団をマークした対策（自球団だけ）
+  if (wt.own && (lt.mark ?? 0) >= MARK_NOTE_AT) reasons.push(`上位の${lt.team.shortName}を研究した対策が効いた`);
   if (r.save) reasons.push(`抑えの${nameOf(wt, r.save)}が逃げ切り`);
   if (reasons.length === 0) reasons.push(`${r.hits[w]}安打で${r.score[w]}点`);
 
@@ -104,6 +107,7 @@ export function makeSummary(r: GameResult, away: GameTeam, home: GameTeam): { wi
   if (lStarter.r >= 4) lose.push(starterText(lt, lStarter));
   const tl = tacticLose(r, lt, l);
   if (tl) lose.push(tl);
+  if (lt.own && (lt.mark ?? 0) >= MARK_NOTE_AT && r.score[l] <= 3) lose.push(`上位球団としてマークされ、${r.score[l]}点に抑えられた`);
   if (r.errors[l] >= 2) lose.push(`失策${r.errors[l]}`);
   const lh = r.hits[l];
   if (lh <= 5) lose.push(`打線が${lh}安打に抑えられた`);

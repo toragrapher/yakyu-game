@@ -2,7 +2,9 @@
 import { TACTIC_FIT } from '../config/balance';
 import { AI_TACTIC, HEAD_FIT, OFFENSE_NAME, PITCHING_NAME, STYLES, type HeadStyle } from '../config/tactics';
 import { AI_OPS, OP_NORMAL, OPS, type OpKey, type OpLevel } from '../config/ops';
+import { AI_USE_AT, type UseKey } from '../config/wear';
 import { clubOf } from './clubs';
+import { wearOf } from './wear';
 import { overall } from './ratings';
 import type { Rng } from './rng';
 import type { Coach, World } from './season/types';
@@ -65,9 +67,27 @@ function chooseAiOps(w: World, rng: Rng): Map<number, Partial<Record<OpKey, OpLe
   return new Map([...all].map(([id, x]) => [id, Object.fromEntries(OPS.map(({ key }) => [key, AI_OPS.fixed.includes(key) ? OP_NORMAL : Math.max(AI_OPS.range[0], Math.min(AI_OPS.range[1], Math.round(OP_NORMAL + (x[key] - mid[key]) / AI_OPS.perLevel + rng.normal(0, AI_OPS.noise))))]))]));
 }
 
+/** 他球団の起用の方針：主力の年齢と勤続疲労が高く、控えとの差が小さい球団ほど、休養を多めにする */
+function chooseAiUse(w: World): Map<number, UseKey> {
+  const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
+  const raw = w.teams.map((t) => {
+    const ps = w.players.filter((p) => p.teamId === t.id && !p.retired && p.mainPos !== 'P').sort((a, b) => overall(b) - overall(a));
+    const [main, bench] = [ps.slice(0, 9), ps.slice(9, 15)];
+    return { id: t.id, old: mean(main.map((p) => p.age + wearOf(p) / 10)), gap: mean(main.map(overall)) - mean(bench.map(overall)) };
+  });
+  const z = (f: (x: (typeof raw)[number]) => number) => {
+    const m = mean(raw.map(f));
+    const sd = Math.sqrt(mean(raw.map((x) => (f(x) - m) ** 2))) || 1;
+    return (x: (typeof raw)[number]) => (f(x) - m) / sd;
+  };
+  const [old, gap] = [z((x) => x.old), z((x) => x.gap)];
+  return new Map(raw.map((x) => { const v = old(x) - gap(x); return [x.id, v > AI_USE_AT ? 'rest' : v < -AI_USE_AT ? 'fixed' : 'normal']; }));
+}
+
 /** 他球団の采配を、選手の顔ぶれとヘッドコーチで決める（開幕のとき） */
 export function chooseAiTactics(w: World, rng: Rng): void {
   const ops = chooseAiOps(w, rng);
+  const use = chooseAiUse(w);
   for (const t of w.teams) {
     const st = w.season.settings[t.id];
     if (t.id === w.userTeamId || !st) continue;
@@ -78,6 +98,7 @@ export function chooseAiTactics(w: World, rng: Rng): void {
     st.tactics = {
       offense: pick<OffenseTactic>(['normal', ...STYLES.filter((s) => !isPitchingStyle(s))] as OffenseTactic[], (x) => (x === 'normal' ? 0 : worth(x))),
       pitching: pick<PitchingTactic>(['normal', 'quickHook', 'longStart'], (x) => (x === 'normal' ? 0 : worth(x))),
+      use: use.get(t.id),
       ops: ops.get(t.id),
     };
   }

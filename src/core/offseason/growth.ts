@@ -8,6 +8,7 @@ import {
 import type { AbilityKey } from '../../config/camp';
 import { declinePerYear } from '../ageing';
 import { fadeStage } from '../stage';
+import { fadeWear } from '../wear';
 import { growthBoost } from '../training';
 import type { Rng } from '../rng';
 import { era, ops } from '../season/stats';
@@ -75,6 +76,7 @@ export function applyGrowth(w: World, rng: Rng, players: Player[]): void {
     if (p.pitch && p.pitchCap) apply(p.pitch as unknown as Record<string, number>, p.pitchCap as unknown as Record<string, number>, ['velocity', 'control', 'breaking', 'stamina']);
     else apply(p.bat as unknown as Record<string, number>, p.batCap as unknown as Record<string, number>, ['contact', 'power', 'speed', 'defense']);
     fadeStage(p, w.season.year);
+    fadeWear(p);
     p.age++;
     p.proYears++;
   }

@@ -60,7 +60,8 @@ describe('契約更改での自由契約と育成契約', () => {
 describe('他球団の年俸の見直しと合同トライアウト', () => {
   it('お金が足りなくても、力のある選手は自由契約にしない（譲るか減俸で残す）', () => {
     const w = base();
-    const good = new Set(w.players.filter((p) => p.teamId === 2 && !p.retired && worthKeeping(p)).map((p) => p.id));
+    // 赤字の球団は助っ人から手放すので、日本人選手だけを見る
+    const good = new Set(w.players.filter((p) => p.teamId === 2 && !p.retired && !p.foreign && worthKeeping(p)).map((p) => p.id));
     const pay = () => w.players.filter((p) => p.teamId === 2 && !p.retired).reduce((s, p) => s + p.salary, 0);
     const before = pay();
     w.clubs![2].balance = -300000;

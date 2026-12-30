@@ -15,6 +15,7 @@ import type { World } from './season/types';
 import { pickReplacement } from './transfer';
 import type { GameResult } from './sim/types';
 import type { Player } from './types';
+import { wearFactor } from './wear';
 
 /** 故障の判定用の乱数（試合の乱数とは分ける） */
 function injuryRng(w: World, date: string, homeId: number, level: string): Rng {
@@ -26,7 +27,7 @@ function injuryRng(w: World, date: string, homeId: number, level: string): Rng {
 /** 故障させる（日数は医療室の効果を含む） */
 export function injure(w: World, rng: Rng, p: Player, date: string): void {
   const kind = rng.weighted(INJURY_KINDS.map((k) => [k, k.weight] as const));
-  const days = Math.max(3, Math.round(rng.int(kind.days[0], kind.days[1]) * healFactor(w, p.teamId)));
+  const days = Math.max(3, Math.round(rng.int(kind.days[0], kind.days[1]) * healFactor(w, p.teamId) * wearFactor(p, 'heal')));
   p.injury = { name: rng.pick(p.mainPos === 'P' ? kind.pitch : kind.bat), days };
   const before = { ab: { ...abilitiesOf(p) }, ovr: overall(p) };
   if (kind.drop) {
@@ -43,7 +44,7 @@ export function injure(w: World, rng: Rng, p: Player, date: string): void {
 export function rollInjuries(w: World, r: GameResult, date: string, players: Map<number, Player>, level: string): void {
   const rng = injuryRng(w, date, r.homeId, level);
   const turf = w.teams.find((t) => t.id === r.homeId)?.stadium.turf === 'artificial' ? INJURY_TURF : 1;
-  const risk = (p: Player) => (1 + (p.fatigue / 100) * INJURY_FATIGUE) * (1 + Math.max(0, p.age - INJURY_AGE_FROM) * INJURY_PER_AGE) * injuryFactor(w, p.teamId);
+  const risk = (p: Player) => (1 + (p.fatigue / 100) * INJURY_FATIGUE) * (1 + Math.max(0, p.age - INJURY_AGE_FROM) * INJURY_PER_AGE) * injuryFactor(w, p.teamId) * wearFactor(p, 'injury');
   for (const s of [0, 1] as const) {
     for (const b of r.batting[s]) {
       const p = players.get(b.playerId);

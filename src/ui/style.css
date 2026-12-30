@@ -409,6 +409,8 @@ button.bc-go { display: block; width: 100%; margin-top: 12px; padding: 14px 0; f
 .lk-hurt { opacity: .72; }
 
 /* 助っ人の印 */
+.wear { display: inline-block; padding: 0 3px; border-radius: 3px; background: #e0a300; color: #1a1a1a; font-size: 10px; font-weight: 700; line-height: 1.5; margin-left: 3px; }
+.wear-hi { background: #b3261e; color: #fff; }
 .fgn { display: inline-block; padding: 0 3px; border-radius: 3px; background: #6a3fb5; color: #fff; font-size: 10px; font-weight: 700; line-height: 1.5; margin-right: 2px; }
 
 /* 補強のタブ（折り返して全部見せる）と、能力の文字と印をひとまとまりに */
@@ -583,6 +585,8 @@ body.lv-open { overflow: hidden; }
 
 /* 対戦カードの順位、進むボタン3つ、まとめの画面、速報の安打と失策 */
 .bc-side .bc-rank2 { background: none; font-size: 11px; margin-top: 2px; }
+.bc-side .bc-mark { background: #7a2a1c; color: #ffd9c9; font-size: 10px; margin-top: 3px; }
+.bc-markline { text-align: center; margin-top: 6px; }
 .bc-side .bc-rank2 b { font-size: 15px; color: var(--gold); }
 .bc-side .bc-rec { background: none; font-size: 11px; padding: 0; }
 .bc-go3 { grid-template-columns: 1fr 1fr 1fr; }

@@ -15,6 +15,7 @@ import { Rng } from './rng';
 import { openYearlyTryout, topUpCatchers } from './tryout';
 import { initCoaches, initHeads } from './training';
 import { pairOptions, seasonPlan } from './schedule/plan';
+import { initWear } from './wear';
 import type { World } from './season/types';
 import type { LeagueConfig } from './types';
 
@@ -77,6 +78,7 @@ export function upgradeWorld(w: World): World {
     p.ikuseiFrom = join ? Math.min(now, join.y + 1) : now;
   }
   initCareer(w);
+  initWear(w);
   if (!w.fameSum) refreshFame(w);
   // 球団設立の年の開幕前は、開幕のときに控え始める
   if (!w.offseason?.firstYear) initAbilityLog(w);

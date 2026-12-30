@@ -27,6 +27,8 @@ import { bindOps, opsCard } from './opsCard';
 import { fitMark, headCard } from './headCoach';
 import { fitAt, roleFit } from '../core/sim/lineup';
 import { promoteClosed } from '../core/ikusei';
+import { USES, USE_NAME, USE_NOTE, type UseKey } from '../config/wear';
+import { wearWord } from '../core/wear';
 import { renderAnalysis } from './analysis';
 import { app } from './app';
 import { bindPriority, priorityBox, priorityMark } from './priorityBox';
@@ -110,8 +112,8 @@ function card(p: Player, slot: string, extra = ''): string {
   return `<div class="lk-card ${colorClass(p)} ${selected === slot ? 'lk-sel' : ''} ${p.contract === 'ikusei' ? 'lk-ikusei' : ''} ${p.injury ? 'lk-hurt' : ''}" data-slot="${slot}" data-drag>
     ${extra}
     <div class="lk-main"><div class="lk-name"><span class="lk-nm"><span class="lk-fam">${esc(name)}</span>${rest}</span>${narrow ? '' : age + pot}</div>
-    <div class="lk-sub">${narrow ? '' : priorityMark(app.world!, p)}${p.foreign ? '<span class="fgn">助</span>' : ''}${narrow ? age : role} <b>${Math.round(overall(p))}</b> ${p.injury ? `<span class="inj">故障 ${p.injury.days}日</span>` : `${conditionIcon(p)}${narrow ? '' : ` ${fatigueBar(p)}`}`}</div>
-    ${narrow ? `<div class="lk-sub lk-low">${priorityMark(app.world!, p)}${pot}${p.injury ? '' : fatigueBar(p)}</div>` : ''}</div>
+    <div class="lk-sub">${narrow ? '' : priorityMark(app.world!, p)}${p.foreign ? '<span class="fgn">助</span>' : ''}${narrow ? age : role} <b>${Math.round(overall(p))}</b> ${p.injury ? `<span class="inj">故障 ${p.injury.days}日</span>` : `${conditionIcon(p)}${narrow ? '' : ` ${fatigueBar(p)}`}`}${narrow ? '' : wearMark(p)}</div>
+    ${narrow ? `<div class="lk-sub lk-low">${priorityMark(app.world!, p)}${pot}${p.injury ? '' : fatigueBar(p)}${wearMark(p)}</div>` : ''}</div>
     ${miniAbilities(p)}
   </div>`;
 }
@@ -132,6 +134,9 @@ export function confirmPromises(w: World, L: LockerState): boolean {
 const playerOf = (L: LockerState, slot: ReturnType<typeof parseSlot>): number | null =>
   slot.k === 'lineup' ? L.lineup[slot.i].playerId : slot.k === 'rot' ? L.rotation[slot.i] : slot.k === 'setup' ? L.setup[slot.i] : slot.k === 'closer' ? L.closer : 'id' in slot ? slot.id : null;
 
+/** 勤続疲労が多い選手の印（「多い」は黄、「重い」は赤） */
+const wearMark = (p: Player) => { const t = wearWord(p); return t === '重い' || t === '多い' ? `<span class="wear ${t === '重い' ? 'wear-hi' : ''}" title="勤続疲労：${t}">勤</span>` : ''; };
+
 /** 合わない位置や役割に付ける色（△は黄、×は赤） */
 const misfitCls = (fit: number) => (fit >= FIT.ok ? '' : fit >= FIT.so ? 'mis-so' : 'mis-ng');
 
@@ -147,7 +152,7 @@ export function renderLocker(el: HTMLElement): void {
   // 二軍・控え・中継ぎの並べ方
   const O = ownSort(w);
   const order = sorter<Player>('locker', [
-    ['strong', '総合の高い順', O.strong], ['pot', '将来性の高い順', O.pot], ['hot', '調子のよい順', O.hot], ['tired', '疲れている順', O.tired], ['form', '今年の活躍順', O.form], ['young', '若い順', O.young], ['pos', 'ポジション順', O.pos],
+    ['strong', '総合の高い順', O.strong], ['pot', '将来性の高い順', O.pot], ['hot', '調子のよい順', O.hot], ['tired', '疲れている順', O.tired], ['wear', '勤続疲労の重い順', O.wear], ['form', '今年の活躍順', O.form], ['young', '若い順', O.young], ['pos', 'ポジション順', O.pos],
     ...abilityItems(O.ability, tab === 'pitchers' ? 'P' : 'F'),
   ]);
   const farm = order.sort(farmOf(w, L).map(pp));
@@ -162,15 +167,19 @@ export function renderLocker(el: HTMLElement): void {
       <label>攻撃の方針<br><select id="off" class="wide">${OFFENSE.map(([v, l]) => `<option value="${v}" ${v === st.tactics.offense ? 'selected' : ''}>${l}${fitMark(w, v)}</option>`).join('')}</select></label>
       <p class="muted small">打て打て：長打の高い選手が力を発揮。機動力重視：盗塁が増え、走塁の高い選手が力を発揮。スモール：送りバントが増え、巧打の高い選手が力を発揮。守り勝つ：チームの守備が上がる。</p>
       <label>継投の方針<br><select id="pit" class="wide">${PITCHING.map(([v, l]) => `<option value="${v}" ${v === st.tactics.pitching ? 'selected' : ''}>${l}${fitMark(w, v)}</option>`).join('')}</select></label>
+      <label>起用の方針<br><select id="use" class="wide">${USES.map((v) => `<option value="${v}" ${v === (st.tactics.use ?? 'normal') ? 'selected' : ''}>${USE_NAME[v]}</option>`).join('')}</select></label>
+      <p class="muted small">${USES.map((v) => `${USE_NAME[v]}：${USE_NOTE[v]}`).join('<br>')}<br>ポストシーズンは、どの方針でもいちばんよい顔ぶれで戦います。</p>
       <p class="muted small">方針はすぐに反映されます（確定は不要です）。</p>
     </div>${opsCard(w, st.tactics)}`;
   } else if (tab === 'fielders') {
     const bench = order.sort(benchOf(w, L).map(pp));
     const subs = lineupSubs(w, L);
+    const rested = (w.season.restDay ?? []).map(pp).filter((p) => p?.teamId === w.userTeamId);
     const farmF = farm.filter((p) => p.mainPos !== 'P');
     body = `<div class="lk-cols">
       <div>
         <div class="lk-head">スタメン ${L.lineupManual ? '' : '<span class="muted">（自動）</span>'}</div>
+        ${rested.length ? `<div class="small muted lk-subs">前の試合の休養日：${rested.map((p) => esc(shortName(p, mates))).join('、')}</div>` : ''}
         ${subs.length ? `<div class="small muted lk-subs">${subs.map((x) => `${esc(shortName(x.out, mates))}${x.out.injury ? '（けが）' : '（二軍）'}の代わりに<b>${esc(shortName(x.inn, mates))}</b>`).join('<br>')}<br>戻ってきたら、元の打順に戻ります</div>` : ''}
         ${L.lineup.map((x, i) => {
           const q = x.playerId != null ? pp(x.playerId) : null;
@@ -246,7 +255,7 @@ export function renderLocker(el: HTMLElement): void {
       ${st.autoRoster ? `<label class="small" style="display:block;margin-top:6px"><input type="checkbox" id="auto-youth" ${st.youth === false ? '' : 'checked'}> 優勝が決まった後や、Aクラスの見込みがなくなった後は、若手を試す</label>` : ''}
     </div>
     ${detail}
-    <p class="muted small">長押しして持ち上げ、入れ替えたい選手や枠の上で離します。押して選んでから、相手を押しても入れ替わります。<b>長押しして動かさずに離すと、選手のページが開きます。</b>守備位置や番号が<span class="mis-so">黄</span>なら不慣れ、<span class="mis-ng">赤</span>なら不向きで、その試合の能力が下がります。${tab === 'pitchers' ? `先発は${ROTATION_MIN}〜${ROTATION_SIZE}人、セットアッパーは${SETUP_MIN}〜${SETUP_SIZE}人で組めます。これより少ないと、確定したときに自動で埋まります。けがや降格で抜けた枠も自動で埋まります。` : ''}<span class="pri">優</span>は、優先して使う選手です。</p>${order.html}` : ''}
+    <p class="muted small">長押しして持ち上げ、入れ替えたい選手や枠の上で離します。押して選んでから、相手を押しても入れ替わります。<b>長押しして動かさずに離すと、選手のページが開きます。</b>守備位置や番号が<span class="mis-so">黄</span>なら不慣れ、<span class="mis-ng">赤</span>なら不向きで、その試合の能力が下がります。${tab === 'pitchers' ? `先発は${ROTATION_MIN}〜${ROTATION_SIZE}人、セットアッパーは${SETUP_MIN}〜${SETUP_SIZE}人で組めます。これより少ないと、確定したときに自動で埋まります。けがや降格で抜けた枠も自動で埋まります。` : ''}<span class="pri">優</span>は、優先して使う選手、<span class="wear">勤</span>は、勤続疲労の多い選手です。</p>${order.html}` : ''}
     ${body}`;
 
   const analysis = el.querySelector<HTMLElement>('#lk-analysis');
@@ -258,6 +267,7 @@ export function renderLocker(el: HTMLElement): void {
   bindOps(el, w.season.settings[w.userTeamId].tactics);
   el.querySelector('#off')?.addEventListener('change', (e) => { st.tactics.offense = (e.target as HTMLSelectElement).value as OffenseTactic; after(); });
   el.querySelector('#pit')?.addEventListener('change', (e) => { st.tactics.pitching = (e.target as HTMLSelectElement).value as PitchingTactic; after(); });
+  el.querySelector('#use')?.addEventListener('change', (e) => { const v = (e.target as HTMLSelectElement).value as UseKey; if (v === 'normal') delete st.tactics.use; else st.tactics.use = v; after(); });
   el.querySelector('#auto-roster')?.addEventListener('change', (e) => { st.autoRoster = (e.target as HTMLInputElement).checked; after(); });
   el.querySelector('#auto-youth')?.addEventListener('change', (e) => { if ((e.target as HTMLInputElement).checked) delete st.youth; else st.youth = false; after(); });
   el.querySelectorAll<HTMLSelectElement>('[data-pos]').forEach((s) => s.addEventListener('change', () => { setLineupPos(L, Number(s.dataset.pos), s.value as LineupPos); after(); }));

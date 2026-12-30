@@ -18,10 +18,10 @@ export interface Policy {
 
 /** 方針：育成型・補強型・堅実型・常勝型 */
 export const POLICIES: Record<PolicyKey, Policy> = {
-  growth: { reserve: 50000, fa: 0, potential: 0.7, academy: 4, facility: { farm: 3, batting: 2.4, pitching: 2.4, scout: 1.2 } },
+  growth: { reserve: 50000, fa: 0, potential: 0.7, academy: 4, facility: { farm: 3, batting: 2.4, pitching: 2.4, scout: 1.2, data: 1 } },
   market: { reserve: 30000, fa: 0.12, potential: 0.55, academy: 0, facility: { data: 2.4, stadium: 2.4, batting: 1, pitching: 1 } },
-  steady: { reserve: 80000, fa: 0.02, potential: 0.6, academy: 2, facility: { stadium: 2, batting: 1.6, pitching: 1.6, medical: 0.8 } },
-  winner: { reserve: 30000, fa: 0.16, potential: 0.5, academy: 1, facility: { batting: 2, pitching: 2, stretch: 1.2, stadium: 1.6 } },
+  steady: { reserve: 80000, fa: 0.02, potential: 0.6, academy: 2, facility: { stadium: 2, batting: 1.6, pitching: 1.6, data: 1.4, medical: 0.8 } },
+  winner: { reserve: 30000, fa: 0.16, potential: 0.5, academy: 1, facility: { data: 2.6, batting: 2, pitching: 2, stretch: 1.2, stadium: 1.6 } },
 };
 
 /** 年俸を減らすとき：1年に手放す人数の上限と、残す支配下の人数 */

@@ -18,6 +18,7 @@ import { app } from './app';
 import { bindPromote, promoteBox } from './promoteBox';
 import { moneyLabel } from './money';
 import { abilityPanel, bindAbilityPanel, fitPanel } from './abilityPanel';
+import { wearWord } from '../core/wear';
 import { conditionIcon, conditionLabel, esc, fatigueBar, overallBadge, rankBadge, teamChip } from './common';
 import { faceOf } from './face';
 import { reportAbilities } from './report';
@@ -72,7 +73,7 @@ export function showPlayer(id: number): void {
       <div class="small">${teamChip(t)} ${p.mainPos === 'P' ? ROLE_LABEL[p.role!] : POS_LABEL[p.mainPos]}・${handLabel(p)}・${p.age}歳${p.foreign ? '・助っ人' : ''}${active ? '' : '（引退）'}</div>
       <div class="small muted">${esc(p.birthPref)}出身・プロ${p.proYears + (active && !w.offseason ? 1 : 0)}年目</div></div></div>
     ${active ? `<div class="card"><div class="abil">${mine ? `${overallBadge(p)} <span>将来性${rankBadge(potentialOverall(p))}</span>` : reportAbilities(rivalReport(w, p))}</div>
-      ${mine ? `<p class="small">調子 ${conditionIcon(p)}${conditionLabel(p)}　疲労 ${fatigueBar(p)}</p>` : ''}
+      ${mine ? `<p class="small">調子 ${conditionIcon(p)}${conditionLabel(p)}　疲労 ${fatigueBar(p)}　勤続疲労 <b>${wearWord(p)}</b></p>${wearWord(p) === 'なし' ? '' : '<p class="small muted">勤続疲労は、年をまたいでたまる疲れです。能力は下がりませんが、多いほど疲れやすく、けがをしやすく、治りも遅くなります。休ませると減ります。</p>'}` : ''}
       <p class="small">年俸 <b>${salaryLabel(p.salary)}</b>${p.contract === 'ikusei' ? '（育成）' : ''}${dealLabel(w, p) ? `　契約：<b>${dealLabel(w, p)}</b>` : ''}${p.injury ? `　<span class="inj">${esc(p.injury.name)}（約${p.injury.days}日）</span>` : ''}</p>
       ${p.teamId != null ? `<p class="small">人気 ${starsOf(p)}${p.stars?.length ? `　オールスター ${p.stars.length}回（最近は${p.stars.at(-1)}年）` : ''}</p>` : ''}
       ${mine && p.incentive ? `<p class="small">出来高：${incentiveText(w, p)}で ${moneyLabel(p.incentive.amount)}（${p.incentive.until}年まで。今年は${incentiveNow(w, p)}${INCENTIVES[p.incentive.kind].unit}）</p>` : ''}${mine && p.retiring ? '<p class="small"><b>今季限りでの引退を表明しています</b></p>' : ''}

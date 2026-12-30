@@ -28,6 +28,8 @@ export interface GameTeam {
   tactics: Tactics;
   /** 采配とヘッドコーチの得意な方針の相性（攻撃・継投。プラスなら効果が上がる。1でおよそ年1勝分） */
   fit?: { offense: number; pitching: number };
+  /** 上位球団としてマークされ、この試合で打者と投手の力から引くポイント */
+  mark?: number;
   /** 自球団か（采配のことは、自球団の勝因・敗因にだけ書く）と、ヘッドコーチの名前 */
   own?: boolean;
   headName?: string;

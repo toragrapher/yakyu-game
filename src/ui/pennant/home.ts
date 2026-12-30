@@ -12,6 +12,8 @@ import type { GameMoney, GateResult, World } from '../../core/season/types';
 import { fullName } from '../../core/labels';
 import { TICKER_DAYS, TIRED_NOTICE } from '../../config/season';
 import { teamSchedule } from '../../core/schedule/schedule';
+import { facilityLevel } from '../../core/facilities';
+import { lastRank, markEvade, markPower, markWord, titleStreak } from '../../core/mark';
 import type { LeagueConfig, Player, Team } from '../../core/types';
 import { POSTSEASON_NAMES } from '../../config/postseason';
 import { app, DEV_MODE } from '../app';
@@ -558,18 +560,34 @@ function newsCard(w: World): string {
 }
 
 /** 次の試合のカード（レギュラーシーズンとポストシーズンで同じ形） */
+/** 上位球団へのマークの説明（相手の分析室のことは出さない） */
+function markLine(w: World, opp: Team): string {
+  const lv = facilityLevel(w, 'data');
+  const [me, they] = [markWord(w, w.userTeamId), markWord(w, opp.id)];
+  const pc = (v: number) => `${Math.round(v * 100)}%`;
+  const lines: string[] = [];
+  if (me) {
+    const streak = titleStreak(w, w.userTeamId);
+    const last = lastRank(w, w.userTeamId);
+    const why = streak >= 2 ? `${streak}年続けて1位` : last && last <= 3 ? `昨年${last}位` : '今年の順位が上';
+    lines.push(`上位球団（${why}）としてマークされ、試合で力が少し落ちます。${markEvade(w, w.userTeamId) ? `データ分析室Lv${lv}で${pc(markEvade(w, w.userTeamId))}をかわしています` : 'データ分析室をLv6以上にすると、かわせるようになります'}`);
+  }
+  if (they) lines.push(`${esc(opp.shortName)}は上位球団です。こちらのマークの力は${pc(markPower(w, w.userTeamId))}（データ分析室Lv${lv}）`);
+  return lines.length ? `<div class="small muted bc-markline">${lines.join('<br>')}</div>` : '';
+}
+
 function matchCard(w: World, m: { date: string; opp: Team; home: boolean; tag: string; line: (t: Team) => string }): string {
   const me = w.teams.find((t) => t.id === w.userTeamId)!;
   const homeTeam = m.home ? me : m.opp;
   const side = (t: Team, isHome: boolean, right = false) => `
       <div class="bc-side ${right ? 'right' : ''}" style="--tc:${t.colorMain}">
-        ${logoSvg(t.logo, 46)}<b>${esc(t.shortName)}</b><span>${isHome ? 'ホーム' : 'ビジター'}</span>${m.line(t)}
+        ${logoSvg(t.logo, 46)}<b>${esc(t.shortName)}</b><span>${isHome ? 'ホーム' : 'ビジター'}</span>${m.line(t)}${markWord(w, t.id) ? `<span class="bc-mark">マーク ${markWord(w, t.id)}</span>` : ''}
       </div>`;
   const sp = (t: Team) => `<div class="bc-sp"><span class="bc-dot" style="background:${t.colorMain}"></span>${esc(t.shortName)}　${pitcherLine(w, probableStarter(w, t.id, m.date))}</div>`;
   return `
       <div class="bc-strip"><span>次の試合</span><b>${dateLabel(m.date)}</b>${m.tag ? `<span class="bc-tag">${esc(m.tag)}</span>` : ''}</div>
       <div class="bc-vs">${side(me, m.home)}<div class="bc-mid">対</div>${side(m.opp, !m.home, true)}</div>
-      ${rivalLine(w, m.opp.id)}
+      ${rivalLine(w, m.opp.id)}${markLine(w, m.opp)}
       <div class="bc-stadium">${esc(homeTeam.stadium.name)}<div class="small">${parkShort(w, homeTeam)}</div></div>
       <div class="bc-starters">
         <div><span class="bc-k">予告先発</span></div>

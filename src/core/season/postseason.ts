@@ -17,7 +17,7 @@ import { noteStageChampion, noteStageGame } from '../stage';
 import { afterFirstTeamGame, applyGameLoad, passDays } from './advance';
 import { addDays, daysBetween, monthOf } from './dates';
 import { hasDivisions, qualifiers } from './divisions';
-import { makeGameTeam } from './gameTeam';
+import { makeGameTeam, setMarks } from './gameTeam';
 import { standingsTable, winPct } from './standings';
 import type { PostseasonState, Series, World } from './types';
 import { seriesHome } from './week';
@@ -210,6 +210,7 @@ export function advancePostseasonDay(w: World): PostDayOutcome | null {
     const ga = makeGameTeam(w, away, 'first', dh);
     const gh = makeGameTeam(w, home, 'first', dh);
     if (!ga || !gh) continue;
+    setMarks(w, ga, gh);
     const r = simulateGame(rng, ga, gh, { dh, month: monthOf(date), night: true, level: w.season.level, record: away.id === w.userTeamId || home.id === w.userTeamId });
     applyGameLoad(w, r, date, players);
     noteStageGame(w, r, players);

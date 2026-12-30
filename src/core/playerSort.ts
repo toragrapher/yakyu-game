@@ -1,4 +1,5 @@
 // 選手の一覧の並べ替え。将来性は画面と同じランクで比べる（細かい差がわからないように、同じランクなら若い順）
+import { wearOf } from './wear';
 import type { AbilityKey } from '../config/camp';
 import { compareSeen } from './candidateSort';
 import type { ScoutReport } from './draft';
@@ -42,6 +43,7 @@ export const ownSort = (w: World) => ({
   idle: then(asc((p) => usage(w, p)), asc(overall)),
   pos: then(asc(posNo), desc(overall)),
   tired: then(desc((p) => p.fatigue), desc(overall)),
+  wear: then(desc(wearOf), desc(overall)),
   hot: then(desc((p) => p.condition), desc(overall)),
   ability: (k: AbilityKey) => then(desc((p) => ability(p, k)), desc(overall)),
 });

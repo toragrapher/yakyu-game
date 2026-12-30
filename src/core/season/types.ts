@@ -242,6 +242,8 @@ export interface SeasonState {
   monthly?: MonthlyAward[];
   monthBase?: Record<number, { b: number[]; p: number[] }>;
   finished: boolean;
+  /** 自球団の前の試合で、休養日にした選手 */
+  restDay?: number[];
   /** 1位が決まった球団（リーグや地区ごと）と、若手起用の記録 */
   race?: { champions: Record<string, number>; youth: Record<number, YouthPlan> };
   /** ポストシーズン（レギュラーシーズン後に始める） */

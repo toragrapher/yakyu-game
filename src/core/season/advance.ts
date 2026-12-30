@@ -46,9 +46,12 @@ import { initFinance } from '../finance';
 import type { LeagueConfig, Player, Team } from '../types';
 import { DEADLINE_NOTICE } from '../../config/calendar';
 import { SIGNING_DEADLINE } from '../../config/foreign';
+import { WEAR } from '../../config/wear';
+import { initWear, wearDays, wearFactor, wearFielder, wearPitcher } from '../wear';
+import { seasonScale } from './scale';
 import { addDays, daysBetween, monthOf } from './dates';
 import { selectFirstTeam } from './firstTeam';
-import { makeGameTeam } from './gameTeam';
+import { makeGameTeam, setMarks } from './gameTeam';
 import { reviewRoster } from './roster';
 import { afterRace } from './youth';
 import { addBat, addPitch, emptySeason } from './stats';
@@ -134,6 +137,7 @@ export function createWorld(seed: number, config: LeagueConfig, year: number, us
   initScouts(w);
   initAiClubs(w);
   initCareer(w);
+  initWear(w);
   refreshFame(w);
   if (firstYear) startFirstYearHook?.(w);
   else {
@@ -164,6 +168,7 @@ export function passDays(w: World, rng: Rng, days: number, date: string): void {
     if (p.retired || p.teamId == null) continue;
     const rec = p.mainPos === 'P' ? FATIGUE.pitcherRecoveryPerDay : FATIGUE.fielderRecoveryPerDay;
     p.fatigue = Math.max(0, p.fatigue - rec * days * recoveryFactor(w, p.teamId));
+    wearDays(p, days);
     for (let i = 0; i < days; i++) {
       if (rng.chance(CONDITION.changePerDay)) {
         const toward = p.condition === 3 ? 0 : p.condition > 3 ? -1 : 1;
@@ -189,17 +194,23 @@ export function passDays(w: World, rng: Rng, days: number, date: string): void {
 /** 試合に出た選手の疲労と、投手の登板記録を更新する（ポストシーズンでも使う） */
 export function applyGameLoad(w: World, r: GameResult, date: string, players: Map<number, Player>, level: LevelKey = 'first'): void {
   rollInjuries(w, r, date, players, level);
+  // 勤続疲労：二軍は軽く、ポストシーズンは重い。試合数の違う年は、1年の合計が同じくらいになるようにならす
+  const long = level === 'farm' ? WEAR.farm * seasonScale(w) : w.season.postseason ? WEAR.postseason : seasonScale(w);
   for (const s of [0, 1] as const) {
     for (const b of r.batting[s]) {
       const p = players.get(b.playerId);
       // 出場した野手は疲れる（途中から出た選手は軽い。代打だけなら疲れない）
       if (p && p.mainPos !== 'P' && b.pos !== 'PH' && (b.pa > 0 || b.sub)) {
-        p.fatigue = Math.min(FATIGUE.max, p.fatigue + (b.pos === 'C' ? FATIGUE.catcherPerGame : FATIGUE.fielderPerGame) * (b.sub ? SUB_LOAD : 1));
+        p.fatigue = Math.min(FATIGUE.max, p.fatigue + (b.pos === 'C' ? FATIGUE.catcherPerGame : FATIGUE.fielderPerGame) * (b.sub ? SUB_LOAD : 1) * wearFactor(p, 'fatigue'));
+        wearFielder(p, b.pos === 'C', !!b.sub, long);
       }
     }
     for (const pl of r.pitching[s]) {
       const p = players.get(pl.playerId);
-      if (p) p.fatigue = Math.min(FATIGUE.max, p.fatigue + pl.pitches * FATIGUE.perPitch);
+      if (p) {
+        p.fatigue = Math.min(FATIGUE.max, p.fatigue + pl.pitches * FATIGUE.perPitch * wearFactor(p, 'fatigue'));
+        wearPitcher(p, pl.pitches, pl.starter, long);
+      }
       w.season.lastPitched[pl.playerId] = date;
       w.season.todayPitches[pl.playerId] = (w.season.todayPitches[pl.playerId] ?? 0) + pl.pitches;
     }
@@ -394,6 +405,7 @@ export function advanceDay(w: World, keepResult = false): DayOutcome | null {
       const ga = makeGameTeam(w, away, level, dh);
       const gh = makeGameTeam(w, home, level, dh);
       if (!ga || !gh) continue;
+      if (level === 'first') setMarks(w, ga, gh);
       const record = level === 'first' && keepResult && (g.awayId === w.userTeamId || g.homeId === w.userTeamId);
       const r = simulateGame(rng, ga, gh, { dh, month: monthOf(day.date), night: level === 'first', record, level: s.level });
       recordGame(w, level, r, day.date, players);

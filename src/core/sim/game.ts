@@ -106,8 +106,9 @@ function batterEff(p: Player, slot: number, gt: GameTeam, pos: BatLine['pos'] | 
   const own = { contact: p.bat.contact - lv.contact, power: p.bat.power - lv.power, speed: p.bat.speed - lv.speed };
   // 代打は、途中から打つ難しさの分だけ力が落ちる（前からある、投手の打順への代打は除く）
   const cold = pos === 'PH' && !gt.lineup.some((x) => x.pos === 'P') ? OP_PH.cold : 0;
-  let contact = own.contact + adj - misfit - cold;
-  let power = own.power + adj - misfit - cold;
+  const mark = gt.mark ?? 0;
+  let contact = own.contact + adj - misfit - cold - mark;
+  let power = own.power + adj - misfit - cold - mark;
   let speed = own.speed;
   const t = gt.tactics.offense;
   if (t === 'slugging' && own.power >= TACTIC_FIT.slugging.threshold) power += TACTIC_FIT.slugging.power;
@@ -132,7 +133,7 @@ function pitcherEff(s: Side, lv: LevelShift): PitcherEff {
   const a = p.pitch ?? { velocity: 20, control: 20, breaking: 20, stamina: 20 };
   const over = Math.max(0, s.pLine.pitches - s.limit * PITCHING.fatigueStart);
   const adj = (p.condition - 3) * CONDITION_POINTS - p.fatigue * FATIGUE_POINTS - over * PITCHING.fatiguePointsPerPitch
-    + pitchingFit(s.gt, s.pLine.starter);
+    + pitchingFit(s.gt, s.pLine.starter) - (s.gt.mark ?? 0);
   return { velocity: a.velocity - lv.velocity + adj, control: a.control - lv.control + adj, breaking: a.breaking - lv.breaking + adj, throws: p.throws, drop: roleDrop(p, s.pLine.starter ? 'SP' : p === s.gt.closer ? 'CL' : 'RP') };
 }
 

@@ -1,4 +1,6 @@
 // 球団施設（仮置き。2026-12-27 に5段階から10段階へ。前の LvN は、今の Lv(2N−1) と同じ効果）。Lv1〜10。上げると効果が上がり、毎年の運用費も増える
+import { MARK_EVADE_BY_LEVEL, MARK_POWER_BY_LEVEL } from './mark';
+
 export type FacilityKey = 'batting' | 'pitching' | 'farm' | 'stretch' | 'medical' | 'scout' | 'data' | 'stadium';
 
 export const FACILITY_MAX = 10;
@@ -47,6 +49,6 @@ export const FACILITIES: readonly FacilityDef[] = [
   { key: 'stretch', name: 'ストレッチルーム', note: '疲労の回復、故障の予防', effect: pct(RECOVERY_BY_LEVEL).map((x, i) => `疲労の回復 ${x}・故障 −${p1(INJURY_BY_LEVEL[i])}`) },
   { key: 'medical', name: '医療室', note: '故障からの復帰', effect: HEAL_BY_LEVEL.map((x) => `離脱の日数 −${p1(x)}`) },
   { key: 'scout', name: 'スカウトルーム', note: 'ドラフト候補の見極め', effect: SCOUT_WIDTH_BY_LEVEL.map((x, i) => `能力の幅 −${p1(x)}・視察 月+${SCOUT_VISITS_BY_LEVEL[i]}回`) },
-  { key: 'data', name: 'データ分析室', note: '助っ人・他球団の選手の見極め', effect: DATA_WIDTH_BY_LEVEL.map((x) => `能力の幅 −${p1(x)}`) },
+  { key: 'data', name: 'データ分析室', note: '助っ人・他球団の選手の見極め、上位球団へのマーク', effect: DATA_WIDTH_BY_LEVEL.map((x, i) => `能力の幅 −${p1(x)}・上位球団へのマーク ${Math.round(MARK_POWER_BY_LEVEL[i] * 100)}%${MARK_EVADE_BY_LEVEL[i] ? `・マークをかわす ${Math.round(MARK_EVADE_BY_LEVEL[i] * 100)}%` : ''}`) },
   { key: 'stadium', name: '球場設備（売店・案内）', note: 'グッズ・飲食の売上、ファンの増え方', effect: GOODS_BY_LEVEL.map((x, i) => `売上 +${p1(x)}・勝利時のファン増 +${p1(LIGHT_BY_LEVEL[i])}`) },
 ];
