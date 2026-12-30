@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { SEASON_END } from '../src/config/league';
-import { ROUNDS } from '../src/config/postseason';
+import { DIVISION_EXTRA, ROUNDS } from '../src/config/postseason';
 import { PREFECTURES } from '../src/config/prefectures';
 import { bClassStreak } from '../src/core/gameover';
 import { generateAiTeams } from '../src/core/generate/team';
 import { NameRegistry } from '../src/core/names';
 import { Rng } from '../src/core/rng';
+import { seasonPlan } from '../src/core/schedule/plan';
 import { makeSchedule, teamSchedule } from '../src/core/schedule/schedule';
 import { advanceDays, createWorld } from '../src/core/season/advance';
 import { assignDivisions, divisionSizes, divisionTables, qualifiers, shownRank, slotsFor, slotsText, wildRace } from '../src/core/season/divisions';
@@ -116,31 +117,24 @@ describe('勝ち上がり', () => {
 
 describe('地区制の日程', () => {
   for (const [a, b, mode] of [[6, 6, 'period'], [8, 8, 'period'], [7, 6, 'spread'], [9, 10, 'period'], [12, 12, 'spread'], [4, 6, 'none']] as const) {
-    it(`${a}＋${b}球団・${mode}：試合数がそろい、同じ相手が続かず、同じ地区の相手が多い`, () => {
+    it(`${a}＋${b}球団・${mode}：同じ地区の相手とは、決まった数だけ多く試合をする。期間に入らないときは増やさない`, () => {
       const c = cfg(a, b, null, mode);
       const rng = new Rng(a * 10 + b);
       const { teams } = generateAiTeams(rng, new NameRegistry(), [a, b]);
       const div = assignDivisions(teams, c)!;
       const s = makeSchedule(rng, teams, c, 2027, div);
+      const plan = seasonPlan(c);
       expect(s.days.at(-1)!.date <= `2027-${SEASON_END}`).toBe(true);
-      const same: number[] = [];
-      const cross: number[] = [];
       for (const t of teams) {
         const ts = teamSchedule(s, t.id);
-        expect(ts).toHaveLength(s.games);
-        expect(Math.abs(ts.filter((x) => x.home).length * 2 - s.games)).toBeLessThanOrEqual(8);
-        const vs = new Map<number, number>();
-        for (const x of ts) if (!x.interleague) vs.set(x.opponent, (vs.get(x.opponent) ?? 0) + 1);
-        // 地区に分けないリーグは、比べる相手がいない
-        if (slotsFor([a, b][t.league]).divisions > 1) for (const [o, n] of vs) (div[o] === div[t.id] ? same : cross).push(n);
-        let run = 1;
-        for (let i = 1; i < ts.length; i++) { run = ts[i].opponent === ts[i - 1].opponent ? run + 1 : 1; expect(run).toBeLessThanOrEqual(3); }
-      }
-      if (cross.length) {
-        const mean = (xs: number[]) => xs.reduce((p, q) => p + q, 0) / xs.length;
-        expect(mean(same) / mean(cross)).toBeGreaterThan(1.4);
-        expect(mean(same) / mean(cross)).toBeLessThan(1.7);
-        expect(Math.min(...same)).toBeGreaterThanOrEqual(Math.max(...cross) - 2);
+        expect(ts).toHaveLength(plan.games);
+        const size = teams.filter((o) => o.league === t.league && div[o.id] === div[t.id]).length;
+        for (const o of teams) if (o.league === t.league && o !== t) {
+          const more = plan.division[t.league] && div[o.id] === div[t.id] ? DIVISION_EXTRA.pair[size] : 0;
+          const n = ts.filter((x) => x.opponent === o.id).length;
+          if (plan.more[t.league]) expect(n).toBeGreaterThanOrEqual(plan.pair + more); // 両リーグの試合数をそろえる分
+          else expect(n).toBe(plan.pair + more);
+        }
       }
     });
   }

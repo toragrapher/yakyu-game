@@ -11,6 +11,7 @@ import { termsOnly } from '../negotiation';
 import { bargain } from '../bargain';
 import type { Rng } from '../rng';
 import { salaryFor } from '../salary';
+import { seasonScale } from '../season/scale';
 import { era, holdPoints, ops } from '../season/stats';
 import type { ContractTalk, Terms, World } from '../season/types';
 import type { Player } from '../types';
@@ -38,11 +39,12 @@ function performance(w: World, p: Player): number {
 export function usage(w: World, p: Player): number {
   const s = w.season.stats.first[p.id];
   if (!s) return 0;
+  const few = seasonScale(w);
   if (p.mainPos === 'P') {
     const ip = s.pitch.outs / 3;
-    return clamp(p.role === 'SP' ? ip / CONTRACT.fullIpStarter : Math.max(ip / CONTRACT.fullIpReliever, s.pitch.g / CONTRACT.fullGamesReliever), 0, 1);
+    return clamp((p.role === 'SP' ? ip / CONTRACT.fullIpStarter : Math.max(ip / CONTRACT.fullIpReliever, s.pitch.g / CONTRACT.fullGamesReliever)) * few, 0, 1);
   }
-  return clamp(Math.max(s.bat.pa / CONTRACT.fullPa, s.bat.g / CONTRACT.fullGames), 0, 1);
+  return clamp(Math.max(s.bat.pa / CONTRACT.fullPa, s.bat.g / CONTRACT.fullGames) * few, 0, 1);
 }
 
 /** 1年で上がる幅の上限（倍）：今の年俸が高い選手ほど小さい */

@@ -152,7 +152,7 @@ describe('背番号と殿堂', () => {
 
 describe('セーブの控え', () => {
   it('書き出して読み込むと中身が同じで、続きも同じ結果になる', async () => {
-    const w = world(10);
+    const w = upgradeWorld(world(10));
     advanceDays(w, 5);
     await saveWorld(w, 1);
     const f = await makeBackup(1);

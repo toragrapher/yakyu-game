@@ -13,6 +13,7 @@ import { rivalCrowd, rivalVisitors } from './rivalry';
 import { eventOn } from './promo';
 import { goodsFactor, lightWinFactor } from './facilities';
 import type { Rng } from './rng';
+import { seasonScale } from './season/scale';
 import { winPct } from './season/standings';
 import type { Fans, GateResult, GateTotals, World } from './season/types';
 
@@ -71,6 +72,8 @@ export function computeGate(w: World, rng: Rng, homeId: number, awayId: number, 
   const event = eventOn(w, homeId, date);
   const rival = rivalCrowd(w, homeId, awayId);
   const buzz = parkLight(w, homeId) * (event?.crowd ?? 1) * rival;
+  // 試合の少ない年ほど、1試合に客が集まる
+  const few = seasonScale(w);
   let ticket = 0;
   for (const s of seatsOf(w, homeId)) {
     let n: number;
@@ -82,7 +85,7 @@ export function computeGate(w: World, rng: Rng, homeId: number, awayId: number, 
       const light = fans.light * LIGHT_ATTEND_RATE * buzz * f * weekend * Math.pow(s.price / prices[s.key], LIGHT_PRICE_ELASTICITY);
       n = (core + light) * s.share;
     }
-    n = Math.round(n * crowd * (0.92 + rng.next() * 0.16));
+    n = Math.round(n * crowd * few * (0.92 + rng.next() * 0.16));
     if (n >= s.capacity) {
       n = s.capacity;
       soldOut.push(s.key);
@@ -104,6 +107,7 @@ function forecast(w: World, teamId: number, day: number, add: Partial<Record<Sea
   const others = w.teams.filter((t) => t.id !== teamId).map((t) => fansOf(w, t.id));
   const visitors = others.reduce((s, f) => s + f.core + f.light, 0) / Math.max(1, others.length);
   const buzz = parkLight(w, teamId) + light;
+  const few = seasonScale(w);
   let ticket = 0;
   let people = 0;
   for (const s of seatsOf(w, teamId)) {
@@ -111,7 +115,7 @@ function forecast(w: World, teamId: number, day: number, add: Partial<Record<Sea
     const want = s.key === 'OV'
       ? visitors * VISITOR_RATE * Math.pow(r, LIGHT_PRICE_ELASTICITY) * day
       : (fans.core * CORE_ATTEND_RATE * Math.pow(r, CORE_PRICE_ELASTICITY) + fans.light * LIGHT_ATTEND_RATE * buzz * day * Math.pow(r, LIGHT_PRICE_ELASTICITY)) * s.share;
-    const n = Math.min(s.capacity + (add[s.key] ?? 0), want);
+    const n = Math.min(s.capacity + (add[s.key] ?? 0), want * few);
     people += n;
     ticket += n * prices[s.key];
   }
@@ -136,7 +140,7 @@ export function awayGoods(fans: number): number {
 export function estimateAwayGoods(w: World, teamId: number): number {
   const f = fansOf(w, teamId);
   const cap = SEATS.find((s) => s.key === 'OV')!.capacity;
-  return awayGoods(Math.min(cap, (f.core + f.light) * VISITOR_RATE * ((WEEKEND_FACTOR + WEEKDAY_FACTOR) / 2)));
+  return awayGoods(Math.min(cap, (f.core + f.light) * VISITOR_RATE * seasonScale(w) * ((WEEKEND_FACTOR + WEEKDAY_FACTOR) / 2)));
 }
 
 /** シーズンの合計に足す */
@@ -161,14 +165,15 @@ export function updateFans(w: World, teamId: number, result: 'W' | 'L' | 'T', bi
   streaks[teamId] = next;
   if (result === 'T') return 0;
   const run = Math.min(5, Math.abs(next) - 1);
+  const few = seasonScale(w);
   const from = { ...fans };
   const before = fans.core + fans.light;
   if (result === 'W') {
-    fans.light = Math.round(fans.light * (1 + (LIGHT_WIN + LIGHT_STREAK * run) * lightWinFactor(w, teamId) * big));
-    fans.core = Math.round(fans.core * (1 + CORE_WIN));
+    fans.light = Math.round(fans.light * (1 + (LIGHT_WIN + LIGHT_STREAK * run) * lightWinFactor(w, teamId) * big * few));
+    fans.core = Math.round(fans.core * (1 + CORE_WIN * few));
   } else {
-    fans.light = Math.round(fans.light * (1 - (LIGHT_LOSS + LIGHT_STREAK * run) * big));
-    fans.core = Math.round(fans.core * (1 - CORE_LOSS));
+    fans.light = Math.round(fans.light * (1 - (LIGHT_LOSS + LIGHT_STREAK * run) * big * few));
+    fans.core = Math.round(fans.core * (1 - CORE_LOSS * few));
   }
   noteFans(w, teamId, result === 'W' ? 'win' : 'lose', fans.core - from.core, fans.light - from.light);
   return fans.core + fans.light - before;

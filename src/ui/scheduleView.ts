@@ -1,6 +1,7 @@
 // 日程の確認画面（開発用）
-import { LEAGUE_NAMES, MAX_TEAMS_PER_LEAGUE, MIN_TEAMS_PER_LEAGUE } from '../config/league';
+import { FIRST_SEASON, LEAGUE_NAMES, MAX_TEAMS_PER_LEAGUE, MIN_TEAMS_PER_LEAGUE } from '../config/league';
 import { teamSchedule } from '../core/schedule/schedule';
+import { gamesFields } from './gamesForm';
 import type { LeagueConfig, Schedule, Team } from '../core/types';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -15,14 +16,11 @@ export function renderScheduleSettings(cfg: LeagueConfig): string {
   const range = (sel: number) =>
     Array.from({ length: MAX_TEAMS_PER_LEAGUE - MIN_TEAMS_PER_LEAGUE + 1 }, (_, i) => i + MIN_TEAMS_PER_LEAGUE)
       .map((n) => `<option value="${n}" ${n === sel ? 'selected' : ''}>${n}球団</option>`).join('');
-  const modes: [LeagueConfig['interleague']['mode'], string][] = [['period', '期間集中型'], ['spread', '分散型'], ['none', 'なし']];
   return `
     <div class="card">
       <div class="row"><label>${LEAGUE_NAMES[0]} <select id="sc-n0">${range(cfg.teamCounts[0])}</select></label></div>
       <div class="row" style="margin-top:8px"><label>${LEAGUE_NAMES[1]} <select id="sc-n1">${range(cfg.teamCounts[1])}</select></label></div>
-      <div class="row" style="margin-top:8px"><label>試合数 <input id="sc-games" type="number" inputmode="numeric" placeholder="自動" value="${cfg.games ?? ''}" style="width:6em"></label><span class="muted">空欄＝自動</span></div>
-      <div class="row" style="margin-top:8px"><label>交流戦 <select id="sc-mode">${modes.map(([v, l]) => `<option value="${v}" ${v === cfg.interleague.mode ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-        <label><input id="sc-inter" type="number" inputmode="numeric" value="${cfg.interleague.games}" style="width:4.5em">試合（目安）</label></div>
+      ${gamesFields(cfg, FIRST_SEASON)}
       <div class="row" style="margin-top:8px"><button id="sc-make">日程を作る</button></div>
     </div>`;
 }

@@ -1,24 +1,19 @@
-// 日程の作成
+// 日程の作成。遊ぶときの日程は、1カードの試合数から計算し（plan.ts）、総当たりの表で組む（rounds.ts）。
+// 下の詰め方は、試合数を直接決めたとき（検証とテスト用）と、分散型の交流戦で使う
 // 1. 対戦相手ごとの試合数を決める（全球団の試合数をそろえる）
 // 2. 試合を「カード」（同じ相手と続けて行う1〜3試合）に分ける
 // 3. カードを「枠」（火〜木・金〜日）に詰める。1つの枠で同じ球団が2カード入らないようにし、
 //    同じ相手とのカードが続かないようにする
 // 4. 枠を日付に直す（月曜は休み）
 import {
-  DEFAULT_GAMES, INTERLEAGUE_START_RATIO, MAX_GAMES_PER_CARD, OPENING_MONTH, SEASON_END,
+  DEFAULT_GAMES, INTERLEAGUE_START_RATIO, MAX_GAMES_PER_CARD, MAX_SLOTS,
 } from '../../config/league';
 import { ALLSTAR_FROM } from '../../config/festival';
 import { DIVISION_GAMES_RATIO } from '../../config/postseason';
 import type { Rng } from '../rng';
+import { fmtDate, layoutSlots, openingDay, seasonPlan, slotStart } from './plan';
+import { seasonSlots, type Card } from './rounds';
 import type { LeagueConfig, Schedule, ScheduleDay, ScheduledGame, Team } from '../types';
-
-interface Card {
-  a: number; // 球団ID（小さいほう）
-  b: number;
-  homeId: number;
-  games: number;
-  interleague: boolean;
-}
 
 /** 詰め方を試す回数 */
 const PACK_TRIES = 20;
@@ -253,26 +248,9 @@ function packSlots(rng: Rng, cards: Card[], teamIds: number[], last: Map<number,
   return best ?? { slots: [], last, repeats: 0 };
 }
 
-/** その年の3月の最終金曜日 */
-function openingDay(year: number): Date {
-  const d = new Date(Date.UTC(year, OPENING_MONTH, 0)); // 3月31日
-  while (d.getUTCDay() !== 5) d.setUTCDate(d.getUTCDate() - 1);
-  return d;
-}
-
-const fmtDate = (d: Date) => d.toISOString().slice(0, 10);
-
-/** 枠の番号から最初の日付（偶数＝金曜、奇数＝翌週の火曜） */
-function slotStart(open: Date, slot: number): Date {
-  const d = new Date(open);
-  const week = Math.floor((slot + 1) / 2);
-  d.setUTCDate(d.getUTCDate() + week * 7 + (slot % 2 === 1 ? -3 : 0));
-  return d;
-}
-
 /**
- * 日程を作る。試合数が「自動」のときは、143試合から始めて、SEASON_END までに終わる試合数まで減らす。
- * 試合数を指定したときは、その試合数で作る（終わりが10月以降になることがある）。
+ * 日程を作る。1カードの試合数と交流戦から試合数を計算し（plan.ts）、3〜9月に収める。
+ * 試合数を直接決めたとき（検証とテスト用）は、その試合数に一番近い日程を作る（10月以降まで続くことがある）。
  */
 export function makeSchedule(rng: Rng, teams: Team[], cfg: LeagueConfig, year: number, divisions?: Record<number, number>): Schedule {
   if (cfg.games != null) {
@@ -281,23 +259,21 @@ export function makeSchedule(rng: Rng, teams: Team[], cfg: LeagueConfig, year: n
     if (note) s.notes.push(note);
     return s;
   }
-  const deadline = `${year}-${SEASON_END}`;
-  let target = DEFAULT_GAMES;
-  for (let i = 0; i < 80; i++) {
-    const { games } = resolveGames(cfg, target);
-    const trial = new (rng.constructor as new (seed: number) => Rng)(rng.state);
-    const s = buildSchedule(trial, teams, cfg, year, games, divisions);
-    if (s.days[s.days.length - 1].date <= deadline || games <= 60) {
-      rng.state = trial.state;
-      if (games !== DEFAULT_GAMES) {
-        const [m, d] = SEASON_END.split('-').map(Number);
-        s.notes.push(`球団数に合わせて、${m}月${d}日までに終わる${games}試合にしました`);
-      }
-      return s;
-    }
-    target = games - 1;
+  const plan = seasonPlan(cfg);
+  const ids = [0, 1].map((lg) => teams.filter((t) => t.league === lg).map((t) => t.id)) as [number[], number[]];
+  let slots = seasonSlots(rng, ids, plan, cfg.interleague.mode, year, divisions);
+  // 分散型：どの枠にも交流戦が少しずつ入るように詰め直す（期間に入らないときは、交流戦の枠を均等にはさんだ形のまま）
+  if (cfg.interleague.mode === 'spread' && plan.per) {
+    const p = packSlots(rng, rng.shuffle(slots.flat()), ids.flat(), new Map());
+    if (p.repeats === 0 && p.slots.length <= MAX_SLOTS) slots = p.slots;
   }
-  throw new Error('日程を作れませんでした');
+  const { starts, allstar } = layoutSlots(year, slots.length);
+  const days: ScheduleDay[] = slots.flatMap((slot, i) => Array.from({ length: MAX_GAMES_PER_CARD }, (_, g) => {
+    const d = new Date(starts[i]);
+    d.setUTCDate(d.getUTCDate() + g);
+    return { date: fmtDate(d), games: slot.map((c) => ({ awayId: c.homeId === c.a ? c.b : c.a, homeId: c.homeId, interleague: c.interleague })) };
+  }));
+  return { games: plan.games, planned: true, days, notes: [], allstar };
 }
 
 function buildSchedule(rng: Rng, teams: Team[], cfg: LeagueConfig, year: number, games: number, divisions?: Record<number, number>): Schedule {

@@ -10,6 +10,7 @@ import { buildGameTeam } from '../core/sim/lineup';
 import type { GameResult, GameTeam } from '../core/sim/types';
 import type { Player, Team } from '../core/types';
 import { renderGameResult } from './gameView';
+import { readGames } from './gamesForm';
 import { renderSchedule, renderScheduleSettings } from './scheduleView';
 import { makeSchedule } from '../core/schedule/schedule';
 import type { LeagueConfig, Schedule } from '../core/types';
@@ -156,13 +157,11 @@ function render(): void {
   });
   document.getElementById('sc-make')?.addEventListener('click', () => {
     const num = (id: string) => Number((document.getElementById(id) as HTMLInputElement).value);
-    const gamesText = (document.getElementById('sc-games') as HTMLInputElement).value.trim();
     scConfig = {
       ...scConfig,
       teamCounts: [num('sc-n0'), num('sc-n1')],
-      games: gamesText === '' ? null : Math.max(20, Math.min(200, Number(gamesText))),
-      interleague: { mode: (document.getElementById('sc-mode') as HTMLSelectElement).value as LeagueConfig['interleague']['mode'], games: Math.max(0, num('sc-inter')) },
     };
+    readGames(app, scConfig);
     buildSchedule();
     render();
   });

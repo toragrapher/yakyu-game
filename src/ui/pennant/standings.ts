@@ -6,6 +6,7 @@ import type { LevelKey, World } from '../../core/season/types';
 import { app } from '../app';
 import { rivalSection } from '../festival';
 import { esc, teamChip } from '../common';
+import { fitGames, gamesFields, readGames } from '../gamesForm';
 import { raceView } from './race';
 
 let level: LevelKey = 'first';
@@ -44,6 +45,13 @@ function formatCard(w: World): string {
     <p class="muted small">次の開幕から変わります。変えられるのは、オフの間だけです。</p></div>`;
 }
 
+/** 来年の試合数を変える欄（年度を締めた後、開幕までの間だけ） */
+function gamesCard(w: World): string {
+  if (!w.offseason || w.offseason.firstYear) return '';
+  return `<h2>来年の試合数</h2><div class="card" id="st-games">${gamesFields(w.config, w.season.year + 1)}
+    <p class="muted small">次の開幕から変わります。変えられるのは、オフの間だけです。試合が少ない年ほど、1試合に客が集まり、選手は少ない出場でも伸びます。</p></div>`;
+}
+
 export function renderStandings(el: HTMLElement): void {
   const w = app.world!;
   const split = hasDivisions(w) && level === 'first';
@@ -54,13 +62,15 @@ export function renderStandings(el: HTMLElement): void {
   el.innerHTML = `
     <h1>順位表</h1>
     <div class="seg"><button class="${level === 'first' ? 'on' : ''}" data-lv="first">一軍</button><button class="${level === 'farm' ? 'on' : ''}" data-lv="farm">二軍</button></div>
-    ${tables}${level === 'first' ? formatCard(w) + rivalSection(w) : ''}`;
+    ${tables}${level === 'first' ? gamesCard(w) + formatCard(w) + rivalSection(w) : ''}`;
   el.querySelectorAll<HTMLButtonElement>('[data-lv]').forEach((b) =>
     b.addEventListener('click', () => {
       level = b.dataset.lv as LevelKey;
       app.refresh();
     }),
   );
+  const games = el.querySelector<HTMLElement>('#st-games');
+  games?.querySelectorAll('select').forEach((x) => x.addEventListener('change', () => { readGames(games, w.config); fitGames(w.config); app.refresh(); }));
   el.querySelectorAll<HTMLButtonElement>('[data-psf]').forEach((b) =>
     b.addEventListener('click', () => {
       if (b.dataset.psf === 'wild') w.config.postseason.format = 'wild';

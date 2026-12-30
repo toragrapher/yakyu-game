@@ -5,7 +5,7 @@ import {
   INITIAL_MEMBERS, ROOKIE_RIVAL_MAX, ROOKIE_RIVALS_PER_PICK, SHORT_NAME_MAX,
 } from '../../config/founding';
 import {
-  DEFAULT_INTERLEAGUE_GAMES, DEFAULT_INTERLEAGUE_MODE, DEFAULT_TEAM_COUNTS, LEAGUE_NAMES, MAX_TEAMS_PER_LEAGUE, MIN_TEAMS_PER_LEAGUE,
+  DEFAULT_INTERLEAGUE_GAMES, DEFAULT_INTERLEAGUE_MODE, DEFAULT_TEAM_COUNTS, FIRST_SEASON, LEAGUE_NAMES, MAX_TEAMS_PER_LEAGUE, MIN_TEAMS_PER_LEAGUE,
 } from '../../config/league';
 import { EXPANSION_PROTECT } from '../../config/founding';
 import { PREFECTURES } from '../../config/prefectures';
@@ -20,6 +20,7 @@ import { slotsFor, slotsText } from '../../core/season/divisions';
 import type { LeagueConfig, Logo, Player, Stadium } from '../../core/types';
 import { app } from '../app';
 import { abilityLine, esc, teamChip } from '../common';
+import { fitGames, gamesFields, gamesText, readGames } from '../gamesForm';
 import { logoSvg } from '../logo';
 import { logoFields, readLogo } from '../logoForm';
 import { bindTeamEdit, teamEditList } from '../teamEdit';
@@ -137,10 +138,9 @@ function stepLeague(): string {
       <label>自球団が入るリーグ<br><select id="lg-user" class="wide">${opt(0, LEAGUE_NAMES[0], ws.userLeague)}${opt(1, LEAGUE_NAMES[1], ws.userLeague)}</select></label>
       <div class="row" style="margin-top:8px"><label>${LEAGUE_NAMES[0]} <select id="lg-n0">${counts(0)}</select></label></div>
       <div class="row" style="margin-top:8px"><label>${LEAGUE_NAMES[1]} <select id="lg-n1">${counts(1)}</select></label></div>
-      <div class="row" style="margin-top:8px"><label>試合数 <input id="lg-games" type="number" inputmode="numeric" placeholder="自動" value="${c.games ?? ''}" style="width:6em"></label><span class="muted small">空欄＝自動（143試合前後）</span></div>
-      <div class="row" style="margin-top:8px"><label>交流戦 <select id="lg-mode">${opt('period', '期間集中型', c.interleague.mode)}${opt('spread', '分散型', c.interleague.mode)}${opt('none', 'なし', c.interleague.mode)}</select></label>
-        <label><input id="lg-inter" type="number" inputmode="numeric" value="${c.interleague.games}" style="width:4.5em">試合（目安）</label></div>
     </div>
+    <h2>試合数</h2>
+    <div class="card">${gamesFields(c, FIRST_SEASON)}</div>
     <div class="card">
       <label><input type="checkbox" id="lg-dh0" ${c.dh[0] ? 'checked' : ''}> ${LEAGUE_NAMES[0]}はDHあり</label><br>
       <label><input type="checkbox" id="lg-dh1" ${c.dh[1] ? 'checked' : ''}> ${LEAGUE_NAMES[1]}はDHあり</label>
@@ -294,7 +294,8 @@ function stepConfirm(): string {
     ${preview()}
     <div class="card small">
       <p>${LEAGUE_NAMES[ws.userLeague]}に参入｜${LEAGUE_NAMES[0]} ${c.teamCounts[0]}球団・${LEAGUE_NAMES[1]} ${c.teamCounts[1]}球団</p>
-      <p>試合数 ${c.games ?? '自動'}｜交流戦 ${{ period: '期間集中型', spread: '分散型', none: 'なし' }[c.interleague.mode]}｜DH ${c.dh.map((d, i) => `${LEAGUE_NAMES[i].slice(0, 2)}${d ? 'あり' : 'なし'}`).join('・')}</p>
+      ${gamesText(c)}
+      <p>DH ${c.dh.map((d, i) => `${LEAGUE_NAMES[i].slice(0, 2)}${d ? 'あり' : 'なし'}`).join('・')}</p>
       <p>ポストシーズン：${c.postseason.format === 'wild' ? `地区制＋ワイルドカード（${slotsFor(c.teamCounts[0]).total}・${slotsFor(c.teamCounts[1]).total}球団が進出）` : `各リーグ上位${c.postseason.teams[0]}・${c.postseason.teams[1]}球団${c.postseason.advantage ? '（1位にアドバンテージ）' : ''}`}</p>
       <p>初期メンバー：${{ omakase: 'おまかせ', expansion: 'エクスパンションドラフト', tryout: 'トライアウト＋新人' }[f.method!]}（${INITIAL_MEMBERS}人・育成0人で始めます。残りはドラフトと自由契約交渉で補強）</p>
     </div>
@@ -322,10 +323,12 @@ export function renderWizard(el: HTMLElement): void {
     const read = () => {
       const c = ws.config;
       ws.userLeague = Number(val('lg-user')) as 0 | 1;
-      c.teamCounts = [Number(val('lg-n0')), Number(val('lg-n1'))];
-      const g = val('lg-games');
-      c.games = g === '' ? null : Math.max(30, Math.min(200, Number(g)));
-      c.interleague = { mode: val('lg-mode') as LeagueConfig['interleague']['mode'], games: Math.max(0, Number(val('lg-inter')) || 0) };
+      const counts: [number, number] = [Number(val('lg-n0')), Number(val('lg-n1'))];
+      const same = counts.every((n, i) => n === c.teamCounts[i]);
+      readGames(el, c);
+      c.teamCounts = counts;
+      // 球団数を変えたら、1カードの試合数は、その球団数に合う数から選び直す
+      if (!same) delete c.pair; else fitGames(c);
       c.dh = [checked('lg-dh0'), checked('lg-dh1')];
       // 地区制のときは進出球団数の欄がないので、前の値を残す（方式を戻したときのため）
       const old = c.postseason;
@@ -392,7 +395,7 @@ export function renderWizard(el: HTMLElement): void {
   if (ws.step === 3) {
     el.querySelectorAll<HTMLButtonElement>('[data-method]').forEach((b) => b.addEventListener('click', () => {
       const m = b.dataset.method as MemberMethod;
-      if (!ws.founding) ws.founding = startFounding(ws.seed, 2027, ws.config, ws.userLeague, teamInput());
+      if (!ws.founding) ws.founding = startFounding(ws.seed, FIRST_SEASON, ws.config, ws.userLeague, teamInput());
       if (ws.founding.method !== m) {
         if (ws.founding.picks.length && !confirm('獲得した選手の選択が消えます。よろしいですか？')) return;
         chooseMethod(ws.founding, m);

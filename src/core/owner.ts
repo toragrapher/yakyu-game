@@ -9,6 +9,7 @@ import { fansOf } from './gate';
 import { predictedRank } from './predict';
 import { Rng } from './rng';
 import { rankOfTeam } from './season/standings';
+import { seasonScale } from './season/scale';
 import type { OwnerGoal, OwnerState, World } from './season/types';
 import { rosterOf } from './transfer';
 import type { Player } from './types';
@@ -23,7 +24,8 @@ const ownerOf = (w: World, id: number): OwnerState | undefined => (id === w.user
 function grown(w: World, p: Player): boolean {
   const s = w.season.stats.first[p.id];
   if (!s || p.age > YOUTH_AGE || p.foreign) return false;
-  return p.pitch ? s.pitch.outs / 3 >= YOUTH_PLAY.ipStarter || s.pitch.g >= YOUTH_PLAY.gamesReliever : s.bat.pa >= YOUTH_PLAY.pa;
+  const few = seasonScale(w);
+  return p.pitch ? (s.pitch.outs / 3) * few >= YOUTH_PLAY.ipStarter || s.pitch.g * few >= YOUTH_PLAY.gamesReliever : s.bat.pa * few >= YOUTH_PLAY.pa;
 }
 const youthCount = (w: World, id: number) => rosterOf(w, id).filter((p) => grown(w, p)).length;
 

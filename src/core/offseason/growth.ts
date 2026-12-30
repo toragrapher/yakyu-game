@@ -11,6 +11,7 @@ import { fadeStage } from '../stage';
 import { growthBoost } from '../training';
 import type { Rng } from '../rng';
 import { era, ops } from '../season/stats';
+import { seasonScale } from '../season/scale';
 import type { World } from '../season/types';
 import type { Player } from '../types';
 
@@ -27,7 +28,7 @@ export function playFactor(w: World, p: Player): number {
   } else {
     share = ((f?.bat.pa ?? 0) + FARM_WEIGHT * (m?.bat.pa ?? 0)) / FULL_PA;
   }
-  return PLAY_MIN + (PLAY_MAX - PLAY_MIN) * clamp(share, 0, 1);
+  return PLAY_MIN + (PLAY_MAX - PLAY_MIN) * clamp(share * seasonScale(w), 0, 1);
 }
 
 /** 活躍（0.85〜1.2）。打者は OPS、投手は防御率。出場が少なければ1に近づける */

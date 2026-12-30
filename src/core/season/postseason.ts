@@ -3,7 +3,7 @@ import { rivalSeries } from '../rivalry';
 import { payMonthlySalary } from '../finance';
 import { LEAGUE_NAMES } from '../../config/league';
 import {
-  BRACKETS, CHAMPIONSHIP, DAYS_BEFORE_POSTSEASON, DAYS_BETWEEN_STAGES, EARLY_STAGE,
+  BRACKETS, CHAMPIONSHIP, DAYS_BEFORE_POSTSEASON, POSTSEASON_FROM, DAYS_BETWEEN_STAGES, EARLY_STAGE,
   FINAL_STAGE_ADVANTAGE, FINAL_STAGE_PLAIN, POSTSEASON_NAMES, ROUNDS, TRAVEL_DAYS, type SeedRef,
 } from '../../config/postseason';
 import { fullName } from '../labels';
@@ -95,7 +95,9 @@ export function startPostseason(w: World): PostseasonState {
     finished: false,
   };
   s.postseason = ps;
-  const start = addDays(lastDate, DAYS_BEFORE_POSTSEASON);
+  const from = `${s.year}-${POSTSEASON_FROM}`;
+  const soon = addDays(lastDate, DAYS_BEFORE_POSTSEASON);
+  const start = s.schedule.planned && soon < from ? from : soon;
   for (const lg of [0, 1] as const) {
     const n = seeds[lg].length;
     if (split) startRound(w, lg, 0, [], start);

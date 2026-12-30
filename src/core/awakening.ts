@@ -15,6 +15,7 @@ import { perfFactor } from './offseason/growth';
 import { overall } from './ratings';
 import type { Rng } from './rng';
 import { daysBetween } from './season/dates';
+import { seasonScale } from './season/scale';
 import type { World } from './season/types';
 import { coachFactor } from './training';
 import { exchangeOmen, friendsOn } from './honors';
@@ -43,7 +44,7 @@ function playShare(w: World, p: Player): number {
   const got = p.pitch
     ? ((f?.pitch.outs ?? 0) + FARM_WEIGHT * (m?.pitch.outs ?? 0)) / 3 / (p.role === 'SP' ? FULL_IP_STARTER : FULL_IP_RELIEVER)
     : ((f?.bat.pa ?? 0) + FARM_WEIGHT * (m?.bat.pa ?? 0)) / FULL_PA;
-  return clamp(got / done, 0, 1);
+  return clamp((got * seasonScale(w)) / done, 0, 1);
 }
 
 /** 前ぶれの出やすさ（月が替わるたびに1回） */

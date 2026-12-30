@@ -23,6 +23,8 @@ export const CHAMPIONSHIP_HOME_PATTERN = [0, 0, 1, 1, 1, 0, 0, 0];
 
 /** レギュラーシーズン終了から、ポストシーズン開始までの日数 */
 export const DAYS_BEFORE_POSTSEASON = 3;
+/** ただし、この日（月-日）より前には始めない */
+export const POSTSEASON_FROM = '10-02';
 /** シリーズの途中で球場が替わるときに空ける、移動日の日数（MLBと同じ。2-3-2なら第2戦と第5戦の後） */
 export const TRAVEL_DAYS = 1;
 /** ステージの間の休み */
@@ -38,6 +40,8 @@ export const DIVISION_SLOTS: Record<number, { divisions: number; wild: number }>
 export const DIVISION_NAMES: Record<number, readonly string[]> = { 1: ['リーグ'], 2: ['東地区', '西地区'], 3: ['東地区', '中地区', '西地区'] };
 /** 同じ地区の相手との試合数を、別の地区の相手の何倍にするか（目安） */
 export const DIVISION_GAMES_RATIO = 1.5;
+/** 同じ地区の相手と増やす試合（1カードの試合数を選ぶ日程のとき）：地区の球団数ごとの1カードの数と、1球団あたりの合計。どの地区でも合計が同じになる */
+export const DIVISION_EXTRA: { pair: Record<number, number>; games: number } = { pair: { 3: 9, 4: 6 }, games: 18 };
 
 /** 段階ごとの決まり。home は、何試合目がどちらのホームか（0＝上位、1＝下位） */
 export type RoundKey = 'wc' | 'ds' | 'cs';

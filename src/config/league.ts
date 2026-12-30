@@ -5,8 +5,15 @@ export const LEAGUE_NAMES: readonly [string, string] = ['オーシャンリー�
 
 /** 各リーグの球団数の初期値（自球団を含めて6球団ずつ。既存11＋自球団） */
 export const DEFAULT_TEAM_COUNTS: readonly [number, number] = [6, 6];
-/** 試合数の初期値 */
+/** 標準の試合数。試合数が違う年は、1試合の客の入り・ファンの増減・成長に要る出場数を、この数に合わせてならす */
 export const DEFAULT_GAMES = 143;
+/** 1カード（同じリーグの相手1球団）の試合数：18試合から6試合きざみ。18試合が期間に入らない球団数のときだけ、FEW_PAIR_GAMES も選べる（2026-12-30 決定） */
+export const PAIR_MIN = 18;
+export const PAIR_STEP = 6;
+export const FEW_PAIR_GAMES: readonly number[] = [6, 12];
+/** 交流戦の、相手1球団あたりの試合数：なし／どちらか片方の球場で3試合／両方の球場で6試合 */
+export type InterleaguePer = 0 | 3 | 6;
+export const INTERLEAGUE_PER: readonly InterleaguePer[] = [0, 3, 6];
 
 /** 交流戦の方式 */
 export type InterleagueMode = 'period' | 'spread' | 'none';
@@ -21,10 +28,16 @@ export const MAX_GAMES_PER_CARD = 3;
 export const MIN_TEAMS_PER_LEAGUE = 4;
 export const MAX_TEAMS_PER_LEAGUE = 12;
 
+/** 最初のシーズンの年 */
+export const FIRST_SEASON = 2027;
+
 /** 日程：開幕は3月の最終金曜日。火〜木と金〜日の2カードで1週間、月曜は休み */
 export const OPENING_MONTH = 3;
-/** 試合数が「自動」のとき、レギュラーシーズンをこの日までに終える（月-日）。奇数の球団数のリーグ（7球団など）でも140試合前後が入る日付（仮置き） */
-export const SEASON_END = '10-15';
+/** レギュラーシーズンは、この日までに終える（月-日。2026-12-30 決定）。入りきらないときだけ開幕を早め、いちばん早くて SEASON_FIRST 以降の最初の金曜日 */
+export const SEASON_END = '09-30';
+export const SEASON_FIRST = '03-01';
+/** どの年でも3〜9月に入る、3連戦の数（オールスターの週を除く） */
+export const MAX_SLOTS = 58;
 /** 期間集中型の交流戦を始める時期（リーグ戦全体のうち、この割合を終えた後） */
 export const INTERLEAGUE_START_RATIO = 0.3;
 

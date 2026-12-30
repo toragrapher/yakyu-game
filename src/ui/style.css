@@ -985,3 +985,10 @@ body.has-bgm .lv:not(.pp-over):not(.bf-over):not(.sk-over):not(.mo-over) .lv-in 
 input[type=color] { width: 56px; height: 40px; padding: 4px; vertical-align: middle; }
 input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
 input[type=color]::-webkit-color-swatch { border: 0; border-radius: 4px; }
+
+/* 試合数を決める欄 */
+.gm-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.gm-row small { color: var(--muted); }
+.gm-row select { min-width: 7em; }
+.gm-sum { margin-top: 10px; }
+.gm-line { margin: 6px 0; }

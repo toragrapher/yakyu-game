@@ -196,11 +196,15 @@ export interface Tactics {
 export interface LeagueConfig {
   /** 各リーグの球団数（自球団を含む） */
   teamCounts: [number, number];
-  /** 1球団あたりの試合数。null は球団数から自動計算 */
+  /** 1カードの最低の試合数（両リーグ同じ。なければ、年間の試合数が標準に近い数。schedule/plan.ts） */
+  pair?: number;
+  /** 1球団あたりの試合数を直接決める（検証とテスト用）。遊ぶときは null で、pair と交流戦から計算する */
   games: number | null;
   interleague: {
     mode: 'period' | 'spread' | 'none';
-    /** 1球団あたりの交流戦の目安の試合数 */
+    /** 相手1球団あたりの試合数（なければ games から読み替える） */
+    per?: 0 | 3 | 6;
+    /** 1球団あたりの交流戦の目安の試合数（前の版の設定と、検証・テスト用） */
     games: number;
   };
   dh: [boolean, boolean];
@@ -229,8 +233,10 @@ export interface ScheduleDay {
 }
 
 export interface Schedule {
-  /** 1球団あたりの試合数（実際の値） */
+  /** 1球団あたりの試合数（両リーグ同じ） */
   games: number;
+  /** 1カードの試合数から計算した日程か（試合数を直接決めた日程と、前の版の日程にはない） */
+  planned?: true;
   days: ScheduleDay[];
   /** オールスターの2日（短い年にはない） */
   allstar?: [string, string];

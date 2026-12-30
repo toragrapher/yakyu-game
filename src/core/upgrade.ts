@@ -14,9 +14,23 @@ import { makePredictions } from './predict';
 import { Rng } from './rng';
 import { openYearlyTryout, topUpCatchers } from './tryout';
 import { initCoaches, initHeads } from './training';
+import { pairOptions, seasonPlan } from './schedule/plan';
 import type { World } from './season/types';
+import type { LeagueConfig } from './types';
+
+/** 試合数を直接決めていたセーブ：次の開幕から、いちばん近い「1カードの試合数」に直す */
+function upgradeGames(w: World): void {
+  const c = w.config;
+  if (c.games == null) return;
+  const want = c.games;
+  const next: LeagueConfig = { ...c, games: null };
+  const off = (g: number) => Math.abs(seasonPlan({ ...next, pair: g }).games - want);
+  c.pair = pairOptions(next).reduce((a, b) => (off(b) < off(a) ? b : a));
+  c.games = null;
+}
 
 export function upgradeWorld(w: World): World {
+  upgradeGames(w);
   // 施設ができる前のセーブ：シーズンの途中なら、球場運営費は残りの試合の分だけにする
   // （それまでのホームゲームの費用に、もう含めて払っているため）
   if (!w.club && w.finance && !w.offseason) {

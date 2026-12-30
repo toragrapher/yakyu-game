@@ -323,6 +323,17 @@ export interface DayOutcome {
   allstar?: AllstarGame[];
 }
 
+/** 月が替わったとき：前の月の表彰、能力の伸びと衰え、人気、ファン、首位争いの因縁 */
+function closeMonth(w: World, rng: Rng, date: string): void {
+  monthlyMvp(w, date);
+  monthlyTraining(w, rng, date);
+  monthlyFame(w);
+  monthlyPromo(w);
+  monthlyAwakening(w, rng, date);
+  logMonth(w, date);
+  rivalMonth(w, date);
+}
+
 /** 1日進める（その日の一軍・二軍の全試合を行う） */
 export function advanceDay(w: World, keepResult = false): DayOutcome | null {
   const s = w.season;
@@ -341,19 +352,13 @@ export function advanceDay(w: World, keepResult = false): DayOutcome | null {
   payMonthlySalary(w, day.date);
   processTalks(w, rng, day.date);
   if (prev && monthOf(prev) !== monthOf(day.date)) {
-    monthlyMvp(w, day.date);
-    monthlyTraining(w, rng, day.date);
-    monthlyFame(w);
-    monthlyPromo(w);
-    monthlyAwakening(w, rng, day.date);
-    logMonth(w, day.date);
+    closeMonth(w, rng, day.date);
     aiForeignMonthly(w, rng, day.date);
     monthlyTradeOffers(w, rng);
     aiPromote(w, day.date);
     monthlyRequest(w, rng, day.date);
     announceRetirements(w, day.date);
     if (monthOf(day.date) === 7) noteIkuseiLimit(w, day.date);
-    rivalMonth(w, day.date);
     if (monthOf(day.date) === ALLSTAR_VOTE_MONTH) selectAllstars(w, day.date);
   }
 
@@ -400,6 +405,8 @@ export function advanceDay(w: World, keepResult = false): DayOutcome | null {
   noteFacilityDay(w);
   holdFarewell(w, day.date);
   processRequests(w, day.date);
+  // レギュラーシーズンは9月に終わるので、最後の試合の後に、9月の分を締める（10月1日付け）
+  if (s.schedule.planned && s.dayIndex === s.schedule.days.length - 1) closeMonth(w, rng, `${s.year}-10-01`);
   s.dayIndex++;
   if (s.dayIndex >= s.schedule.days.length) closeSeasonRequests(w, day.date);
   // その月の最後の試合が終わったら、末日に年俸を払う（シーズンの最後の月は、ポストシーズンか年度の締めで払う）
