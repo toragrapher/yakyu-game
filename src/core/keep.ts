@@ -1,5 +1,5 @@
 // 獲ったばかりの選手は手放せない決まりと、新人を早くに手放した球団の評判（指名拒否の起きやすさ）
-import { EARLY_CUT_MEMORY, EARLY_CUT_YEARS, REFUSE_BASE, REFUSE_MAX, REFUSE_PER_CUT, REPUTATION } from '../config/draft';
+import { EARLY_CUT_MEMORY, EARLY_CUT_YEARS, REFUSE_BASE, REFUSE_MAX, REFUSE_PER_CUT, REFUSE_PER_RETIRE, REFUSE_RETIRE_MIN, REPUTATION } from '../config/draft';
 import { ikuseiDue } from './ikusei';
 import type { World } from './season/types';
 import type { Player } from './types';
@@ -24,14 +24,27 @@ export function noteEarlyCut(w: World, p: Player, teamId: number): void {
   if (!list.some((x) => x.id === p.id)) list.push({ y: yearOf(w), id: p.id });
 }
 
+/** その球団で引退したことを記録する */
+export function noteRetire(w: World, p: Player, teamId: number): void {
+  const list = ((w.retirees ??= {})[teamId] ??= []).filter((x) => x.y > yearOf(w) - EARLY_CUT_MEMORY && x.id !== p.id);
+  list.push({ y: yearOf(w), id: p.id });
+  w.retirees[teamId] = list;
+}
+
+const recent = (w: World, list: { y: number }[] | undefined): number => (list ?? []).filter((x) => x.y > yearOf(w) - EARLY_CUT_MEMORY).length;
 /** 最近、早くに手放した新人の数 */
-export const earlyCuts = (w: World, teamId: number): number => (w.earlyCuts?.[teamId] ?? []).filter((x) => x.y > yearOf(w) - EARLY_CUT_MEMORY).length;
+export const earlyCuts = (w: World, teamId: number): number => recent(w, w.earlyCuts?.[teamId]);
+/** 最近、その球団で引退した選手の数 */
+export const retirees = (w: World, teamId: number): number => recent(w, w.retirees?.[teamId]);
+/** 引退まで選手がいる球団ほど、新人に安心される（拒否の起きやすさにかける割合） */
+const trust = (w: World, teamId: number): number => Math.max(REFUSE_RETIRE_MIN, 1 - REFUSE_PER_RETIRE * retirees(w, teamId));
 
 /** 指名した選手が入団を拒否する確率（球団設立の年は起きない） */
-export const refuseChance = (w: World, teamId: number): number => (w.draft?.firstYear ? 0 : Math.min(REFUSE_MAX, REFUSE_BASE + REFUSE_PER_CUT * earlyCuts(w, teamId)));
+export const refuseChance = (w: World, teamId: number): number => (w.draft?.firstYear ? 0 : Math.min(REFUSE_MAX, REFUSE_BASE + REFUSE_PER_CUT * earlyCuts(w, teamId)) * trust(w, teamId));
 
 /** 画面に出す、新人からの評判 */
-export function reputation(w: World, teamId: number): { word: '良い' | '普通' | '悪い'; cuts: number } {
+export function reputation(w: World, teamId: number): { word: '良い' | '普通' | '悪い'; cuts: number; retired: number } {
   const cuts = earlyCuts(w, teamId);
-  return { word: cuts >= REPUTATION.bad ? '悪い' : cuts >= REPUTATION.normal ? '普通' : '良い', cuts };
+  const n = Math.round(cuts * trust(w, teamId));
+  return { word: n >= REPUTATION.bad ? '悪い' : n >= REPUTATION.normal ? '普通' : '良い', cuts, retired: retirees(w, teamId) };
 }

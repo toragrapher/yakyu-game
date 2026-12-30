@@ -11,7 +11,7 @@ import { minOffer, usage } from '../core/offseason/contract';
 import { bindMarketPhase, renderMarketPhase } from './fa';
 import { faNext } from '../core/multiYear';
 import { bindYears, extraTerms, faSoonMark, talkTraits, yearsBox } from './multiYear';
-import { adviseChance, adviseRetire, bulkAmount, bulkOffer, bulkTargets, canAdvise, letDeclareFa, finishContracts, finishRoster, ikuseiChance, makeOffer, offerIkusei, releaseCost, releasePlayer, userRosterCount } from '../core/offseason/offseason';
+import { adviseChance, adviseRetire, bulkAmount, bulkOffer, bulkTargets, canAdvise, letDeclareFa, finishContracts, finishRoster, ikuseiChance, ikuseiTries, makeOffer, offerIkusei, releaseCost, releasePlayer, userRosterCount } from '../core/offseason/offseason';
 import { SEATS, type SeatKey } from '../config/gate';
 import { canChangePrices, defaultPrices, fansOf } from '../core/gate';
 import { ownSort, then, type Cmp } from '../core/playerSort';
@@ -367,9 +367,9 @@ export function bindContractTab(el: HTMLElement, w: World): void {
   });
   on('[data-ikusei]', 'click', async (b) => {
     const p = w.players.find((x) => x.id === Number(b.dataset.ikusei))!;
-    if (!await ask(`${fullName(p)}に育成契約を提示しますか？（受ける見込み：${chanceWord(ikuseiChance(w, p))}）\n断られると、退団（自由契約）します。プロ年数の浅い選手ほど、育成落ちでファンが離れます。育成契約は最長${IKUSEI_YEARS}年です。`)) return;
+    if (!await ask(`${fullName(p)}に育成契約を提示しますか？（受ける見込み：${chanceWord(ikuseiChance(w, p))}）\n${ikuseiTries(w, p.id) > 1 ? `断られると愛着が下がり、あと${ikuseiTries(w, p.id)}回断られると退団します。` : '次に断られると、退団（自由契約）します。'}プロ年数の浅い選手ほど、育成落ちでファンが離れます。育成契約は最長${IKUSEI_YEARS}年です。`)) return;
     const r = offerIkusei(w, p.id);
-    tell('error' in r ? r.error : r.result === 'agreed' ? `${fullName(p)}は育成契約を受けました` : `${fullName(p)}は育成契約を断り、退団しました`);
+    tell('error' in r ? r.error : r.result === 'agreed' ? `${fullName(p)}は育成契約を受けました` : r.result === 'refused' ? `${fullName(p)}は育成契約を断りました（あと${ikuseiTries(w, p.id)}回断られると退団）` : `${fullName(p)}は育成契約を断り、退団しました`);
     app.refresh();
   });
   on('#rs-market', 'click', () => { openReinforceTab('market'); app.refresh(); });

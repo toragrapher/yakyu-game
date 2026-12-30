@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { EARLY_CUT_MEMORY, REFUSE_BASE, REFUSE_MAX, REFUSE_PER_CUT } from '../src/config/draft';
+import { EARLY_CUT_MEMORY, REFUSE_BASE, REFUSE_MAX, REFUSE_PER_CUT, REFUSE_PER_RETIRE, REFUSE_RETIRE_MIN } from '../src/config/draft';
 import { IKUSEI_YEARS } from '../src/config/growth';
 import { ikuseiDue, ikuseiYears, promoteIkusei } from '../src/core/ikusei';
-import { earlyCuts, lockedReason, noteEarlyCut, refuseChance, reputation } from '../src/core/keep';
+import { earlyCuts, lockedReason, noteEarlyCut, noteRetire, refuseChance, reputation, retirees } from '../src/core/keep';
 import { autoActive, autoFa, closeYear, demoteToIkusei, finishContracts, finishRoster, letDeclareFa, makeOffer, offerIkusei, releasePlayer } from '../src/core/offseason/offseason';
 import { advanceDays, createWorld } from '../src/core/season/advance';
 import { runPostseason } from '../src/core/season/postseason';
@@ -53,6 +53,7 @@ describe('獲ったばかりの選手', () => {
 describe('指名拒否', () => {
   it('獲って3年以内の新人を手放すほど起きやすく、古い分と、よそから来た選手・育成の期限の選手は数えない', () => {
     const w = closed();
+    w.retirees = {};
     const start = refuseChance(w, 1);
     const mine = w.players.filter((p) => p.teamId === 1 && !p.retired && p.contract === 'roster' && !lockedReason(w, p) && !p.deal);
     const [a, b, c, d] = mine;
@@ -72,6 +73,25 @@ describe('指名拒否', () => {
     expect(earlyCuts(w, 1)).toBe(0);
     expect(reputation(w, 1).word).toBe('良い');
     expect(refuseChance(w, 1)).toBe(REFUSE_BASE);
+  });
+
+  it('その球団で引退した選手がいるほど起きにくい。下がるのは半分までで、古い分は忘れる', () => {
+    const w = closed();
+    // 年度を締めたときの引退が、所属していた球団ごとに残っている
+    for (const t of w.teams) expect(retirees(w, t.id)).toBe(w.offseason!.retired.filter((r) => r.teamId === t.id).length);
+    w.retirees = {};
+    w.earlyCuts = { 1: [1, 2, 3, 4].map((id) => ({ y: 2027, id })) };
+    const start = refuseChance(w, 1);
+    expect(reputation(w, 1).word).toBe('悪い');
+    const ps = w.players.slice(0, 14);
+    noteRetire(w, ps[0], 1);
+    noteRetire(w, ps[0], 1);
+    expect(refuseChance(w, 1)).toBeCloseTo(start * (1 - REFUSE_PER_RETIRE));
+    for (const p of ps) noteRetire(w, p, 1);
+    expect(refuseChance(w, 1)).toBeCloseTo(start * REFUSE_RETIRE_MIN);
+    expect(reputation(w, 1)).toEqual({ word: '普通', cuts: 4, retired: 14 });
+    w.offseason!.year += EARLY_CUT_MEMORY;
+    expect(retirees(w, 1)).toBe(0);
   });
 
   it('拒否した選手は入団せず、契約金が戻る', () => {

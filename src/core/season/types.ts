@@ -495,6 +495,8 @@ export interface OffseasonState {
   forSale?: number[];
   /** この冬に、育成から支配下に上げた選手（この冬は育成に戻せない） */
   promoted?: number[];
+  /** 戦力の整理で、育成契約の提示を断った回数（選手ID → 回数） */
+  ikuseiNo?: Record<number, number>;
   /** 自球団が自由契約にした選手（市場に出るが、自球団は獲り直せない） */
   ownCut?: number[];
   /** まだ画面で発表していない、交渉の結果 */
@@ -855,6 +857,8 @@ export interface World {
   talks?: Record<number, Talk>;
   /** 球団ごとの、早くに手放した新人（y はその年。指名拒否の起きやすさに効く） */
   earlyCuts?: Record<number, { y: number; id: number }[]>;
+  /** 球団ごとの、その球団で引退した選手（y はその年。いるほど指名拒否が起きにくい） */
+  retirees?: Record<number, { y: number; id: number }[]>;
   /** FA権を持つ全員がFA交渉に出る決まりが始まる年（この年の冬から） */
   faFrom?: number;
   /** 一軍確約を破った日 */

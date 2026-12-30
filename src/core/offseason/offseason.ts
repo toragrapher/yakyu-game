@@ -24,7 +24,7 @@ import {
 } from '../../config/growth';
 import { ADVISE, CONTRACT, IKUSEI_OFFER } from '../../config/contract';
 import { dueIkusei, ikuseiDue, noteIkuseiLimit, promoteIkusei, startIkusei, toRoster } from '../ikusei';
-import { isRecentPick, lockedReason, noteEarlyCut } from '../keep';
+import { isRecentPick, lockedReason, noteEarlyCut, noteRetire } from '../keep';
 import { LINEUP_KEEP_MIN, ROSTER_LIMIT } from '../../config/league';
 import { phaseFrom, phaseTo } from '../calendar';
 import { advanceDraft, beginRound1, ensureDraftCandidates, submitRound1, todayOf } from '../draft';
@@ -146,6 +146,7 @@ export function closeYear(w: World): OffseasonState {
         retired.push({ name: fullName(p), teamId: p.teamId!, age: p.age, note });
         if (p.teamId === w.userTeamId) hall.push(p);
         left.push({ player: p, team: p.teamId! });
+        noteRetire(w, p, p.teamId!);
         p.retired = true;
         p.teamId = null;
       }
@@ -431,13 +432,30 @@ export function ikuseiChance(w: World, p: Player): number {
   return Math.max(0, Math.min(I.max, c));
 }
 
-/** 育成契約を提示する。断られたら退団（自由契約） */
-export function offerIkusei(w: World, id: number): { result: 'agreed' | 'left' } | { error: string } {
+/** 育成契約の提示を、あと何回断られると退団するか。契約更改の交渉中なら、年俸の提示を断られた回数と合わせて数える */
+export function ikuseiTries(w: World, id: number): number {
+  const talk = openTalk(w, id);
+  return Math.max(1, CONTRACT.maxRefusals - (talk ? talk.refused : w.offseason?.ikuseiNo?.[id] ?? 0));
+}
+/** 契約更改で、まだ合意していない交渉 */
+const openTalk = (w: World, id: number): ContractTalk | undefined => {
+  const t = w.offseason?.phase === 'contracts' ? w.offseason.contracts[id] : undefined;
+  return t?.status === 'pending' ? t : undefined;
+};
+
+/** 育成契約を提示する。断られたら交渉の1回と数え、決まった回数に届いたときだけ退団（自由契約）する */
+export function offerIkusei(w: World, id: number): { result: 'agreed' | 'refused' | 'left' } | { error: string } {
   const p = w.players.find((x) => x.id === id)!;
   if (p.contract === 'ikusei' || p.deal || p.teamId !== w.userTeamId) return { error: demoteToIkusei(w, id) ?? '' };
   const locked = lockedReason(w, p) ?? promotedReason(w, p);
   if (locked) return { error: locked };
   if (!withRng(w, (rng) => rng.chance(ikuseiChance(w, p)))) {
+    const last = ikuseiTries(w, id) <= 1;
+    const talk = openTalk(w, id);
+    if (talk) talk.refused++;
+    else if (w.offseason) (w.offseason.ikuseiNo ??= {})[id] = (w.offseason.ikuseiNo[id] ?? 0) + 1;
+    p.attachment = Math.max(0, p.attachment - CONTRACT.attachmentDown);
+    if (!last) return { result: 'refused' };
     releasePlayer(w, id);
     return { result: 'left' };
   }
@@ -725,6 +743,7 @@ export function adviseRetire(w: World, id: number): { result: 'retired' | 'refus
     return { result: 'refused' };
   }
   talk.status = 'retired';
+  noteRetire(w, p, w.userTeamId);
   const st = w.season.stats.first[p.id];
   off.retired.push({ name: fullName(p), teamId: w.userTeamId, age: p.age, note: st ? (p.mainPos === 'P' ? `一軍${st.pitch.g}登板` : `一軍${st.bat.g}試合`) : '一軍出場なし' });
   p.retired = true;

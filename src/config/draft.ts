@@ -79,5 +79,8 @@ export const EARLY_CUT_MEMORY = 3;
 export const REFUSE_BASE = 0.01;
 export const REFUSE_PER_CUT = 0.04;
 export const REFUSE_MAX = 0.4;
+/** その球団で引退した選手1人ごとに、拒否の確率が下がる割合と、下がっても残る割合（上の年数の分だけ覚えている） */
+export const REFUSE_PER_RETIRE = 0.05;
+export const REFUSE_RETIRE_MIN = 0.5;
 /** 評判の言葉が変わる人数 */
 export const REPUTATION = { normal: 1, bad: 4 } as const;

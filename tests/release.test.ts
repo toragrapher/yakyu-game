@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { MIN_SALARY_IKUSEI } from '../src/config/budget';
 import { AI_KEEP_ALWAYS } from '../src/config/aiClub';
 import { aiCutPayroll, worthKeeping } from '../src/core/aiClub';
-import { autoActive, autoFa, closeYear, finishContracts, ikuseiChance, letDeclareFa, makeOffer, offerIkusei, releasePlayer, userRosterCount } from '../src/core/offseason/offseason';
+import { autoActive, autoFa, closeYear, finishContracts, ikuseiChance, ikuseiTries, letDeclareFa, makeOffer, offerIkusei, releasePlayer, userRosterCount } from '../src/core/offseason/offseason';
+import { lockedReason } from '../src/core/keep';
 import { overall } from '../src/core/ratings';
 import { advanceDays, createWorld } from '../src/core/season/advance';
 import { runPostseason } from '../src/core/season/postseason';
@@ -34,26 +35,45 @@ describe('契約更改での自由契約と育成契約', () => {
     expect(w.offseason!.released.filter((x) => x.teamId === 1).length - n).toBeLessThanOrEqual(Object.values(w.offseason!.contracts).filter((x) => x.status !== 'agreed').length - 1);
   });
 
-  it('育成契約は、出番がなく力の足りない選手ほど受け、主力とFA権を持つ選手は受けない。断られると退団する', () => {
+  it('育成契約は、出番がなく力の足りない選手ほど受け、主力とFA権を持つ選手は受けない。1回断られても退団せず、3回で退団する', () => {
     const w = base();
     const ps = Object.values(w.offseason!.contracts).map((c) => w.players.find((p) => p.id === c.playerId)!).filter((p) => !p.foreign && p.contract === 'roster');
     const best = ps.slice().sort((a, b) => overall(b) - overall(a))[0];
     const worst = ps.filter((p) => !w.season.stats.first[p.id] && !w.offseason!.faInfo?.[p.id]).sort((a, b) => overall(a) - overall(b))[0];
     expect(ikuseiChance(w, best)).toBe(0);
     expect(ikuseiChance(w, worst)).toBeGreaterThan(0.6);
+    const talk = w.offseason!.contracts[best.id];
+    const love = best.attachment;
+    expect(offerIkusei(w, best.id)).toEqual({ result: 'refused' });
+    // 交渉の1回目と数え、このあとも年俸を提示できる
+    expect([best.teamId, talk.status, talk.refused, ikuseiTries(w, best.id)]).toEqual([1, 'pending', 1, 2]);
+    expect(best.attachment).toBeLessThan(love);
+    expect(offerIkusei(w, best.id)).toEqual({ result: 'refused' });
     expect(offerIkusei(w, best.id)).toEqual({ result: 'left' });
-    expect(best.teamId).toBeNull();
+    expect([best.teamId, talk.status]).toEqual([null, 'released']);
     let agreed = false;
     for (let i = 0; i < 20 && !agreed; i++) {
       const x = base();
       x.rngState += i * 7919;
       const p = x.players.find((q) => q.id === worst.id)!;
       const r = offerIkusei(x, p.id);
-      if ('error' in r || r.result === 'left') continue;
+      if ('error' in r || r.result !== 'agreed') continue;
       agreed = true;
       expect([p.contract, p.salary, x.offseason!.contracts[p.id].status]).toEqual(['ikusei', MIN_SALARY_IKUSEI, 'agreed']);
     }
     expect(agreed).toBe(true);
+  });
+
+  it('戦力の整理でも、育成契約を1回断られただけでは退団しない', () => {
+    const w = base();
+    settle(w); refuseAbroad(w); finishContracts(w); autoFa(w); autoActive(w);
+    expect(w.offseason!.phase).toBe('roster');
+    const p = w.players.filter((x) => x.teamId === 1 && !x.retired && !x.foreign && !x.deal && x.contract === 'roster' && !lockedReason(w, x)).sort((a, b) => overall(b) - overall(a))[0];
+    expect(ikuseiChance(w, p)).toBe(0);
+    expect([offerIkusei(w, p.id), p.teamId]).toEqual([{ result: 'refused' }, 1]);
+    expect([offerIkusei(w, p.id), p.teamId]).toEqual([{ result: 'refused' }, 1]);
+    expect(offerIkusei(w, p.id)).toEqual({ result: 'left' });
+    expect(p.teamId).not.toBe(1);
   });
 });
 
