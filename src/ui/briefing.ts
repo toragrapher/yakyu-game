@@ -16,7 +16,7 @@ export function briefingHtml(w: World, d: DraftState, buttons: { visit: boolean;
     <ul class="bf-why">${x.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
     ${x.candidates.length ? `<div class="small muted">すすめる候補（${x.now ? '即戦力' : '将来性'}を重視）</div>
     ${x.candidates.map((p) => `<div class="prow">${faceOf(p)}<div class="grow"><b>${esc(fullName(p))}</b> <span class="muted small">${posShort(p)}｜${CAREER_LABEL[p.career]} ${p.age}歳</span>${isAcademy(w, d, p.id) ? ' <span class="ac-mark">アカデミー出身</span>' : ''}
-      <div class="abil">${candidateAbilities(w, d, p)}</div>${buttons.visit && visitedThisMonth(w, p.id) ? `<div class="muted small">${visitNote(w, d, p.id)}</div>` : ''}</div>
+      <div class="abil ab-two">${candidateAbilities(w, d, p)}</div>${buttons.visit && visitedThisMonth(w, p.id) ? `<div class="muted small">${visitNote(w, d, p.id)}</div>` : ''}</div>
       ${buttons.visit ? `<button class="sub" data-visit="${p.id}" ${visitsLeftThisMonth(w) <= 0 || visitedThisMonth(w, p.id) ? 'disabled' : ''}>${visitedThisMonth(w, p.id) ? '視察済' : '視察'}</button>` : ''}
       ${buttons.pick ? `<button data-pick="${p.id}">指名</button>` : ''}</div>`).join('')}` : ''}
   </div>`).join('');

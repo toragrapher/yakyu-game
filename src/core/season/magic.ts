@@ -36,29 +36,29 @@ export function surelyAbove(w: World, rows: StandingRow[]): Map<number, number[]
 }
 
 /**
- * 1位を争う球団（リーグか地区の順位表の行）ごとの、残り試合数とマジック。
- * マジックは「相手が残りを全部勝っても上回れる、いちばん少ない勝ち数」を相手ごとに出した、最大の値。
- * 直接対決に全部負けても、ほかを全部勝てば上回れる（＝どの相手も自力では追い越せない）ときだけ点灯する。
+ * 1位を争う球団（渡した順位表の行）ごとの、残り試合数とマジック。
+ * 点灯するのは、ほかの全球団の自力優勝（残りを全部勝てば、ほかの結果に関係なく1位になれること）が消えて、その球団だけに残ったとき。
+ * 数は「相手が残りを全部勝っても上回れる、いちばん少ない勝ち数」を相手ごとに出した、最大の値。0なら1位が決まった
  */
 export function raceInfo(w: World, rows: StandingRow[]): Map<number, RaceInfo> {
   const { left, meet } = remaining(w, rows);
-  /** a が b を確実に上回るのに必要な勝ち数（点灯していなければ null） */
-  const against = (a: StandingRow, i: number, b: StandingRow, j: number): number | null => {
-    const ra = left.get(a.teamId)!;
-    const rb = left.get(b.teamId)!;
+  const rest = (r: StandingRow) => left.get(r.teamId)!;
+  const between = (a: StandingRow, b: StandingRow) => meet.get(key(a.teamId, b.teamId)) ?? 0;
+  /** 自力優勝があるか：i番目が残りを全部勝てば、ほかのどの球団が残りを全部勝っても下回らない（同率で並べるうちは、まだ消えていない） */
+  const own = (a: StandingRow, i: number) => rows.every((b, j) => {
+    if (i === j) return true;
     // どちらも全試合を終えていれば、得失点差まで比べた順位表の順
-    if (!ra && !rb) return i < j ? 0 : null;
-    const max = ra - (meet.get(key(a.teamId, b.teamId)) ?? 0);
-    for (let k = 0; k <= max; k++) if (compare(a.w + k, a.l + ra - k, b.w + rb, b.l) > 0) return k;
-    return null;
+    if (!rest(a) && !rest(b)) return i < j;
+    const direct = between(a, b);
+    return compare(a.w + rest(a), a.l, b.w + rest(b) - direct, b.l + direct) >= 0;
+  });
+  const alive = rows.map(own);
+  const only = alive.filter(Boolean).length === 1 ? alive.indexOf(true) : -1;
+  /** a が b を確実に上回るのに必要な勝ち数 */
+  const against = (a: StandingRow, b: StandingRow): number => {
+    if (!rest(a) && !rest(b)) return 0;
+    for (let k = 0; k < rest(a); k++) if (compare(a.w + k, a.l + rest(a) - k, b.w + rest(b), b.l) > 0) return k;
+    return rest(a);
   };
-  return new Map(rows.map((a, i) => {
-    let magic: number | null = 0;
-    rows.forEach((b, j) => {
-      if (i === j || magic === null) return;
-      const m = against(a, i, b, j);
-      magic = m === null ? null : Math.max(magic, m);
-    });
-    return [a.teamId, { left: left.get(a.teamId)!, magic }];
-  }));
+  return new Map(rows.map((a, i) => [a.teamId, { left: rest(a), magic: i !== only ? null : Math.max(0, ...rows.filter((_, j) => j !== i).map((b) => against(a, b))) }]));
 }

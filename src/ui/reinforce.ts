@@ -53,7 +53,7 @@ function candidateRow(w: World, d: DraftState, p: Player, canPick: boolean): str
   return `<div class="prow">
     ${faceOf(p)}<div class="grow">
       <div><b>${esc(fullName(p))}</b> <span class="muted small">${posL}｜${CAREER_LABEL[p.career]} ${p.age}歳｜${esc(p.birthPref)}${w.club?.scouts?.[regionOf(p.birthPref)] ? '（担当あり）' : ''}</span>${isAcademy(w, d, p.id) ? ' <span class="ac-mark">アカデミー出身</span>' : ''}</div>
-      <div class="abil">${candidateAbilities(w, d, p)}</div>
+      <div class="abil ab-two">${candidateAbilities(w, d, p)}</div>
       <div class="muted small">${visitNote(w, d, p.id)}</div>
     </div>
     <div style="display:flex;flex-direction:column;gap:4px">

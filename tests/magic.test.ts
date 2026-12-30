@@ -44,6 +44,39 @@ describe('マジックと残り試合', () => {
     expect(info(w).get(ids[0])!.magic).toBe(2);
   });
 
+  it('ほかの全球団の自力優勝が消えるまで点灯しない。1球団でも残っていれば点かない', () => {
+    // 1位と2位の直接対決は終わり、2位の自力優勝は消えている。3位だけが、1位・2位との直接対決を残していて、自力で追い越せる
+    const games: [number, number][] = [...rep(6, [0, 2]), ...rep(3, [1, 2]), ...rep(2, [0, 3])];
+    const { w, ids } = setup([[80, 50], [78, 56], [77, 54]], games);
+    expect(info(w).get(ids[0])!.magic).toBeNull();
+    // 3位が負けて自力優勝が消えると、1位に点く
+    w.season.standings.first[ids[2]].l += 8;
+    const m = info(w);
+    expect(m.get(ids[0])!.magic).toBeGreaterThan(0);
+    expect(ids.slice(1).every((id) => m.get(id)!.magic === null)).toBe(true);
+  });
+
+  it('点灯は、決まりどおりの自力優勝の数え方と、1年を通していつも一致する', () => {
+    const w = createWorld(3, cfg(60), 2027);
+    const cmp = (aw: number, al: number, bw: number, bl: number) => aw * (bw + bl) - bw * (aw + al) || aw - bw;
+    let lit = 0;
+    while (true) {
+      const rest = w.season.schedule.days.slice(w.season.dayIndex).flatMap((d) => d.games);
+      const left = (t: number) => rest.filter((g) => g.awayId === t || g.homeId === t).length;
+      const meet = (a: number, b: number) => rest.filter((g) => (g.awayId === a && g.homeId === b) || (g.awayId === b && g.homeId === a)).length;
+      if (!rest.length) break;
+      for (const lg of [0, 1] as const) {
+        const rows = standingsTable(w, 'first', lg);
+        const own = rows.filter((b) => rows.every((c) => c === b || cmp(b.w + left(b.teamId), b.l, c.w + left(c.teamId) - meet(b.teamId, c.teamId), c.l + meet(b.teamId, c.teamId)) >= 0));
+        const on = [...raceInfo(w, rows)].filter(([, x]) => x.magic !== null).map(([id]) => id);
+        expect(on).toEqual(own.length === 1 ? [own[0].teamId] : []);
+        lit += on.length;
+      }
+      advanceDay(w);
+    }
+    expect(lit).toBeGreaterThan(0);
+  });
+
   it('全試合が終われば、順位表の1位に決まる（勝敗が並んだら得失点差）', () => {
     const { w, ids } = setup([[80, 60], [80, 60]], []);
     const m = info(w);

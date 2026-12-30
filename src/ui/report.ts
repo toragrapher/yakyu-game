@@ -29,12 +29,15 @@ export const rankRangeBadge = (r: [number, number]) => `<span class="rank rank-$
 
 export const reportAbilities = (rep: ScoutReport, seen?: { d: DraftState; id: number; fresh: boolean }) => {
   const one = (l: string, r: [number, number]) => `<span class="ab1">${l}${rankRangeBadge(r)}</span>`;
-  return one('即', rep.now) + one('将', rep.pot) + rep.abilities.map((a) => {
+  const top = one('即', rep.now) + one('将', rep.pot);
+  const low = rep.abilities.map((a) => {
     const n = seen ? seenCount(seen.d, seen.id, a.key) : 0;
     if (!n) return one(ABIL_LABEL[a.key], a.range);
     const now = seen!.fresh && !!seen!.d.scout[seen!.id]?.last?.includes(a.key);
-    return `<span class="ab1 ab-seen ${now ? 'ab-now' : ''}">${ABIL_LABEL[a.key]}${rankRangeBadge(a.range)}${seenDots(n)}</span>`;
+    return `<span class="ab1 ab-seen ${now ? 'ab-new' : ''}">${ABIL_LABEL[a.key]}${rankRangeBadge(a.range)}${seenDots(n)}</span>`;
   }).join('');
+  // ドラフト候補は、上の段に即戦力と将来性、下の段に4つの能力（3段にはしない）
+  return seen ? `<div class="ab-top">${top}</div><div class="ab-low">${low}</div>` : top + low;
 };
 /** ドラフト候補の能力：視察でわかった能力に、金色の印を付ける */
 export const candidateAbilities = (w: World, d: DraftState, p: Player): string =>
