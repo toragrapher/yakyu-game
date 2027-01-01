@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SEATS } from '../src/config/gate';
+import { FAN_PENALTY, SEATS } from '../src/config/gate';
 import { registerJoin, remainingPayroll } from '../src/core/finance';
 import { canChangePrices, computeGate, fanPenalty, updateFans } from '../src/core/gate';
 import { Rng } from '../src/core/rng';
@@ -136,6 +136,9 @@ describe('観客とお金', () => {
     const lostOld = fanPenalty(w, 'ikusei', { proYears: 8, attachment: 40, releasesThisYear: 0 });
     expect(lostYoung).toBeGreaterThan(lostOld);
     expect(fanPenalty(w, 'release', { proYears: 2, attachment: 30, releasesThisYear: 3 })).toBe(0);
+    // 人数が多いときの離れ方は、新人の自由契約がいちばん大きい
+    expect(FAN_PENALTY.perExtraYoung).toBeGreaterThan(FAN_PENALTY.perExtraRelease + FAN_PENALTY.perVeteran);
+    expect(FAN_PENALTY.perYoungIkusei).toBeLessThan(FAN_PENALTY.perExtraYoung);
     expect(w.fans![w.userTeamId].core).toBe(before - lostVet - lostYoung - lostOld);
   });
 });

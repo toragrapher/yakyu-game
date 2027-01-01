@@ -79,6 +79,8 @@ export const EARLY_CUT_MEMORY = 3;
 export const REFUSE_BASE = 0.01;
 export const REFUSE_PER_CUT = 0.04;
 export const REFUSE_MAX = 0.4;
+/** 育成落ちは、自由契約の何人分と数えるか */
+export const REFUSE_DEMOTE_SHARE = 0.25;
 /** その球団で引退した選手1人ごとに、拒否の確率が下がる割合と、下がっても残る割合（上の年数の分だけ覚えている） */
 export const REFUSE_PER_RETIRE = 0.02;
 export const REFUSE_RETIRE_MIN = 0.8;

@@ -472,7 +472,7 @@ export interface ActiveDraftState {
 
 /** オフシーズンの進み具合 */
 /** オフの間にしかできないことの項目 */
-export type OffTodoKey = 'coach' | 'park' | 'contract' | 'fans' | 'ticket';
+export type OffTodoKey = 'coach' | 'park' | 'contract' | 'fans' | 'ticket' | 'return';
 
 export interface OffseasonState {
   year: number;
@@ -604,6 +604,9 @@ export interface OwnerState {
   goals: OwnerGoal[];
   /** 最後に受けた緊急支援（year は、どの年のための支援か。inSeason は開幕の後に受けたもの） */
   support?: { year: number; amount: number; inSeason: boolean };
+  /** 締めた年に残った利益（緊急支援と初年度の資金を除く）と、オーナーへの還元（オフの間だけ） */
+  profit?: { year: number; amount: number };
+  returned?: { year: number; amount: number; trust: [number, number] };
   /** 前の年の結果 */
   last?: { year: number; results: (OwnerGoal & { now: number; ok: boolean })[]; bonus: number; trust: [number, number] };
 }
@@ -641,8 +644,6 @@ export interface PlayerRequest {
 export interface TenureState {
   /** 今年のオーナーからの警告 */
   warnings: string[];
-  /** 赤字の警告を受けている */
-  debtWarned: boolean;
   /** 解任されたら、その理由 */
   fired: string | null;
 }
@@ -856,7 +857,7 @@ export interface World {
   /** 助っ人・FAとの交渉（選手ID → 交渉） */
   talks?: Record<number, Talk>;
   /** 球団ごとの、早くに手放した新人（y はその年。指名拒否の起きやすさに効く） */
-  earlyCuts?: Record<number, { y: number; id: number }[]>;
+  earlyCuts?: Record<number, { y: number; id: number; demoted?: boolean }[]>;
   /** 球団ごとの、その球団で引退した選手（y はその年。いるほど指名拒否が起きにくい） */
   retirees?: Record<number, { y: number; id: number }[]>;
   /** FA権を持つ全員がFA交渉に出る決まりが始まる年（この年の冬から） */

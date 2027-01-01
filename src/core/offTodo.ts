@@ -1,6 +1,7 @@
 // オフの準備：オフ（年度を締めてから開幕まで）の間にしかできないことの一覧と、完了の印。
 // 全部に完了の印が付くまで、画面では開幕へ進めない（試合や成長の計算には関係しない）
 import { COACH_DEFS } from '../config/coach';
+import { returnOffer } from './owner';
 import { pendingContracts } from './revenue';
 import type { OffTodoKey, World } from './season/types';
 
@@ -10,6 +11,7 @@ export const OFF_TODOS: readonly { key: OffTodoKey; name: string }[] = [
   { key: 'contract', name: '放映権・スポンサー・命名権' },
   { key: 'fans', name: '年間シート・会費・広告・地域・アカデミー' },
   { key: 'ticket', name: 'チケットの値段' },
+  { key: 'return', name: 'オーナーへの利益還元' },
 ];
 
 export interface OffTodo { key: OffTodoKey; name: string; done: boolean; }
@@ -18,7 +20,7 @@ export interface OffTodo { key: OffTodoKey; name: string; done: boolean; }
 export function offTodos(w: World): OffTodo[] {
   const off = w.offseason;
   if (!off || w.tenure?.fired) return [];
-  return OFF_TODOS.filter((x) => (x.key === 'coach' ? !!w.club?.coaches : !!w.finance)).map((x) => ({ ...x, done: !!off.done?.includes(x.key) }));
+  return OFF_TODOS.filter((x) => (x.key === 'coach' ? !!w.club?.coaches : x.key === 'return' ? !!returnOffer(w) : !!w.finance)).map((x) => ({ ...x, done: !!off.done?.includes(x.key) }));
 }
 /** まだ完了していない項目 */
 export const offTodoLeft = (w: World): OffTodo[] => offTodos(w).filter((x) => !x.done);
@@ -36,6 +38,7 @@ export const emptyCoaches = (w: World): string[] => COACH_DEFS.filter((d) => !w.
 
 /** 完了の前に確かめたいこと（なければ null） */
 export function offTodoWarning(w: World, key: OffTodoKey): string | null {
+  if (key === 'return') return 'オーナーへの利益還元を、まだしていません。';
   if (key === 'coach') {
     const empty = emptyCoaches(w);
     return empty.length ? `${empty.join('・')}が空いています。空いたままだと、担当する能力が伸びにくくなります（ヘッドコーチは、采配との相性がなくなります）。` : null;

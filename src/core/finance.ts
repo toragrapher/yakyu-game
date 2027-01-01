@@ -24,10 +24,13 @@ export function payroll(w: World, teamId = w.userTeamId): number {
   return w.players.filter((p) => p.teamId === teamId && !p.retired).reduce((s, p) => s + p.salary, 0);
 }
 
+/** 収支の記録の、初年度の資金の名前 */
+export const FIRST_FUNDS_LABEL = 'オーナーからの初年度資金';
+
 /** お金の記録を始める（自球団があるときだけ） */
 export function initFinance(w: World, funds = INITIAL_FUNDS): void {
   if (!w.teams.some((t) => t.id === w.userTeamId) || w.finance) return;
-  w.finance = { balance: funds, ledger: [{ year: w.season.year, label: 'オーナーからの初年度資金', amount: funds }] };
+  w.finance = { balance: funds, ledger: [{ year: w.season.year, label: FIRST_FUNDS_LABEL, amount: funds }] };
 }
 
 /** 月ごとの収支の、開幕前とオフの置き場所 */

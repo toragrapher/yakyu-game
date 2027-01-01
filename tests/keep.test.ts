@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { EARLY_CUT_MEMORY, REFUSE_BASE, REFUSE_MAX, REFUSE_PER_CUT, REFUSE_PER_RETIRE, REFUSE_RETIRE_MIN } from '../src/config/draft';
+import { EARLY_CUT_MEMORY, REFUSE_BASE, REFUSE_DEMOTE_SHARE, REFUSE_MAX, REFUSE_PER_CUT, REFUSE_PER_RETIRE, REFUSE_RETIRE_MIN } from '../src/config/draft';
 import { IKUSEI_YEARS } from '../src/config/growth';
 import { ikuseiDue, ikuseiYears, promoteIkusei } from '../src/core/ikusei';
-import { earlyCuts, lockedReason, noteEarlyCut, noteRetire, refuseChance, reputation, retirees } from '../src/core/keep';
+import { earlyCuts, earlyDemotions, lockedReason, noteEarlyCut, noteRetire, refuseChance, reputation, retirees } from '../src/core/keep';
 import { autoActive, autoFa, closeYear, demoteToIkusei, finishContracts, finishRoster, letDeclareFa, makeOffer, offerIkusei, releasePlayer } from '../src/core/offseason/offseason';
 import { advanceDays, createWorld } from '../src/core/season/advance';
 import { runPostseason } from '../src/core/season/postseason';
@@ -75,6 +75,19 @@ describe('指名拒否', () => {
     expect(refuseChance(w, 1)).toBe(REFUSE_BASE);
   });
 
+  it('育成落ちは自由契約の4分の1だけ数え、その後に自由契約にしたら1人分に数え直す', () => {
+    const w = closed();
+    w.retirees = {}; w.earlyCuts = {};
+    const p = w.players.find((x) => x.teamId === 1 && !x.retired && x.contract === 'roster' && !lockedReason(w, x) && !x.deal)!;
+    Object.assign(p, { draftTeamId: 1, proYears: 2 });
+    expect(demoteToIkusei(w, p.id)).toBeNull();
+    expect([earlyCuts(w, 1), earlyDemotions(w, 1)]).toEqual([0, 1]);
+    expect(refuseChance(w, 1)).toBeCloseTo(REFUSE_BASE + REFUSE_PER_CUT * REFUSE_DEMOTE_SHARE);
+    expect(releasePlayer(w, p.id)).toBeNull();
+    expect([earlyCuts(w, 1), earlyDemotions(w, 1)]).toEqual([1, 0]);
+    expect(refuseChance(w, 1)).toBeCloseTo(REFUSE_BASE + REFUSE_PER_CUT);
+  });
+
   it('その球団で引退した選手がいるほど起きにくい。下がるのは半分までで、古い分は忘れる', () => {
     const w = closed();
     // 年度を締めたときの引退が、所属していた球団ごとに残っている
@@ -89,7 +102,7 @@ describe('指名拒否', () => {
     expect(refuseChance(w, 1)).toBeCloseTo(start * (1 - REFUSE_PER_RETIRE));
     for (const p of ps) noteRetire(w, p, 1);
     expect(refuseChance(w, 1)).toBeCloseTo(start * REFUSE_RETIRE_MIN);
-    expect(reputation(w, 1)).toEqual({ word: '普通', cuts: 4, retired: 14 });
+    expect(reputation(w, 1)).toEqual({ word: '普通', cuts: 4, demoted: 0, retired: 14 });
     w.offseason!.year += EARLY_CUT_MEMORY;
     expect(retirees(w, 1)).toBe(0);
   });

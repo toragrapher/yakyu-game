@@ -1,5 +1,8 @@
 // ゲームオーバー（GM解任）：年度を締めたときに、順位と残高を見る（design.md 7.4）
-import { B_CLASS_LIMIT, DEBT_LIMIT, DEBT_WARNING, GRACE_YEARS } from '../config/gameover';
+import { B_CLASS_LIMIT, DEBT_LIMIT, GRACE_YEARS } from '../config/gameover';
+import { expectedIncome, pendingCosts } from './finance';
+import { moneyLabel } from './money';
+import { supportAmount, supportProblem, takeSupport } from './owner';
 import type { TenureState, World } from './season/types';
 
 /** その年がBクラス（リーグの下半分）か。球団数が奇数なら、真ん中はAクラス */
@@ -21,22 +24,35 @@ export function bClassStreak(w: World): number {
   return n;
 }
 
+/** 支援の額を決める信頼。年度を締めるときは、目標の判定で動く前の値（締める前に見せた額と変わらないように） */
+const trustAt = (w: World): number => (w.owner?.last?.year === w.season.year ? w.owner.last.trust[0] : (w.owner?.trust ?? 0));
+/** 今年、まだ受けられる緊急支援の額（受け終えていれば0） */
+const supportLeft = (w: World): number => (w.owner && supportProblem(w) === null ? supportAmount(trustAt(w)) : 0);
+
+/** シーズン中：年度末の残高の見込みが赤字なら、その額と、残っている緊急支援の額（赤字の見込みでなければ null） */
+export function deficitForecast(w: World): { balance: number; support: number } | null {
+  if (!w.finance || w.offseason || w.tenure?.fired) return null;
+  const balance = w.finance.balance + expectedIncome(w) - pendingCosts(w);
+  return balance < DEBT_LIMIT ? { balance, support: supportLeft(w) } : null;
+}
+
 /** 年度を締めたとき（決算の後）に呼ぶ：解任か、警告か */
 export function judgeTenure(w: World): void {
   if (!w.finance || !w.teams.some((t) => t.id === w.userTeamId)) return;
   const streak = bClassStreak(w);
   const balance = w.finance.balance;
-  const warned = w.tenure?.debtWarned ?? false;
-  const t: TenureState = { warnings: [], debtWarned: false, fired: null };
+  const t: TenureState = { warnings: [], fired: null };
   if (streak >= B_CLASS_LIMIT) t.fired = `Bクラスが${streak}年続いたため`;
-  else if (balance < DEBT_LIMIT && warned) t.fired = '累積赤字が50億円を超えたため';
-  if (!t.fired) {
-    if (streak === B_CLASS_LIMIT - 1) t.warnings.push(`Bクラスが${streak}年続いています。来年もBクラスなら、GMを解任します`);
-    if (balance < DEBT_WARNING) {
-      t.debtWarned = true;
-      t.warnings.push(`赤字が大きくなっています。来年、残高が−${Math.abs(DEBT_LIMIT) / 10000}億円を下回っていたら、GMを解任します`);
+  else if (balance < DEBT_LIMIT) {
+    // 赤字：今年の緊急支援がまだなら受け、それで埋まれば続けられる
+    const left = supportLeft(w);
+    if (balance + left < DEBT_LIMIT) t.fired = `残高が${moneyLabel(balance)}になり、${left ? 'オーナーの緊急支援でも' : '今年の緊急支援も受け終えていて、'}赤字を埋められなかったため`;
+    else {
+      takeSupport(w, w.userTeamId, trustAt(w));
+      t.warnings.push(`残高が${moneyLabel(balance)}の赤字になったため、緊急支援${moneyLabel(left)}で埋めました`);
     }
   }
+  if (!t.fired && streak === B_CLASS_LIMIT - 1) t.warnings.push(`Bクラスが${streak}年続いています。来年もBクラスなら、GMを解任します`);
   w.tenure = t;
   for (const text of t.warnings) w.season.news.unshift({ date: w.season.postseason?.date ?? '', text: `【オーナーからの警告】${text}` });
 }

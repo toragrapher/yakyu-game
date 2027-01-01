@@ -29,7 +29,7 @@ import { openingShortfall } from '../core/tryout';
 import { BULK_CUTS } from '../config/freeAgents';
 import { openReinforceTab } from './reinforce';
 import { seatsOf } from '../core/ballpark';
-import { bindSupport, supportCard } from './support';
+import { bindSupport, deficitCard, returnCard, supportCard } from './support';
 import { dueIkusei, ikuseiDue, ikuseiYears, promoteIkusei } from '../core/ikusei';
 import { lockedReason } from '../core/keep';
 import { IKUSEI_YEARS } from '../config/growth';
@@ -172,7 +172,7 @@ export function renderMoneyTab(w: World): string {
   const f = w.finance;
   if (!f) return '<div class="card"><p class="muted">お金の記録がありません。</p></div>';
   const years = [...new Set(f.ledger.map((x) => x.year))].sort((a, b) => b - a);
-  return `${supportCard(w, true)}
+  return `${deficitCard(w)}${supportCard(w, true)}${returnCard(w)}
     <div class="card">
       <div class="row" style="justify-content:space-between"><span>残高</span><b class="big">${moneyLabel(f.balance)}</b></div>
       <table class="box" style="margin-top:6px">

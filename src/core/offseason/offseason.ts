@@ -14,7 +14,7 @@ import { shouldRetire } from './retire';
 import { closeAdapt } from '../awakening';
 import { honorAwards } from '../honors';
 import { ensureNumbers } from '../numbers';
-import { aiSupport, judgeOwner, setOwnerGoals } from '../owner';
+import { aiReturn, aiSupport, judgeOwner, noteProfit, setOwnerGoals } from '../owner';
 import { makePredictions, predictedRank } from '../predict';
 import { careerOpening, closeCareerYear, nominateHall, noteMove, updateCareerRecords } from '../career';
 import { MIN_SALARY_IKUSEI, MIN_SALARY_ROSTER } from '../../config/budget';
@@ -110,6 +110,7 @@ export function closeYear(w: World): OffseasonState {
   // 出来高は決算の後に、達成した分だけ払う
   settleIncentives(w, awards, (label, amount) => pay(w, label, amount, OFF_SEASON));
   judgeOwner(w);
+  noteProfit(w);
   judgeTenure(w);
   yearEndRevenue(w);
   const lightLeft = yearEndFans(w);
@@ -376,6 +377,8 @@ export function finishActive(w: World): string | null {
   if (off.active?.phase !== 'done') return '現役ドラフトが終わっていません';
   withRng(w, (rng) => {
     for (const t of w.teams) if (t.id !== w.userTeamId) aiCutPayroll(w, t.id);
+    // 余裕のある他球団は、利益をオーナーへ還元する
+    aiReturn(w);
     // 年俸を見直しても資金が足りない他球団は、オーナーの支援を受ける
     aiSupport(w);
     for (const t of w.teams) if (t.id !== w.userTeamId) aiRosterManage(w, rng, t.id);
@@ -512,7 +515,7 @@ export function demoteToIkusei(w: World, id: number): string | null {
   if (p.deal) return '契約の途中の選手は、育成契約にできません';
   const locked = lockedReason(w, p) ?? promotedReason(w, p);
   if (locked) return locked;
-  noteEarlyCut(w, p, w.userTeamId);
+  noteEarlyCut(w, p, w.userTeamId, true);
   startIkusei(w, p);
   p.salary = MIN_SALARY_IKUSEI;
   const lost = fanPenalty(w, 'ikusei', { proYears: p.proYears, attachment: p.attachment, releasesThisYear: 0 });

@@ -76,18 +76,19 @@ export const LIGHT_EXCESS_LOSS = 0.5;
 export const FAN_PENALTY = {
   /** 戦力外通告（自由契約）は1年にこの人数まで影響なし */
   freeReleases: 8,
-  /** それを超えた1人ごと */
-  perExtraRelease: 0.004,
+  /** それを超えた1人ごと（プロ youngYears 年以内の若手／それ以外） */
+  perExtraYoung: 0.004,
+  perExtraRelease: 0.001,
   /** 引退勧告にあたる扱い（在籍年数 veteranYears 年以上、または愛着 lovedAttachment 以上の選手を自由契約） */
   veteranYears: 10,
   lovedAttachment: 70,
-  perVeteran: 0.01,
+  perVeteran: 0.002,
   /** 引退を勧めて受けてもらった、在籍の長い選手・愛着の強い選手（自由契約より小さい） */
-  perAdvised: 0.003,
-  /** 育成落ち：プロ youngYears 年以内なら大きく */
+  perAdvised: 0.001,
+  /** 育成落ち：プロ youngYears 年以内なら大きく（自由契約よりは小さい） */
   youngYears: 3,
-  perYoungIkusei: 0.008,
-  perIkusei: 0.003,
+  perYoungIkusei: 0.002,
+  perIkusei: 0.001,
   /** 生え抜きで在籍の長い選手・愛着の強い選手をトレードに出す */
   perLovedTrade: 0.012,
   /** 契約更改の決裂（退団） */

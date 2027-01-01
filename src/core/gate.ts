@@ -216,7 +216,7 @@ export function fanPenalty(w: World, kind: FanPenaltyKind, info: { proYears: num
   if (!fans) return 0;
   let rate = 0;
   if (kind === 'release') {
-    if (info.releasesThisYear > FAN_PENALTY.freeReleases) rate += FAN_PENALTY.perExtraRelease;
+    if (info.releasesThisYear > FAN_PENALTY.freeReleases) rate += info.proYears <= FAN_PENALTY.youngYears ? FAN_PENALTY.perExtraYoung : FAN_PENALTY.perExtraRelease;
     if (info.proYears >= FAN_PENALTY.veteranYears || info.attachment >= FAN_PENALTY.lovedAttachment) rate += FAN_PENALTY.perVeteran;
   } else if (kind === 'retire') {
     if (info.proYears >= FAN_PENALTY.veteranYears || info.attachment >= FAN_PENALTY.lovedAttachment) rate += FAN_PENALTY.perAdvised;

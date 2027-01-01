@@ -36,7 +36,7 @@ import { CAMP_RANKS, CAMP_SITES } from '../../config/camp';
 import { SEATS } from '../../config/gate';
 import { initAiClubs } from '../../core/aiClub';
 import { availableFunds } from '../../core/finance';
-import { tenureRecord } from '../../core/gameover';
+import { deficitForecast, tenureRecord } from '../../core/gameover';
 import { closeYear, finishCamp, syncFirstYear } from '../../core/offseason/offseason';
 import { moneyLabel } from '../money';
 import { openReinforceTab } from '../reinforce';
@@ -63,7 +63,7 @@ import { bindHeadNotice, headNotice } from '../headCoach';
 import { bindRequests, requestCards } from '../requests';
 import { bindOffTodo, offTodoCard, offTodoStop } from '../offTodo';
 import { offTodoProblem } from '../../core/offTodo';
-import { bindSupport, supportCard } from '../support';
+import { bindSupport, deficitCard, supportCard } from '../support';
 import { stagePlayers, stageWord } from '../../core/stage';
 import { fold } from '../fold';
 import { bindStops, monthlyCard, ownerCard, ownerResult, predictCard, predictResult, stopsBox } from './seasonCards';
@@ -720,7 +720,7 @@ export function renderHome(el: HTMLElement): void {
 
     ${news.length ? `<div class="bc-ticker"><span class="bc-ticker-label">速報</span><div class="bc-ticker-track"><span>${news.map((n) => `${dateLabel(n.date)}　${esc(n.text)}`).join('　　◆　　')}</span></div></div>` : ''}
 
-    ${supportCard(w)}${requestCards(w)}${headNotice(w)}${salesNotice(w)}${allstarCard(w)}${visitCard(w)}${deadlineNotice(w)}${offTodoCard(w)}
+    ${w.tenure?.warnings.length ? `<div class="card small" style="border-left:4px solid #ff5a5a"><b style="color:#ff7a7a">オーナーからの警告</b>${w.tenure.warnings.map((x) => `<p>${esc(x)}</p>`).join('')}</div>` : ''}${deficitCard(w)}${supportCard(w)}${requestCards(w)}${headNotice(w)}${salesNotice(w)}${allstarCard(w)}${visitCard(w)}${deadlineNotice(w)}${offTodoCard(w)}
     <div class="card bc-next">
       ${w.offseason?.firstYear ? firstYearPanel(w) : next && opp ? matchup : w.season.finished ? postseasonPanel(w, myRow + 1) : ''}
       ${app.busy && !w.season.finished ? `<div class="progress" style="margin-top:10px"><span style="width:${Math.round(app.progress * 100)}%"></span></div><p class="muted">進めています…</p>` : ''}
@@ -756,7 +756,6 @@ export function renderHome(el: HTMLElement): void {
 
     ${leaders.length ? fold('leaders', 'チームの成績上位', `<div class="tiles">${leaders.map((l) => `<div class="tile"><div class="tile-k">${l.label}</div><div class="tile-v">${l.value}</div><div class="small">${playerLink(l.player)}</div></div>`).join('')}</div>`) : ''}
 
-    ${w.tenure?.warnings.length ? `<div class="card small" style="border-left:4px solid #ff5a5a"><b style="color:#ff7a7a">オーナーからの警告</b>${w.tenure.warnings.map((x) => `<p>${esc(x)}</p>`).join('')}</div>` : ''}
     ${hot.length || cold.length || tired.length || hurt.length ? fold('cond', `選手の様子`, `
       ${hot.length ? `<p><span class="cond cond-5">⬆ 絶好調</span>　${hot.map((p) => esc(fullName(p))).join('、')}</p>` : ''}
       ${cold.length ? `<p><span class="cond cond-1">⬇ 絶不調</span>　${cold.map((p) => esc(fullName(p))).join('、')}</p>` : ''}
@@ -797,7 +796,8 @@ export function renderHome(el: HTMLElement): void {
   el.querySelector('#go-autumn')?.addEventListener('click', () => { openClubTab('training'); app.screen = 'club'; app.refresh(); });
   el.querySelector('#go-contract')?.addEventListener('click', () => { openReinforceTab('contract'); app.screen = 'reinforce'; app.refresh(); });
   el.querySelector('#os-close')?.addEventListener('click', async () => {
-    if (!await ask(`${w.season.year}年度を締めますか？（表彰・成長・引退・決算を行います）`)) return;
+    const red = deficitForecast(w);
+    if (!await ask(`${w.season.year}年度を締めますか？（表彰・成長・引退・決算を行います）${red ? `\n\n決算の後の残高は、${moneyLabel(red.balance)}の見込みです。緊急支援（${red.support ? `あと${moneyLabel(red.support)}` : '残りなし'}）でも赤字が埋まらなければ、GMを解任されます。` : ''}`)) return;
     closeYear(w);
     app.locker = null;
     app.refresh();

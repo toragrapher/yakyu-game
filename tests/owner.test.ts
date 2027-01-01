@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { SUPPORT_TRUST_LOSS, TRUST_START } from '../src/config/owner';
+import { RETURN_PROFIT_MIN, RETURN_SHARE, RETURN_TRUST_MAX, SUPPORT_TRUST_LOSS, TRUST_START } from '../src/config/owner';
 import { batOf, packBat } from '../src/core/career';
 import { monthlyMvp } from '../src/core/monthly';
-import { aiSupport, allBonus, goalBonus, goalProgress, judgeOwner, setOwnerGoals, supportAmount, takeSupport, trustFactor } from '../src/core/owner';
+import { aiReturn, aiSupport, allBonus, goalBonus, goalProgress, judgeOwner, returnOffer, returnProfit, returnTrust, setOwnerGoals, supportAmount, takeSupport, trustFactor } from '../src/core/owner';
 import { checkPredictions, makePredictions, predictedRank } from '../src/core/predict';
 import '../src/core/offseason/offseason';
 import { advanceDay, advanceDays, createWorld, currentDate } from '../src/core/season/advance';
@@ -114,6 +114,66 @@ describe('オーナーの緊急支援', () => {
     expect(c.balance).toBe(supportAmount(trust));
     expect(c.owner!.trust).toBe(trust - SUPPORT_TRUST_LOSS);
     expect(w.season.news.filter((n) => n.text.includes('緊急支援'))).toHaveLength(1);
+  });
+});
+
+describe('オーナーへの利益還元', () => {
+  const closed = world(21);
+  advanceDays(closed, 999); runPostseason(closed); playDraft(closed, 2, 0); closeYear(closed);
+  const off = (profit: number, trust = 50): World => {
+    const w = structuredClone(closed);
+    w.finance!.balance = 900000;
+    Object.assign(w.owner!, { trust, profit: { year: 2027, amount: profit } });
+    return w;
+  };
+
+  it('締めた年の利益は、画面の収支と同じ額（緊急支援と初年度の資金は除く）', () => {
+    const sum = closed.finance!.ledger.filter((x) => x.year === 2027 && !/緊急支援|初年度資金/.test(x.label)).reduce((a, x) => a + x.amount, 0);
+    expect(closed.owner!.profit).toEqual({ year: 2027, amount: sum });
+    for (const c of Object.values(closed.clubs!)) expect(c.owner!.profit!.year).toBe(2027);
+  });
+
+  it('決まった額以上の利益が残った年だけでき、満額は利益に応じて決まる', () => {
+    expect(returnOffer(off(RETURN_PROFIT_MIN - 1))).toBeNull();
+    const [a, b] = [returnOffer(off(50000))!, returnOffer(off(100000))!];
+    expect(a.full).toBe(50000 * RETURN_SHARE);
+    expect(b.full).toBe(2 * a.full);
+    expect(b.options[0].gain).toBeGreaterThan(a.options[0].gain);
+    expect(returnOffer(off(9_000_000))!.options[0].gain).toBe(RETURN_TRUST_MAX);
+    expect(returnOffer(world(1))).toBeNull();
+  });
+
+  it('満額より少ないと、信頼の上がり方が額の割合よりずっと小さい', () => {
+    for (const full of [15000, 30000, 50000]) {
+      expect(returnTrust(full, full * 0.75)).toBeLessThan(returnTrust(full, full) * 0.5);
+      expect(returnTrust(full, full * 0.5)).toBeLessThan(returnTrust(full, full) * 0.3);
+    }
+  });
+
+  it('還元すると資金が減って信頼が上がり、そのオフはもうできない。資金が足りなければできない', () => {
+    const w = off(100000);
+    const { full, options } = returnOffer(w)!;
+    const before = w.finance!.balance;
+    expect(returnProfit(w, full + 1)).not.toBeNull();
+    expect(returnProfit(w, full)).toBeNull();
+    expect(before - w.finance!.balance).toBe(full);
+    expect(w.owner!.trust).toBe(50 + options[0].gain);
+    expect(returnOffer(w)).toBeNull();
+    expect(returnProfit(w, full)).not.toBeNull();
+    const poor = off(100000);
+    poor.finance!.balance = 100;
+    expect(returnProfit(poor, full)).toContain('足りません');
+  });
+
+  it('他球団も同じ計算で、資金に余裕があるときだけ還元する', () => {
+    const w = off(0);
+    const [rich, poor] = [w.clubs![2], w.clubs![3]];
+    for (const c of [rich, poor]) Object.assign(c.owner!, { trust: 50, profit: { year: 2027, amount: 100000 }, returned: undefined });
+    rich.balance = 9_000_000; poor.balance = 10000;
+    aiReturn(w);
+    expect(9_000_000 - rich.balance).toBe(returnOffer(off(100000))!.full);
+    expect(rich.owner!.trust).toBe(50 + returnOffer(off(100000))!.options[0].gain);
+    expect([poor.balance, poor.owner!.trust]).toEqual([10000, 50]);
   });
 });
 

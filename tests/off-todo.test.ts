@@ -21,9 +21,14 @@ const closed = (seed: number): World => {
   return w;
 };
 
+/** いつも出る項目（利益の還元は、利益が残った年だけ） */
+const ALWAYS = OFF_TODOS.map((x) => x.key).filter((x) => x !== 'return');
+
 describe('オフの準備', () => {
   const w = closed(5);
-  it('年度を締めると、5つの項目が全部残っている。シーズン中は何も出さない', () => {
+  // 利益の還元は、利益が残った年だけ出る
+  w.owner!.profit!.amount = 100000;
+  it('年度を締めると、項目が全部残っている。シーズン中は何も出さない', () => {
     expect(offTodoLeft(w).map((x) => x.key)).toEqual(OFF_TODOS.map((x) => x.key));
     expect(offTodoProblem(w)).toContain('コーチの入れ替え');
     expect(offTodos(createWorld(1, cfg(), 2027, 1))).toEqual([]);
@@ -65,17 +70,18 @@ describe('オフの準備', () => {
     while (!kept.season.postseason!.finished) advancePostseasonDay(kept);
     playDraft(kept, 4, 0);
     closeYear(kept);
-    expect(offTodoLeft(kept)).toHaveLength(OFF_TODOS.length);
+    kept.owner!.profit!.amount = 0;
+    expect(offTodoLeft(kept).map((x) => x.key)).toEqual(ALWAYS);
   });
 
   it('球団設立の年も同じ。ドラフトから戦力の整理に進んでも、完了は残る', () => {
     const f = createWorld(9, cfg(), 2027, 1, true);
     expect(f.offseason?.firstYear).toBe(true);
-    expect(offTodoLeft(f)).toHaveLength(OFF_TODOS.length);
+    expect(offTodoLeft(f).map((x) => x.key)).toEqual(ALWAYS);
     markOffTodo(f, 'coach', true);
     playDraft(f, 4, 0);
     syncFirstYear(f);
     expect(f.offseason!.phase).toBe('roster');
-    expect(offTodoLeft(f)).toHaveLength(OFF_TODOS.length - 1);
+    expect(offTodoLeft(f)).toHaveLength(ALWAYS.length - 1);
   });
 });

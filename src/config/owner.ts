@@ -66,3 +66,16 @@ export const SUPPORT_BASE = 30000;
 export const SUPPORT_PER_TRUST = 800;
 /** 支援を受けたときに下がる信頼 */
 export const SUPPORT_TRUST_LOSS = 35;
+
+/** オーナーへの利益還元：締めた年の利益がこれ以上のときだけできる（万円）。満額は、利益のこの割合 */
+export const RETURN_PROFIT_MIN = 30000;
+export const RETURN_SHARE = 0.3;
+/** 満額のときに上がる信頼（1億円ごと）と、1年の上限 */
+export const RETURN_TRUST = 4;
+export const RETURN_TRUST_MAX = 20;
+/** 満額より少ないときは、額に応じた分の、さらにこの割合しか上がらない */
+export const RETURN_PART = 0.35;
+/** 選べる額（満額に対する割合） */
+export const RETURN_STEPS: readonly number[] = [1, 0.75, 0.5, 0.25];
+/** 他球団は、還元した後にこれだけ使える資金が残るときに、満額を還元する（万円） */
+export const RETURN_AI_KEEP = 60000;

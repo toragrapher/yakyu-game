@@ -18,7 +18,7 @@ import { runPostseason } from '../src/core/season/postseason';
 import { standingsTable } from '../src/core/season/standings';
 import { sendBulk, sendOffer, talkOf, waitingTalks, wishView } from '../src/core/negotiation';
 import { Rng } from '../src/core/rng';
-import { takeSupport } from '../src/core/owner';
+import { returnOffer, returnProfit, takeSupport } from '../src/core/owner';
 import { foreignCount, foreignReport } from '../src/core/foreign';
 import { answerOffer, tradeValue } from '../src/core/trade';
 import { headOf, matchTactics } from '../src/core/tactics';
@@ -76,6 +76,7 @@ function negotiateFree(): void {
 let filled = 0;
 let posted = 0;
 let supports = 0;
+let returns = 0;
 playDraft(w, 5, 1, true);
 syncFirstYear(w);
 negotiateFree();
@@ -176,6 +177,9 @@ for (let y = 0; y < years; y++) {
     }
     negotiateForeigners();
   }
+  // 補強の後に余裕があれば、利益をオーナーへ満額還元する
+  const full = activeMode ? returnOffer(w)?.full : 0;
+  if (full && availableFunds(w) - full >= 60000 && !returnProfit(w, full)) returns++;
   if (takeSupport(w) === null) supports++;
   negotiateFree();
   autoRoster(w);
@@ -188,5 +192,5 @@ for (let y = 0; y < years; y++) {
 if (ai.length) console.log(`他球団（最小〜平均〜最大）\n${ai.join('\n')}`);
 console.log(`球場 ${parks.join('・') || 'なし'}　他球団の増設 ${Object.entries(w.parks ?? {}).filter(([id]) => Number(id) !== w.userTeamId).map(([, p]) => Object.values(p.seats).reduce((a, b) => a + b, 0) + p.vision).join(',') || 'なし'}`);
 console.log(`海外へ送り出した ${posted}人　今海外にいる ${(w.overseas ?? []).length}人`);
-console.log(`その場で埋めた回数 ${filled}　緊急支援 ${supports}回　最後の信頼 ${w.owner?.trust}`);
+console.log(`その場で埋めた回数 ${filled}　緊急支援 ${supports}回　利益の還元 ${returns}回　最後の信頼 ${w.owner?.trust}`);
 console.log(`まとめ ${method} ${seed}：順位 ${ranks.join('')}｜4年目からの平均 ${(ranks.slice(3).reduce((a, b) => a + b, 0) / Math.max(1, ranks.length - 3)).toFixed(1)}｜主力の差 ${gaps.join(' ')}｜リーグ1位の球団 ${winners.join(' ')}`);

@@ -5,6 +5,7 @@ import { defaultPrices } from '../core/gate';
 import { SEATS } from '../config/gate';
 import { emptyCoaches, markOffTodo, offTodoLeft, offTodoProblem, offTodos, offTodoWarning, type OffTodo } from '../core/offTodo';
 import { parkOf } from '../core/ballpark';
+import { returnOffer } from '../core/owner';
 import { promoOf } from '../core/promo';
 import { currentNaming, currentSponsor, currentTv, pendingContracts } from '../core/revenue';
 import type { OffTodoKey, World } from '../core/season/types';
@@ -16,7 +17,7 @@ import { fold } from './fold';
 import { moneyLabel } from './money';
 import { readMoney } from './moneyInput';
 
-const TAB: Record<OffTodoKey, ClubTab> = { coach: 'training', park: 'park', contract: 'sales', fans: 'sales', ticket: 'money' };
+const TAB: Record<OffTodoKey, ClubTab> = { coach: 'training', park: 'park', contract: 'sales', fans: 'sales', ticket: 'money', return: 'money' };
 
 /** 今の様子を1行で */
 function nowText(w: World, key: OffTodoKey): string {
@@ -39,6 +40,7 @@ function nowText(w: World, key: OffTodoKey): string {
     const lv = (n = 0) => (n ? `${n}段` : 'なし');
     return `シート${PRICE_NAME[w.revenue?.seat ?? 'mid']}・会費${PRICE_NAME[w.revenue?.club ?? 'mid']}・広告${lv(p?.ad)}・地域${lv(p?.local)}・アカデミー${lv(p?.academy)}`;
   }
+  if (key === 'return') return `満額 ${moneyLabel(returnOffer(w)!.full)}`;
   const std = defaultPrices();
   const now = w.ticketPrices ?? std;
   return SEATS.every((s) => now[s.key] === std[s.key]) ? '初めの値段のまま' : SEATS.map((s) => `${s.name.replace('席', '')} ${now[s.key].toLocaleString()}円`).join('・');
